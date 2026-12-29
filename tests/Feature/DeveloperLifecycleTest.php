@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Hash;
+use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Passport\Passport;
 
 uses(RefreshDatabase::class);
@@ -24,7 +25,8 @@ it('edits owned web settings while preserving lifecycle trust ownership and secr
     $owner = User::factory()->create(['is_developer' => true]);
     $client = oauthClientFixture($owner, true);
     $oldHash = $client->secret;
-    $this->actingAs($owner)->get(route('developer.apps.edit', $client))->assertOk()->assertSee($client->name);
+    $this->actingAs($owner)->get(route('developer.apps.edit', $client))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('application.name', $client->name));
     $this->put(route('developer.apps.update', $client), webApplicationSettings([
         'owner_id' => 999, 'status' => 'suspended', 'app_type' => 'm2m', 'first_party' => true,
         'grant_types' => ['client_credentials'], 'secret' => 'injected', 'introspection_client_ids' => ['injected'],
@@ -53,14 +55,10 @@ it('requires recent password confirmation and explicit confirmation for sensitiv
     $client = oauthClientFixture($owner, true);
     $client->forceFill(['status' => OAuthClientStatus::Testing])->save();
     $oldHash = $client->secret;
-    $this->actingAs($owner)->get(route('developer.apps.secret.confirm', $client))->assertRedirect(route('password.confirm'));
-    $this->post(route('developer.apps.secret.store', $client), ['confirm' => true])->assertRedirect(route('password.confirm'));
-    $this->get(route('developer.apps.publish.confirm', $client))->assertRedirect(route('password.confirm'));
+    $this->actingAs($owner)->post(route('developer.apps.secret.store', $client), ['confirm' => true])->assertRedirect(route('password.confirm'));
     $this->post(route('developer.apps.publish.store', $client), ['confirm' => true])->assertRedirect(route('password.confirm'));
     $this->withSession(['auth.password_confirmed_at' => now()->timestamp]);
-    $this->get(route('developer.apps.secret.confirm', $client))->assertOk()->assertSee('Regenerate client secret');
-    $this->post(route('developer.apps.secret.store', $client))->assertSessionHasErrors('confirm');
-    $this->get(route('developer.apps.publish.confirm', $client))->assertOk()->assertSee('Any verified Aether user');
+    $this->post(route('developer.apps.secret.store', $client))->assertRedirect(route('developer.apps.show', $client))->assertSessionHasErrors('confirm');
     $this->post(route('developer.apps.publish.store', $client))->assertSessionHasErrors('confirm');
     expect($client->fresh()->secret)->toBe($oldHash)->and($client->fresh()->status)->toBe(OAuthClientStatus::Testing);
 });
@@ -84,8 +82,10 @@ it('rotates the secret and immediately revokes all app credentials while preserv
         ->and(Passport::token()->newQuery()->where('client_id', $client->id)->where('revoked', false)->count())->toBe(0);
     $this->postJson('/oauth/token', ['grant_type' => 'refresh_token', 'client_id' => $client->id, 'client_secret' => $newSecret, 'refresh_token' => $tokens['refresh_token']])->assertStatus(400);
     $this->postJson('/oauth/token', [...oauthExchange($client, $pendingCode), 'client_secret' => $newSecret])->assertStatus(400);
-    $this->get(route('developer.apps.show', $client))->assertOk()->assertSee($newSecret)->assertHeader('Cache-Control', 'no-store, private');
-    $this->get(route('developer.apps.show', $client))->assertOk()->assertDontSee($newSecret);
+    $shown = $this->get(route('developer.apps.show', $client))->assertOk()->assertHeader('Cache-Control', 'no-store, private');
+    assertPageLacks($shown, $newSecret);
+    $this->post(route('developer.apps.secret.reveal', $client))->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertExactJson(['clientSecret' => $newSecret]);
+    $this->post(route('developer.apps.secret.reveal', $client))->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertExactJson(['clientSecret' => null]);
     $client->plainSecret = $newSecret;
     $newCode = oauthCode($this, $owner, $client);
     $this->postJson('/oauth/token', [...oauthExchange($client, $newCode), 'client_secret' => $oldSecret])->assertStatus(401);
@@ -99,8 +99,10 @@ it('discards an obsolete one-time secret handoff after rotation in another sessi
     $oldSecret = $client->plainSecret;
     $this->actingAs($owner)->withSession(['auth.password_confirmed_at' => now()->timestamp])
         ->post(route('developer.apps.secret.store', $client), ['confirm' => true])->assertRedirect();
-    $this->withSession(['developer.credentials.'.$client->id => Crypt::encryptString($oldSecret)])
-        ->get(route('developer.apps.show', $client))->assertOk()->assertDontSee($oldSecret)->assertSee('The client secret is hidden.');
+    $response = $this->withSession(['developer.credentials.'.$client->id => Crypt::encryptString($oldSecret)])
+        ->get(route('developer.apps.show', $client))->assertOk();
+    assertPageLacks($response, $oldSecret);
+    $this->post(route('developer.apps.secret.reveal', $client))->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertExactJson(['clientSecret' => null]);
 });
 
 it('publishes only a testing owned web application and lets other verified users authorize', function (): void {
@@ -114,7 +116,7 @@ it('publishes only a testing owned web application and lets other verified users
     expect($client->fresh()->status)->toBe(OAuthClientStatus::Live)->and($client->fresh()->first_party)->toBeFalse()
         ->and(AuditLog::sole()->event)->toBe(OAuthAuditEvent::ClientPublished);
     $this->post(route('developer.apps.publish.store', $client), ['confirm' => true])->assertForbidden();
-    $this->actingAs($other)->get(oauthAuthorizeUrl(oauthParameters($client)))->assertOk()->assertSee('Allow');
+    $this->actingAs($other)->get(oauthAuthorizeUrl(oauthParameters($client)))->assertOk()->assertInertia(fn (Assert $page) => $page->component('oauth/Consent'));
 });
 
 it('blocks management of foreign revoked suspended and non-web applications', function (string $kind): void {
@@ -129,9 +131,7 @@ it('blocks management of foreign revoked suspended and non-web applications', fu
     $this->actingAs($owner)->withSession(['auth.password_confirmed_at' => now()->timestamp]);
     $this->get(route('developer.apps.edit', $client))->assertForbidden();
     $this->put(route('developer.apps.update', $client), webApplicationSettings())->assertForbidden();
-    $this->get(route('developer.apps.secret.confirm', $client))->assertForbidden();
     $this->post(route('developer.apps.secret.store', $client), ['confirm' => true])->assertForbidden();
-    $this->get(route('developer.apps.publish.confirm', $client))->assertForbidden();
     $this->post(route('developer.apps.publish.store', $client), ['confirm' => true])->assertForbidden();
 })->with(['foreign', 'revoked', 'suspended', 'non-web']);
 

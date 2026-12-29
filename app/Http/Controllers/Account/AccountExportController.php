@@ -12,8 +12,9 @@ use App\Models\AccountExport;
 use App\Services\PrivateStorage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
+use Inertia\Inertia;
+use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AccountExportController extends Controller
@@ -23,7 +24,7 @@ class AccountExportController extends Controller
         $exports = $action->handle($request->user());
         $exports->through(fn (AccountExport $export): array => (new AccountExportResource($export))->resolve($request));
 
-        return response()->view('account.export', compact('exports'))->header('Cache-Control', 'no-store, private');
+        return Inertia::render('account/Export', compact('exports'));
     }
 
     public function store(RequestAccountExportRequest $request, RequestAccountExport $action): RedirectResponse

@@ -52,7 +52,7 @@ it('protects authorized developer and confirmed two-factor administrator pages',
     foreach (['/developer/apps', '/admin/apps', '/admin/users', '/admin/audit'] as $path) {
         $response = $this->get($path)->assertOk();
         assertBrowserProtection($response);
-        $response->assertHeader('Cache-Control', str_starts_with($path, '/admin/') ? 'no-store, private' : 'no-cache, private');
+        $response->assertHeader('Cache-Control', 'no-store, private');
     }
 });
 
@@ -66,7 +66,8 @@ it('protects rendered exceptions and preserves status and retry headers', functi
     $response = $this->get('/header-test-error')->assertStatus($status)->assertDontSee('private-error-sentinel');
     assertBrowserProtection($response);
     $response->assertDontSee('<style', false)->assertDontSee('style=', false)
-        ->assertSee('Go to Aether home');
+        ->assertViewIs('app');
+    expect(inertiaPage($response)['component'])->toBe('Error');
     if ($status === 429) {
         $response->assertHeader('Retry-After', '37');
     }

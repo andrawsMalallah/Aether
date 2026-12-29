@@ -11,6 +11,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Passport\ClientRepository;
 use Laravel\Passport\Passport;
 
@@ -27,21 +28,19 @@ function tokenRevocationAdministrator(): User
 it('requires verified confirmed two factor administrators recent password and explicit confirmation', function (): void {
     $client = oauthClientFixture(User::factory()->create(), true);
     $url = route('admin.apps.tokens.revoke', $client);
-    $this->get($url)->assertRedirect('/login');
     $this->post($url, ['confirm' => true])->assertRedirect('/login');
-    $this->actingAs(User::factory()->create(['is_developer' => true]))->get($url)->assertForbidden();
-    $this->post($url, ['confirm' => true])->assertForbidden();
+    $this->actingAs(User::factory()->create(['is_developer' => true]))->post($url, ['confirm' => true])->assertForbidden();
     $admin = tokenRevocationAdministrator();
     $admin->forceFill(['email_verified_at' => null])->save();
-    $this->actingAs($admin)->get($url)->assertRedirect('/email/verify');
+    $this->actingAs($admin)->post($url, ['confirm' => true])->assertRedirect('/email/verify');
     $admin->forceFill(['email_verified_at' => now(), 'two_factor_confirmed_at' => null])->save();
     $this->actingAs($admin)->post($url, ['confirm' => true])->assertRedirect(route('account.security'));
     $admin->forceFill(['two_factor_confirmed_at' => now()])->save();
-    $this->actingAs($admin)->get($url)->assertRedirect(route('password.confirm'));
-    $this->withSession(['auth.password_confirmed_at' => now()->subSeconds(301)->timestamp])
+    $this->actingAs($admin)->post($url, ['confirm' => true])->assertRedirect(route('password.confirm'));
+    $this->withSession(['auth.password_confirmed_at' => now()->subSeconds(1801)->timestamp])
         ->post($url, ['confirm' => true])->assertRedirect(route('password.confirm'));
     $this->withSession(['auth.password_confirmed_at' => now()->timestamp])
-        ->post($url)->assertRedirect(route('admin.apps.tokens.revoke.confirm', $client))->assertSessionHasErrors('confirm');
+        ->post($url)->assertRedirect(route('admin.apps.show', $client))->assertSessionHasErrors('confirm');
     expect(AuditLog::count())->toBe(0);
 });
 
@@ -56,10 +55,11 @@ it('revokes existing Web credentials and pending codes while preserving Live sta
     $consents = Consent::query()->get()->toArray();
     $admin = tokenRevocationAdministrator();
 
-    $this->actingAs($admin)->withSession(['auth.password_confirmed_at' => now()->timestamp])
-        ->get(route('admin.apps.tokens.revoke.confirm', $client))->assertOk()
-        ->assertHeader('Cache-Control', 'no-store, private')->assertSee('Existing sessions inside the client app may remain signed in.')
-        ->assertDontSee($client->plainSecret)->assertDontSee($client->secret);
+    $response = $this->actingAs($admin)->withSession(['auth.password_confirmed_at' => now()->timestamp])
+        ->get(route('admin.apps.show', $client))->assertOk()
+        ->assertHeader('Cache-Control', 'no-store, private')
+        ->assertInertia(fn (Assert $page) => $page->component('admin/apps/Show')->where('canRevokeTokens', true));
+    assertPageLacks($response, $client->plainSecret, $client->secret);
     $this->post(route('admin.apps.tokens.revoke', $client), ['confirm' => true, 'status' => 'suspended', 'allowed_scopes' => []])
         ->assertRedirect(route('admin.apps.show', $client))->assertHeader('Cache-Control', 'no-store, private');
     expect($client->fresh()->getAttributes())->toBe($before)
@@ -75,7 +75,7 @@ it('revokes existing Web credentials and pending codes while preserving Live sta
     $audit = AuditLog::where('event', OAuthAuditEvent::ClientTokensRevoked)->sole();
     expect($audit->user_id)->toBe($admin->id)->and($audit->client_id)->toBe($client->id);
     $this->actingAs($admin)->get(route('admin.audit.index', ['event' => 'client.tokens_revoked']))
-        ->assertOk()->assertSee('client.tokens_revoked');
+        ->assertOk()->assertInertia(fn (Assert $page) => $page->where('logs.data.0.event', 'client.tokens_revoked'));
 });
 
 it('preserves public client type and availability when revoking tokens', function (OAuthAppType $type, OAuthClientStatus $status): void {
@@ -119,8 +119,8 @@ it('hides and refuses revocation for Suspended or permanently revoked clients', 
     $client = oauthClientFixture(User::factory()->create(), true);
     $client->forceFill(['status' => OAuthClientStatus::Suspended, 'revoked' => $revoked])->save();
     $this->actingAs(tokenRevocationAdministrator())->withSession(['auth.password_confirmed_at' => now()->timestamp]);
-    $this->get(route('admin.apps.show', $client))->assertOk()->assertDontSee('Revoke tokens');
-    $this->get(route('admin.apps.tokens.revoke.confirm', $client))->assertForbidden();
+    $this->get(route('admin.apps.show', $client))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('canRevokeTokens', false));
     $this->post(route('admin.apps.tokens.revoke', $client), ['confirm' => true])->assertForbidden();
     expect(AuditLog::count())->toBe(0);
 })->with([false, true]);

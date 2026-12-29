@@ -273,6 +273,6 @@ it('processes both encrypted job stages through the real database queue without 
     $messages = Mail::mailer('array')->getSymfonyTransport()->messages();
     expect($messages)->toHaveCount(1);
     $html = $messages->sole()->getOriginalMessage()->getHtmlBody();
-    expect($html)->toContain('temporarily rate limited', 'UTC', '/account/security', '24 hours')
+    expect($html)->toContain('too many times', 'UTC', '/account/security', 'once a day')
         ->not->toContain('private-attempt', '127.0.0.1', '/reset-password/', 'successfully signed in');
 });

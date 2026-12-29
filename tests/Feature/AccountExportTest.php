@@ -23,6 +23,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia as Assert;
 
 uses(RefreshDatabase::class);
 
@@ -77,10 +78,11 @@ it('lists only owned requests twelve per page with safe metadata and handles mal
     for ($number = 0; $number < 13; $number++) {
         accountExportFixture($this->owner, AccountExportStatus::Failed);
     }
-    $this->actingAs($this->owner)->withSession(['auth.password_confirmed_at' => now()->timestamp])
-        ->get('/account/export')->assertOk()->assertViewHas('exports', fn ($exports): bool => $exports->total() === 13 && $exports->count() === 12)
-        ->assertHeader('Cache-Control', 'no-store, private')->assertDontSee('account-exports/');
-    $this->get('/account/export?page=2')->assertOk()->assertViewHas('exports', fn ($exports): bool => $exports->count() === 1);
+    $response = $this->actingAs($this->owner)->withSession(['auth.password_confirmed_at' => now()->timestamp])
+        ->get('/account/export')->assertOk()->assertHeader('Cache-Control', 'no-store, private')
+        ->assertInertia(fn (Assert $page) => $page->component('account/Export')->where('exports.total', 13)->has('exports.data', 12));
+    assertPageLacks($response, 'account-exports/');
+    $this->get('/account/export?page=2')->assertOk()->assertInertia(fn (Assert $page) => $page->has('exports.data', 1));
     $this->get('/account/export?page[]=invalid')->assertRedirect('/account/export')->assertSessionHasErrors('page');
     $this->get('/account/export')->assertOk();
 });
@@ -155,7 +157,8 @@ it('protects download with owner verification password state and expiry independ
     $export->update(['expires_at' => now()->subSecond()]);
     $this->get($url)->assertNotFound();
     Storage::disk('local')->assertExists($export->relativePath());
-    $this->get('/account/export')->assertOk()->assertSee('Expired.')->assertDontSee('Download JSON');
+    $this->get('/account/export')->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('exports.data.0.status', 'expired')->where('exports.data.0.available', false));
 });
 
 it('does not serve pending failed missing or malformed exports', function (): void {
@@ -295,5 +298,6 @@ it('honors the exact expiry boundary without waiting for cleanup', function (): 
     Storage::disk('local')->put($export->relativePath(), 'expired-data');
     $this->actingAs($this->owner)->withSession(['auth.password_confirmed_at' => now()->timestamp])
         ->get(route('account.export.download', $export))->assertNotFound();
-    $this->get('/account/export')->assertSee('Expired.')->assertDontSee('Download JSON');
+    $this->get('/account/export')->assertInertia(fn (Assert $page) => $page
+        ->where('exports.data.0.status', 'expired')->where('exports.data.0.available', false));
 });

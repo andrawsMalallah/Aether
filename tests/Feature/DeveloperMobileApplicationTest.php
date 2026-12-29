@@ -12,6 +12,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Inertia\Testing\AssertableInertia as Assert;
 
 uses(RefreshDatabase::class);
 
@@ -26,7 +27,8 @@ function mobileRegistrationData(array $overrides = []): array
 
 it('registers an owned testing secretless mobile client with native guidance and fixed grants', function (): void {
     $owner = User::factory()->create(['is_developer' => true]);
-    $this->actingAs($owner)->get(route('developer.apps.create'))->assertOk()->assertSee('Mobile application (native)');
+    $this->actingAs($owner)->get(route('developer.apps.create'))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('developer/Create')->where('machine', false));
     $this->post(route('developer.apps.store'), mobileRegistrationData([
         'secret' => 'injected', 'owner_id' => 999, 'owner_type' => 'Other', 'status' => 'live', 'first_party' => true,
         'grant_types' => ['client_credentials'], 'allowed_scopes' => ['stats:read'], 'introspection_client_ids' => [],
@@ -39,16 +41,15 @@ it('registers an owned testing secretless mobile client with native guidance and
         ->and($client->redirect_uris)->toBe(['https://native.example/auth/callback'])
         ->and($client->first_party)->toBeFalse()->and($client->introspection_client_ids)->toBeNull()
         ->and(session('developer.credentials.'.$client->id))->toBeNull();
-    $this->withSession(['developer.credentials.'.$client->id => 'invalid-old-secret'])
+    $response = $this->withSession(['developer.credentials.'.$client->id => 'invalid-old-secret'])
         ->get(route('developer.apps.show', $client))->assertOk()->assertHeader('Cache-Control', 'no-store, private')
-        ->assertSee('Connect your Mobile application')->assertSee('No client secret is issued')->assertSee('code_challenge_method=S256')
-        ->assertSee('system browser')->assertSee('secure credential storage')->assertSee('Aether does not configure or verify that association.')
-        ->assertDontSee('Regenerate secret')->assertDontSee('invalid-old-secret')->assertDontSee('Before browser integration')
-        ->assertDontSee('Keep access, ID and refresh tokens in memory, not localStorage');
+        ->assertInertia(fn (Assert $page) => $page->where('application.mobile', true)->where('application.confidential', false)
+            ->where('canRegenerate', false)->has('examples', 0));
+    assertPageLacks($response, 'invalid-old-secret');
+    $this->post(route('developer.apps.secret.reveal', $client))->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertExactJson(['clientSecret' => null]);
     expect(session('developer.credentials.'.$client->id))->toBeNull();
     $this->withSession(['auth.password_confirmed_at' => now()->timestamp])->post(route('developer.apps.secret.store', $client), ['confirm' => true])->assertForbidden();
-    $this->get(route('developer.apps.secret.confirm', $client))->assertForbidden();
-    $this->get(route('developer.apps.index'))->assertOk()->assertSee('Mobile application');
+    assertPageHas($this->get(route('developer.apps.index'))->assertOk(), 'Mobile app');
 });
 
 it('requires verified developer access for mobile registration', function (): void {
@@ -74,7 +75,8 @@ it('preserves the mobile type and https-only callback rule during owner settings
     $owner = User::factory()->create(['is_developer' => true]);
     $this->actingAs($owner)->post(route('developer.apps.store'), mobileRegistrationData());
     $client = OAuthClient::sole();
-    $this->get(route('developer.apps.edit', $client))->assertOk()->assertSee('Custom schemes, HTTP and wildcards are not supported.');
+    $this->get(route('developer.apps.edit', $client))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('application.mobile', true));
     $this->put(route('developer.apps.update', $client), mobileRegistrationData([
         'app_type' => 'web', 'name' => 'Updated native notes', 'redirect_urls' => 'https://native.example/auth/new',
         'logo' => UploadedFile::fake()->image('logo.png'), 'scopes' => ['openid'], 'secret' => 'injected', 'status' => 'live',
@@ -131,7 +133,7 @@ it('gates mobile publication on recent password and readiness and then permits o
     $this->post(route('developer.apps.publish.store', $client))->assertSessionHasErrors('confirm');
     $this->post(route('developer.apps.publish.store', $client), ['confirm' => true])->assertRedirect();
     expect($client->fresh()->status)->toBe(OAuthClientStatus::Live)->and($client->fresh()->secret)->toBeNull();
-    $this->actingAs($other)->get(oauthAuthorizeUrl(oauthParameters($client)))->assertOk()->assertSee('Allow');
+    $this->actingAs($other)->get(oauthAuthorizeUrl(oauthParameters($client)))->assertOk()->assertInertia(fn (Assert $page) => $page->component('oauth/Consent'));
 });
 
 it('blocks foreign suspended and malformed mobile management and rechecks locked state', function (): void {
@@ -146,7 +148,8 @@ it('blocks foreign suspended and malformed mobile management and rechecks locked
     $client->newQuery()->whereKey($client->id)->update(['status' => OAuthClientStatus::Suspended]);
     expect(fn () => app(PublishApplication::class)->handle($client))->toThrow(AuthorizationException::class);
     expect(fn () => app(UpdateApplication::class)->handle($client, ['name' => 'Stale']))->toThrow(AuthorizationException::class);
-    $this->get(route('developer.apps.show', $client))->assertOk()->assertSee('This application is unavailable.');
+    $this->get(route('developer.apps.show', $client))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('application.status', 'Suspended'));
     $client->newQuery()->whereKey($client->id)->update(['secret' => 'invalid-confidential-model', 'status' => OAuthClientStatus::Testing]);
     $this->get(route('developer.apps.edit', $client))->assertForbidden();
     expect(fn () => app(DeleteApplication::class)->handle($client))->toThrow(AuthorizationException::class);

@@ -25,7 +25,7 @@ class RequestAccountExport
                         ->orWhere(fn ($query) => $query->where('status', AccountExportStatus::Pending)->where('expires_at', '>', now()));
                 })->exists();
             if ($existing) {
-                throw ValidationException::withMessages(['confirm' => 'An export was requested recently or is still being prepared. You can request one per hour.']);
+                throw ValidationException::withMessages(['confirm' => 'You asked for an export recently. You can ask once per hour.']);
             }
             $export = AccountExport::create(['user_id' => $lockedUser->id, 'status' => AccountExportStatus::Pending, 'expires_at' => now()->addDay()]);
             GenerateAccountExport::dispatch($export->id)->afterCommit();

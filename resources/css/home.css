@@ -1,0 +1,611 @@
+/* ---------- Landing hero ---------- */
+.sky--hero {
+    margin-top: -4.6rem;
+}
+
+/*
+ * The open phone menu pushes the text down, but the sky stays at the top of the page and grows with it,
+ * so no plain page shows behind the menu. The top bar reports its height in --header-height.
+ */
+@media (max-width: 780px) {
+    .sky--hero {
+        margin-top: calc(-0.75rem - var(--header-height, 3.525rem));
+    }
+
+    /* 3.525rem is the closed bar: only what the open menu adds moves the text. */
+    .sky--hero .hero {
+        padding-top: calc(clamp(7.5rem, 16vh, 10rem) + var(--header-height, 3.525rem) - 3.525rem);
+    }
+}
+
+/* Fades the sky into the page so the hero has no hard edge. */
+.sky--hero::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: -1;
+    height: 34%;
+    background: linear-gradient(transparent, var(--page));
+}
+
+.hero {
+    padding: clamp(7.5rem, 16vh, 10rem) 1.25rem 3rem;
+    text-align: center;
+}
+
+.hero h1 {
+    font-size: clamp(2.9rem, 8.4vw, 6rem);
+    letter-spacing: -0.04em;
+    line-height: 1;
+    animation: rise 1s var(--ease) both;
+}
+
+.hero > p {
+    max-width: 54ch;
+    margin: 1.4rem auto 0;
+    color: var(--sky-ink-soft);
+    font-size: clamp(1.05rem, 1.8vw, 1.3rem);
+    font-weight: 500;
+    animation: rise 1s 0.08s var(--ease) both;
+}
+
+.hero > .actions {
+    margin-top: 1.9rem;
+    animation: rise 1s 0.16s var(--ease) both;
+}
+
+/* ---------- Orbit ---------- */
+.orbit {
+    position: relative;
+    width: min(60rem, 100%);
+    height: clamp(26rem, 60vw, 32rem);
+    margin: 2.25rem auto 0;
+}
+
+.orbit__rings {
+    display: block;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+}
+
+.orbit__rings ellipse {
+    fill: none;
+    stroke: var(--orbit-line);
+    stroke-width: 1.3;
+}
+
+.orbit__beam {
+    stroke: var(--sun);
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-dasharray: 2 10;
+    animation: beam 1.2s linear infinite;
+    transition: opacity 0.4s;
+}
+
+@keyframes beam {
+    to {
+        stroke-dashoffset: -24;
+    }
+}
+
+.orbit__sun {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    display: grid;
+    place-items: center;
+    width: 8.25rem;
+    height: 8.25rem;
+    margin: -4.125rem 0 0 -4.125rem;
+    border-radius: 50%;
+    background: radial-gradient(circle at 34% 30%, #fff7dc, var(--sun) 52%, var(--sun-deep));
+    box-shadow: 0 0 0 14px color-mix(in srgb, var(--sun) 24%, transparent), 0 0 90px 24px color-mix(in srgb, var(--sun) 45%, transparent);
+    color: var(--on-sun);
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+.orbit__sun b {
+    display: block;
+    font-family: var(--font-display);
+    font-size: 1.2rem;
+}
+
+.planet {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.5rem 1rem 0.5rem 0.5rem;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: var(--shadow);
+    font-size: 0.875rem;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: opacity 0.5s var(--ease), filter 0.5s, background-color 0.5s;
+    position: absolute;
+    left: 0;
+    top: 0;
+    will-change: transform;
+}
+
+.planet__letter {
+    display: grid;
+    place-items: center;
+    width: 2.1rem;
+    height: 2.1rem;
+    border-radius: 50%;
+    background: var(--solid);
+    color: var(--on-solid);
+    font: 700 0.875rem var(--font-display);
+}
+
+.planet:hover,
+.planet[aria-pressed="true"] {
+    outline: 2px solid var(--sun-deep);
+    outline-offset: 3px;
+}
+
+.planet--off {
+    opacity: 0.55;
+    filter: grayscale(1);
+}
+
+.inspector {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    width: min(35rem, 100%);
+    margin: 0 auto;
+    padding: 1.1rem 1.25rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-panel);
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: var(--shadow);
+    text-align: left;
+}
+
+.inspector b {
+    display: block;
+    font-family: var(--font-display);
+    font-size: 1.2rem;
+}
+
+.inspector span {
+    color: var(--ink-soft);
+    font-size: 0.875rem;
+}
+
+.hero .orbit__note {
+    margin-top: 0.9rem;
+    color: var(--ink-soft);
+    font-size: 0.8rem;
+}
+
+/* ---------- Landing sections ---------- */
+.landing-section {
+    width: var(--width-page);
+    margin: 0 auto;
+    padding-top: clamp(5rem, 11vw, 9rem);
+}
+
+.landing-section > header {
+    max-width: 40rem;
+}
+
+.landing-section > header h2,
+.closing h2 {
+    font-size: clamp(2.1rem, 5vw, 3.6rem);
+    letter-spacing: -0.03em;
+    line-height: 1.05;
+}
+
+.landing-section > header p {
+    margin-top: 1.1rem;
+    color: var(--ink-soft);
+    font-size: 1.1rem;
+}
+
+.reveal-pending {
+    opacity: 0;
+    transform: translateY(2rem);
+}
+
+.reveal-ready {
+    transition: opacity 0.9s var(--ease), transform 0.9s var(--ease);
+}
+
+/* Sign-in story */
+.story {
+    display: grid;
+    gap: 3rem;
+    align-items: center;
+    margin-top: 3rem;
+}
+
+@media (min-width: 860px) {
+    .story {
+        grid-template-columns: 0.9fr 1.1fr;
+    }
+}
+
+.story__steps {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+.story__step {
+    padding: 1.35rem 1.5rem;
+    border: 1px solid transparent;
+    border-radius: 1.25rem;
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 0.35s, border-color 0.35s;
+}
+
+.story__step h3 {
+    margin-bottom: 0.35rem;
+    font-size: 1.35rem;
+}
+
+.story__step p {
+    color: var(--ink-soft);
+}
+
+.story__step[aria-selected="true"] {
+    border-color: var(--line);
+    background: var(--wash);
+}
+
+.story__progress {
+    display: block;
+    height: 3px;
+    margin-top: 1rem;
+    overflow: hidden;
+    border-radius: 3px;
+    background: var(--line);
+    opacity: 0;
+}
+
+.story__step[aria-selected="true"] .story__progress {
+    opacity: 1;
+}
+
+.story__step[aria-selected="true"] .story__progress::after {
+    content: "";
+    display: block;
+    height: 100%;
+    background: var(--sun-deep);
+    animation: progress 4.5s linear both;
+}
+
+.story--paused .story__step[aria-selected="true"] .story__progress::after {
+    animation: none;
+    width: 100%;
+}
+
+@keyframes progress {
+    from {
+        width: 0;
+    }
+}
+
+.story__stage {
+    display: grid;
+    height: 30rem;
+    place-items: center;
+    overflow: hidden;
+    padding: 1.25rem;
+    border-radius: 1.875rem;
+    background: linear-gradient(170deg, var(--sky-top), var(--sky-low));
+}
+
+.story__window {
+    width: min(22rem, 100%);
+    margin-inline: auto;
+    padding: 1.75rem;
+    border-radius: 1.4rem;
+    background: var(--surface);
+    box-shadow: var(--shadow-raised);
+    text-align: center;
+    grid-area: 1 / 1;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateX(3.5rem) scale(0.96);
+    transition: opacity 0.55s var(--ease), transform 0.65s var(--ease);
+}
+
+.story__window > * + * {
+    margin-top: 0.75rem;
+}
+
+.story__window .app-logo {
+    display: grid;
+    margin-inline: auto;
+}
+
+.story__window .mark {
+    width: 2.75rem;
+    height: 2.75rem;
+}
+
+.story__window--on {
+    opacity: 1;
+    pointer-events: auto;
+    transform: none;
+}
+
+.story__window--done {
+    transform: translateX(-3.5rem) scale(0.96);
+}
+
+/* Account protection */
+.guard {
+    display: grid;
+    gap: 1.1rem;
+    margin-top: 3rem;
+}
+
+@media (min-width: 860px) {
+    .guard {
+        grid-template-columns: 1fr 1fr;
+    }
+}
+
+.guard .record__side {
+    color: var(--success);
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+.record {
+    transition: opacity 0.4s;
+}
+
+.record--leaving {
+    opacity: 0;
+}
+
+.digits {
+    display: flex;
+    gap: 0.5rem;
+    margin: 1.75rem 0 1.1rem;
+}
+
+.digit {
+    flex: 1;
+    display: grid;
+    place-items: center;
+    max-width: 3.75rem;
+    height: 4.6rem;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-field);
+    background: var(--wash);
+    font: 500 2rem var(--font-code);
+}
+
+.digit--changed {
+    animation: rise 0.5s var(--ease) both;
+}
+
+.digits-timer {
+    display: block;
+    width: 100%;
+    height: 5px;
+    border: 0;
+    border-radius: 5px;
+    overflow: hidden;
+    appearance: none;
+    background: var(--line);
+}
+
+.digits-timer::-webkit-progress-bar {
+    background: var(--line);
+}
+
+.digits-timer::-webkit-progress-value {
+    background: var(--sun-deep);
+}
+
+.digits-timer::-moz-progress-bar {
+    background: var(--sun-deep);
+}
+
+/* Developers */
+.integrate {
+    margin-top: 3rem;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 1.875rem;
+    background: var(--integrate-back);
+    color: var(--ink);
+    --integrate-back: var(--surface);
+    --integrate-side: var(--wash);
+}
+
+/* In the dark theme the panel is a shade of night sky, deeper than the ordinary cards. */
+:root[data-theme="dark"] .integrate {
+    --integrate-back: #0b1226;
+    --integrate-side: rgb(255 255 255 / 0.04);
+}
+
+.integrate__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    border-bottom: 1px solid var(--line);
+}
+
+.integrate__kinds {
+    display: flex;
+    min-width: 0;
+    gap: 0.25rem;
+    padding: 0.75rem;
+    overflow-x: auto;
+}
+
+.integrate__kinds button {
+    padding: 0.55rem 1.1rem;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: transparent;
+    color: var(--ink-soft);
+    font-size: 0.875rem;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 0.3s, color 0.3s;
+}
+
+.integrate__kinds button:hover {
+    background: color-mix(in srgb, var(--ink) 7%, transparent);
+    color: var(--ink);
+}
+
+.integrate__kinds button[aria-selected="true"] {
+    background: var(--solid);
+    color: var(--on-solid);
+}
+
+.integrate__panel {
+    padding: 0.5rem 1.5rem 0.75rem;
+    background: var(--integrate-side);
+}
+
+/* The shared copy button is drawn for dark code blocks, so here it takes the theme colours and no outline. */
+.integrate__top .code__copy {
+    position: static;
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 2.125rem;
+    height: 2.125rem;
+    margin-right: 0.75rem;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-small);
+    color: var(--ink);
+}
+
+.integrate__top .code__copy:hover {
+    background: color-mix(in srgb, var(--ink) 7%, transparent);
+}
+
+/* Room for the longest list, so the panel keeps its height from one kind to the next. */
+.integrate__details {
+    min-height: 15.25rem;
+    font: 400 0.8rem/1.4 var(--font-code);
+}
+
+.integrate__details > div {
+    display: grid;
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+    gap: 0.75rem;
+    padding: 0.7rem 0;
+    border-bottom: 1px solid var(--line);
+    animation: integrate-line 0.45s var(--ease) backwards;
+}
+
+.integrate__details > div:last-child {
+    border-bottom: 0;
+}
+
+/* Each line follows the one above. Written out here because the security policy blocks style attributes. */
+.integrate__details > div:nth-child(2) {
+    animation-delay: 35ms;
+}
+
+.integrate__details > div:nth-child(3) {
+    animation-delay: 70ms;
+}
+
+.integrate__details > div:nth-child(4) {
+    animation-delay: 105ms;
+}
+
+.integrate__details > div:nth-child(5) {
+    animation-delay: 140ms;
+}
+
+.integrate__details > div:nth-child(6) {
+    animation-delay: 175ms;
+}
+
+.integrate__details dt {
+    color: var(--ink-soft);
+}
+
+.integrate__details dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+@keyframes integrate-line {
+    from {
+        opacity: 0;
+        transform: translateX(10px);
+    }
+}
+
+/* No outer margin: the padding alone sets the space, so it is the same above the heading as below the button. */
+.closing {
+    padding: 8rem 1.25rem;
+    text-align: center;
+}
+
+.closing::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    z-index: -1;
+    height: 45%;
+    background: linear-gradient(var(--page), transparent);
+}
+
+.closing .actions {
+    margin-top: 1.9rem;
+}
+
+@media (max-width: 520px) {
+    .planet {
+        gap: 0.4rem;
+        padding: 0.3rem 0.65rem 0.3rem 0.3rem;
+        font-size: 0.75rem;
+    }
+
+    .planet__letter {
+        width: 1.6rem;
+        height: 1.6rem;
+        font-size: 0.7rem;
+    }
+
+    .orbit__sun {
+        width: 6rem;
+        height: 6rem;
+        margin: -3rem 0 0 -3rem;
+        font-size: 0.7rem;
+    }
+
+    .orbit__sun b {
+        font-size: 0.9rem;
+    }
+}

@@ -27,8 +27,7 @@ class AccountSessionResource extends JsonResource
             'reference' => $current ? null : Crypt::encryptString($this->id),
             'device' => app(BrowserDescription::class)->describe((string) $this->user_agent),
             'ip_address' => $this->ip_address ?: 'Unavailable',
-            'last_active' => $activity->format('Y-m-d H:i:s').' UTC',
-            'datetime' => $activity->toIso8601String(),
+            'last_active' => $activity->toIso8601String(),
         ];
     }
 }

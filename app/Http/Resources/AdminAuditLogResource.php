@@ -16,8 +16,7 @@ class AdminAuditLogResource extends JsonResource
             'id' => $this->id,
             // Historical event names must remain readable even if absent from today's enum.
             'event' => $this->getRawOriginal('event'),
-            'time' => $this->created_at->utc()->format('Y-m-d H:i:s'),
-            'datetime' => $this->created_at->utc()->toIso8601String(),
+            'time' => $this->created_at->utc()->toIso8601String(),
             'actor_id' => $this->user_id,
             'actor_name' => $this->actor?->name,
             'actor_email' => $this->actor?->email,

@@ -20,6 +20,6 @@ class RegenerateApplicationSecretRequest extends FormRequest
 
     protected function getRedirectUrl(): string
     {
-        return route('developer.apps.secret.confirm', $this->route('application'));
+        return route('developer.apps.show', $this->route('application'));
     }
 }

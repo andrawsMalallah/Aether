@@ -1,0 +1,605 @@
+/* ---------- Brand ---------- */
+.brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    color: var(--ink);
+    font-family: var(--font-display);
+    font-size: 1.3rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    text-decoration: none;
+}
+
+.mark {
+    flex: none;
+    width: 1.75rem;
+    height: 1.75rem;
+}
+
+.mark__peak {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.mark__sun {
+    fill: var(--sun-deep);
+}
+
+/* ---------- Top bar ---------- */
+/* Keeps the scroll bar's space on short pages too, so the top bar has the same width everywhere. */
+:root:has(.site-header) {
+    scrollbar-gutter: stable;
+}
+
+.site-header {
+    position: sticky;
+    top: 0.75rem;
+    z-index: 40;
+    width: var(--width-page);
+    margin: 0.75rem auto 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.45rem 0.5rem 0.45rem 1.1rem;
+    border: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
+    border-radius: 1.75rem;
+    background: color-mix(in srgb, var(--surface) 72%, transparent);
+    backdrop-filter: blur(18px) saturate(140%);
+}
+
+.site-header .brand {
+    margin-right: auto;
+}
+
+.site-nav__list {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.site-nav__link {
+    padding: 0.45rem 0.85rem;
+    border-radius: var(--radius-pill);
+    color: var(--ink);
+    font-size: 0.95rem;
+    font-weight: 500;
+    text-decoration: none;
+    transition: background-color 0.25s;
+}
+
+.site-nav__link:hover {
+    background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+
+.site-nav__link[aria-current="page"] {
+    background: color-mix(in srgb, var(--ink) 11%, transparent);
+}
+
+.icon-button {
+    flex: none;
+    width: 2.5rem;
+    height: 2.5rem;
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    cursor: pointer;
+}
+
+.icon-button:hover {
+    background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+
+/* The sun by day, a crescent moon by night. Hidden until the theme script has run. */
+.theme-toggle {
+    display: none;
+}
+
+:root[data-theme] .theme-toggle {
+    display: grid;
+}
+
+.theme-toggle__orb {
+    width: 1.1rem;
+    height: 1.1rem;
+    border-radius: 50%;
+    background: var(--sun-deep);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--sun) 45%, transparent);
+    transition: box-shadow 0.5s var(--ease), background-color 0.5s;
+}
+
+:root[data-theme="dark"] .theme-toggle__orb {
+    background: transparent;
+    box-shadow: inset -0.38rem -0.25rem 0 0 var(--sun);
+}
+
+.menu-button {
+    display: none;
+}
+
+.menu-button__bars,
+.menu-button__bars::before,
+.menu-button__bars::after {
+    display: block;
+    width: 1.1rem;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--ink);
+}
+
+.menu-button__bars {
+    position: relative;
+}
+
+.menu-button__bars::before,
+.menu-button__bars::after {
+    content: "";
+    position: absolute;
+}
+
+.menu-button__bars::before {
+    top: -6px;
+}
+
+.menu-button__bars::after {
+    top: 6px;
+}
+
+@media (max-width: 780px) {
+    :root[data-theme] .menu-button {
+        display: grid;
+    }
+
+    /* The closed menu is an empty row, so a gap above it would make the bar taller. */
+    .site-header {
+        row-gap: 0;
+    }
+
+    /* A grid row can animate between nothing and the height of the links, which "height: auto" cannot. */
+    .site-nav {
+        order: 5;
+        width: 100%;
+        display: grid;
+        grid-template-rows: 1fr;
+        transition: grid-template-rows 0.35s ease, opacity 0.35s ease, visibility 0.35s;
+    }
+
+    .site-nav__list {
+        min-height: 0;
+        flex-flow: column nowrap;
+        align-items: stretch;
+        /* The sides leave room for the focus ring, which "overflow" would cut off. */
+        padding: 1rem 0.375rem 0.375rem;
+        overflow: hidden;
+        transition: padding 0.35s ease;
+    }
+
+    /* Hidden, not only empty: the keyboard and screen readers must skip a closed menu. */
+    :root[data-theme] .site-header:not(.site-header--open) .site-nav {
+        grid-template-rows: 0fr;
+        opacity: 0;
+        visibility: hidden;
+    }
+
+    :root[data-theme] .site-header:not(.site-header--open) .site-nav__list {
+        padding-block: 0;
+    }
+
+    .site-header--instant .site-nav,
+    .site-header--instant .site-nav__list {
+        transition: none;
+    }
+
+    .site-nav .button {
+        width: 100%;
+    }
+}
+
+/* ---------- Signed-in and reading pages ---------- */
+.page {
+    flex: 1;
+    width: var(--width-page);
+    margin: 0 auto;
+    padding: 2.5rem 0 4rem;
+}
+
+.page > * + * {
+    margin-top: 1.25rem;
+}
+
+.page-header > * + *,
+.page-header__text > * + * {
+    margin-top: 0.5rem;
+}
+
+.page-header__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem 2rem;
+}
+
+/* Keeps a readable width: on a phone the button moves below the text. */
+.page-header__text {
+    flex: 1 1 20rem;
+    min-width: 0;
+}
+
+.page-header h1 {
+    overflow-wrap: anywhere;
+}
+
+.page-header__title {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.page-header__name {
+    min-width: 0;
+}
+
+.page-header__name > * + * {
+    margin-top: 0.35rem;
+}
+
+.page-header__description {
+    color: var(--ink-soft);
+    /* Fills each line up to the edge of the cards below, instead of breaking early. */
+    text-wrap: wrap;
+}
+
+/*
+ * One set of sizes for every signed-in page, so no page chooses its own:
+ * page title 1.5rem, card title 1.25rem, row title 1.1rem, text 1rem, supporting text 0.9rem.
+ * The home page and the legal pages share the same components in their own, larger sizes.
+ */
+/* The heading and the line under it are together as tall as a logo beside them (3rem). */
+.page--app h1 {
+    font-size: 1.5rem;
+    line-height: 1.625rem;
+}
+
+.page--app .page-header__description,
+.page--app .page-header .text-with-status {
+    margin-top: 0.125rem;
+    line-height: 1.25rem;
+}
+
+/* On a phone the button stays on the line of the title, and the description goes below both. */
+@media (max-width: 639px) {
+    .page--app .page-header__row {
+        gap: 0.5rem 0.75rem;
+    }
+
+    /* Lets the title, the button and the description share one row that wraps. */
+    .page--app .page-header__text {
+        display: contents;
+    }
+
+    /* The title takes the free space. A button too long to fit beside it gets a full line of its own. */
+    .page--app .page-header__title {
+        flex: 999 1 6rem;
+        min-width: 0;
+        gap: 0.75rem;
+    }
+
+    .page--app .page-header__row > .button {
+        flex: 1 0 auto;
+    }
+
+    /* A name beside a logo needs more room. When it wraps, logo and button stay level with its first line. */
+    .page--app .page-header__title:has(.app-logo) {
+        flex-basis: 11.5rem;
+        align-items: flex-start;
+    }
+
+    .page--app .page-header__row:has(.app-logo) {
+        align-items: flex-start;
+    }
+
+    .page--app .page-header__row:has(.app-logo) > .button {
+        margin-top: 0.3rem;
+    }
+
+    .page--app .page-header__description {
+        order: 1;
+        flex-basis: 100%;
+        /* Without the zero, a name of one long word would make the page scroll sideways. */
+        min-width: 0;
+        margin-top: 0;
+    }
+
+    /* Beside the button there is less room, so a long type puts the status on the next line. */
+    .page--app .page-header .text-with-status {
+        flex-wrap: wrap;
+    }
+}
+
+/* Includes the extra line under the heading, such as the link to the other kind of registration. */
+.page--app .page-header p,
+.page--app .muted,
+.page--app .setting__name {
+    font-size: 0.9rem;
+}
+
+.page--app h2 {
+    font-size: 1.25rem;
+}
+
+/* The title of a group of checkboxes is a row title; alone in a card it is the title of that card. */
+.page--app h3,
+.page--app .record__title,
+.page--app .fieldset legend {
+    font-size: 1.1rem;
+}
+
+.page--app .fieldset legend {
+    font-family: var(--font-display);
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+}
+
+.page--app .panel > .fieldset > legend {
+    font-size: 1.25rem;
+}
+
+.page--app .fieldset + .fieldset {
+    margin-top: 1.75rem;
+}
+
+.page--app .button {
+    min-height: 2.4rem;
+    padding: 0.35rem 1rem;
+    font-size: 0.875rem;
+}
+
+/* Joined to a field, so it is as tall as that field. */
+.page--app .copy-field .button {
+    min-height: 3rem;
+}
+
+/* Larger digits with less padding: the field stays as tall as the others. */
+.page--app .code-input {
+    padding-block: 0.4rem;
+}
+
+/* A fixed line height keeps a badge the same beside a title as beside small text. */
+.page--app .badge {
+    padding-block: 0;
+    font-size: 0.75rem;
+    line-height: 1.25rem;
+}
+
+/* The name of a row and the line under it are together as tall as the logo. */
+.page--app .record .app-logo {
+    width: 2.75rem;
+    height: 2.75rem;
+    font-size: 0.95rem;
+}
+
+.page--app .record__meta {
+    margin-top: 0.2rem;
+    line-height: 1.25rem;
+}
+
+/* A button below the details of a row needs more room than the lines of text do. */
+.page--app .record__main > .facts + * {
+    margin-top: 0.8rem;
+}
+
+/* The same gap between cards inside a form or a column as between the cards of a page. */
+.page--app .stack > * + .panel {
+    margin-top: 1.25rem;
+}
+
+.tabs {
+    position: relative;
+    display: flex;
+    gap: 0.25rem;
+    padding: 0.3rem;
+    overflow-x: auto;
+    border-radius: var(--radius-pill);
+    background: var(--wash);
+    scrollbar-width: none;
+}
+
+.tabs a {
+    padding: 0.45rem 1rem;
+    border-radius: var(--radius-pill);
+    color: var(--ink-soft);
+    font-size: 0.9rem;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background-color 0.25s, color 0.25s;
+}
+
+.tabs a:hover {
+    color: var(--ink);
+}
+
+.tabs a[aria-current="page"] {
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: 0 1px 3px rgb(14 26 46 / 0.14);
+}
+
+.site-footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 1.5rem;
+    padding: 1.75rem 1rem;
+    color: var(--ink-soft);
+    font-size: 0.875rem;
+}
+
+.site-footer a {
+    color: inherit;
+}
+
+/* Tighter on a phone, so that it stays on one line down to 320px wide. */
+@media (max-width: 420px) {
+    .site-footer {
+        gap: 0.75rem;
+        padding-inline: 0.75rem;
+        font-size: 0.8rem;
+    }
+}
+
+/* ---------- The sky ---------- */
+.sky {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    color: var(--sky-ink);
+}
+
+/* The CSS gradient is also the fallback when WebGL is unavailable. */
+.sky__canvas {
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(var(--sky-top), var(--sky-low));
+}
+
+/* ---------- Sign-in family and error pages ---------- */
+.sky--screen {
+    flex: 1;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+.auth {
+    flex: 1;
+    display: grid;
+    place-items: center;
+    padding: 1rem;
+}
+
+.auth-card {
+    width: min(27rem, 100%);
+    padding: clamp(1.5rem, 5vw, 2.25rem);
+    border: 1px solid color-mix(in srgb, var(--surface) 60%, transparent);
+    border-radius: 1.875rem;
+    background: color-mix(in srgb, var(--surface) 90%, transparent);
+    color: var(--ink);
+    box-shadow: var(--shadow-raised);
+    backdrop-filter: blur(24px);
+    text-align: center;
+    animation: rise 0.7s var(--ease) both;
+}
+
+.auth-card > * + * {
+    margin-top: 1.1rem;
+}
+
+.auth-card__home {
+    display: block;
+    width: 3rem;
+    height: 3rem;
+    margin-inline: auto;
+    border-radius: var(--radius-small);
+    color: inherit;
+}
+
+.auth-card__home .mark {
+    width: 100%;
+    height: 100%;
+}
+
+.auth-card h1 {
+    font-size: 1.9rem;
+    overflow-wrap: anywhere;
+}
+
+.auth-card__description {
+    margin-top: 0.4rem;
+    color: var(--ink-soft);
+}
+
+.auth-card form {
+    text-align: left;
+}
+
+.auth-card form > * + *,
+.auth-card form > .button:first-child {
+    margin-top: 1rem;
+}
+
+/* Allow and Deny are separate forms but one choice. The button's own space is enough between them. */
+.auth-card .consent-deny {
+    margin-top: 0;
+}
+
+.auth-card .app-logo {
+    display: grid;
+    margin-inline: auto;
+}
+
+/* The register card is the tallest at 47rem. On windows too short for it, tighter spacing avoids scrolling. */
+@media (max-height: 49rem) {
+    .auth-card {
+        padding-block: 1.25rem;
+    }
+
+    .auth-card > * + *,
+    .auth-card form > * + * {
+        margin-top: 0.7rem;
+    }
+
+    .auth-card__home {
+        width: 2.5rem;
+        height: 2.5rem;
+    }
+
+    .auth-card h1 {
+        font-size: 1.6rem;
+    }
+
+    .auth-card .field input {
+        min-height: 2.6rem;
+        padding-block: 0.4rem;
+    }
+}
+
+.between {
+    display: flex;
+    justify-content: flex-end;
+    font-size: 0.9rem;
+}
+
+.error-code {
+    font-family: var(--font-display);
+    font-size: clamp(4rem, 16vw, 6rem);
+    font-weight: 700;
+    letter-spacing: -0.04em;
+    line-height: 1;
+}
+
+@keyframes rise {
+    from {
+        opacity: 0;
+        transform: translateY(1.25rem);
+    }
+}
+
+/* ---------- Extras inside the sign-in card ---------- */
+.auth-card details {
+    text-align: left;
+}
+
+.auth-card details > summary {
+    text-align: center;
+}

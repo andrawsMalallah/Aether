@@ -35,7 +35,9 @@ COPY --from=composer-binary /usr/bin/composer /usr/local/bin/composer
 COPY composer.json composer.lock ./
 RUN composer install --no-dev --prefer-dist --no-interaction --no-progress --no-scripts --optimize-autoloader
 
+# Unit and feature tests only: this stage has no browser. The browser test package still needs sockets.
 FROM dependencies AS test
+RUN docker-php-ext-install sockets
 RUN composer install --prefer-dist --no-interaction --no-progress --no-scripts --optimize-autoloader
 COPY app/ app/
 COPY bootstrap/app.php bootstrap/providers.php bootstrap/

@@ -10,6 +10,7 @@ use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
+use Inertia\Testing\AssertableInertia as Assert;
 
 uses(RefreshDatabase::class);
 
@@ -24,7 +25,8 @@ function browserRegistrationData(array $overrides = []): array
 
 it('registers an owned testing public client without secrets or privileged capabilities', function (): void {
     $owner = User::factory()->create(['is_developer' => true]);
-    $this->actingAs($owner)->get(route('developer.apps.create'))->assertOk()->assertSee('Browser application (SPA)');
+    $this->actingAs($owner)->get(route('developer.apps.create'))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('developer/Create')->where('machine', false));
     $this->post(route('developer.apps.store'), browserRegistrationData([
         'secret' => 'injected', 'confidential' => true, 'owner_id' => 999, 'status' => 'live', 'first_party' => true,
         'grant_types' => ['client_credentials'], 'introspection_client_ids' => ['injected'],
@@ -36,15 +38,15 @@ it('registers an owned testing public client without secrets or privileged capab
         ->and($client->first_party)->toBeFalse()->and($client->introspection_client_ids)->toBeNull()
         ->and($client->grant_types)->toBe(['authorization_code', 'refresh_token'])->and($client->allowed_scopes)->toBe(['openid', 'email']);
     expect(session('developer.credentials.'.$client->id))->toBeNull();
-    $this->withSession(['developer.credentials.'.$client->id => 'invalid-stale-handoff'])
+    $response = $this->withSession(['developer.credentials.'.$client->id => 'invalid-stale-handoff'])
         ->get(route('developer.apps.show', $client))->assertOk()->assertHeader('Cache-Control', 'no-store, private')
-        ->assertSee('No client secret is issued')->assertSee('It has no client secret; never add one.')
-        ->assertSee('code_challenge_method=S256')->assertSee('Saving a callback or choosing Go live does not enable cross-origin requests.')
-        ->assertSee('Keep access, ID and refresh tokens in memory')->assertDontSee('Regenerate secret')
-        ->assertDontSee('Save your client secret now.')->assertDontSee('invalid-stale-handoff')->assertDontSee('Store any retained tokens encrypted on your server.');
+        ->assertInertia(fn (Assert $page) => $page->component('developer/Show')
+            ->where('application.confidential', false)->where('canRegenerate', false));
+    expect(inertiaProps($response)['secretReady'])->toBeFalse();
+    $this->post(route('developer.apps.secret.reveal', $client))->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertExactJson(['clientSecret' => null]);
+    assertPageLacks($response, 'invalid-stale-handoff');
     $this->withSession(['auth.password_confirmed_at' => now()->timestamp])
-        ->get(route('developer.apps.secret.confirm', $client))->assertForbidden();
-    $this->post(route('developer.apps.secret.store', $client), ['confirm' => true])->assertForbidden();
+        ->post(route('developer.apps.secret.store', $client), ['confirm' => true])->assertForbidden();
     expect($client->fresh()->secret)->toBeNull()->and(AuditLog::where('event', OAuthAuditEvent::ClientSecretRegenerated)->count())->toBe(0);
 });
 
@@ -102,7 +104,8 @@ it('edits callbacks and scopes without converting public credentials or granting
     $owner = User::factory()->create(['is_developer' => true]);
     $client = oauthClientFixture($owner);
     $code = oauthCode($this, $owner, $client);
-    $this->get(route('developer.apps.edit', $client))->assertOk()->assertSee('The application type cannot be changed.');
+    $this->get(route('developer.apps.edit', $client))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('developer/Edit')->where('application.type', 'Browser app'));
     $this->put(route('developer.apps.update', $client), browserRegistrationData([
         'app_type' => 'web', 'secret' => 'injected', 'first_party' => true, 'status' => 'testing',
         'introspection_client_ids' => ['injected'],
@@ -118,13 +121,12 @@ it('requires confirmed publication and allows other users only after going live'
     $other = User::factory()->create();
     $this->actingAs($owner)->post(route('developer.apps.store'), browserRegistrationData())->assertRedirect();
     $client = OAuthClient::sole();
-    $this->get(route('developer.apps.publish.confirm', $client))->assertRedirect(route('password.confirm'));
+    $this->post(route('developer.apps.publish.store', $client), ['confirm' => true])->assertRedirect(route('password.confirm'));
     $this->withSession(['auth.password_confirmed_at' => now()->timestamp]);
     $this->post(route('developer.apps.publish.store', $client))->assertSessionHasErrors('confirm');
-    $this->get(route('developer.apps.publish.confirm', $client))->assertOk();
     $this->post(route('developer.apps.publish.store', $client), ['confirm' => true])->assertRedirect();
     expect($client->fresh()->secret)->toBeNull()->and($client->fresh()->status)->toBe(OAuthClientStatus::Live);
-    $this->actingAs($other)->get(oauthAuthorizeUrl(oauthParameters($client)))->assertOk()->assertSee('Allow');
+    $this->actingAs($other)->get(oauthAuthorizeUrl(oauthParameters($client)))->assertOk()->assertInertia(fn (Assert $page) => $page->component('oauth/Consent'));
 });
 
 it('blocks foreign and suspended browser management and rechecks locked publication state', function (): void {
@@ -138,7 +140,8 @@ it('blocks foreign and suspended browser management and rechecks locked publicat
     $client->newQuery()->whereKey($client->id)->update(['status' => OAuthClientStatus::Suspended]);
     $this->get(route('developer.apps.edit', $client))->assertForbidden();
     expect(fn () => app(PublishApplication::class)->handle($client))->toThrow(AuthorizationException::class);
-    $this->get(route('developer.apps.show', $client))->assertOk()->assertSee('This application is unavailable.');
+    $this->get(route('developer.apps.show', $client))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('application.status', 'Suspended')->where('canUpdate', false));
 });
 
 it('deletes public browser applications in each supported lifecycle state', function (OAuthClientStatus $status): void {

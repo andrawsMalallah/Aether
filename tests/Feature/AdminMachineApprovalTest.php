@@ -13,6 +13,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
+use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Passport\ClientRepository;
 use Laravel\Passport\Passport;
 
@@ -58,7 +59,7 @@ it('requires verified confirmed two factor admin recent password and explicit co
     $this->admin->forceFill(['two_factor_confirmed_at' => now()])->save();
     $this->get($url)->assertRedirect(route('password.confirm'));
     $this->post($post, $this->approval)->assertRedirect(route('password.confirm'));
-    $this->withSession(['auth.password_confirmed_at' => now()->subSeconds(301)->timestamp])->post($post, $this->approval)->assertRedirect(route('password.confirm'));
+    $this->withSession(['auth.password_confirmed_at' => now()->subSeconds(1801)->timestamp])->post($post, $this->approval)->assertRedirect(route('password.confirm'));
     $this->withSession(['auth.password_confirmed_at' => now()->timestamp])->post($post, array_diff_key($this->approval, ['confirm' => true]))->assertSessionHasErrors('confirm');
     expect($this->machine->fresh()->status)->toBe(OAuthClientStatus::Testing)->and($this->resource->fresh()->introspection_client_ids)->toBe([])->and(AuditLog::count())->toBe(0);
 });
@@ -76,11 +77,13 @@ it('lists only operator configured live confidential resources and exposes safe 
     }
     $this->actingAs($this->admin)->withSession(['auth.password_confirmed_at' => now()->timestamp]);
     $this->get(route('admin.apps.machine.approve.confirm', $this->machine))->assertOk()->assertHeader('Cache-Control', 'no-store, private')
-        ->assertViewHas('resources', fn ($resources): bool => $resources->total() === 13 && $resources->count() === 12)
-        ->assertSee('Read application totals')->assertDontSee('value="openid"', false)->assertSee('No resources are selected automatically.');
+        ->assertInertia(fn (Assert $page) => $page->component('admin/apps/ApproveMachine')
+            ->where('resources.total', 13)->has('resources.data', 12)
+            ->where('scopes', ['stats:read' => 'Read application totals']));
     $records = app(ListMachineResources::class)->handle($this->machine);
     expect($records->first()->getAttributes())->not->toHaveKeys(['secret', 'introspection_client_ids']);
-    $this->get(route('admin.apps.machine.approve.confirm', $this->machine).'?page=2')->assertOk()->assertViewHas('resources', fn ($resources): bool => $resources->count() === 1);
+    $this->get(route('admin.apps.machine.approve.confirm', $this->machine).'?page=2')->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->has('resources.data', 1));
     $this->get(route('admin.apps.machine.approve.confirm', $this->machine).'?page[]=bad')->assertRedirect(route('admin.apps.machine.approve.confirm', $this->machine))->assertSessionHasErrors('page');
     expect($ordinary->introspection_client_ids)->toBeNull();
 });
@@ -91,7 +94,8 @@ it('approves selected access atomically preserves other machines and enables rea
     $unselected = approvalResourceFixture('Unselected API');
     $original = $this->machine->getRawOriginal();
     $this->actingAs($this->admin)->withSession(['auth.password_confirmed_at' => now()->timestamp]);
-    $this->get(route('admin.apps.show', $this->machine))->assertOk()->assertSee('Approve Machine application');
+    $this->get(route('admin.apps.show', $this->machine))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('canApproveMachine', true));
     $this->post(route('admin.apps.machine.approve', $this->machine), [...$this->approval, 'first_party' => true, 'secret' => 'injected', 'owner_id' => 999])
         ->assertRedirect(route('admin.apps.show', $this->machine))->assertHeader('Cache-Control', 'no-store, private');
     $machine = $this->machine->fresh();

@@ -10,21 +10,23 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Account\ChangeEmailRequest;
 use App\Http\Requests\Account\ChangePasswordRequest;
 use App\Http\Requests\Account\UpdateProfileRequest;
+use App\Http\Resources\AccountUserResource;
 use App\Models\User;
 use App\Services\PrivateStorage;
-use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Inertia\Inertia;
+use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ProfileController extends Controller
 {
-    public function show(Request $request): View
+    public function show(Request $request): Response
     {
         Gate::authorize('view', $request->user());
 
-        return view('account.profile', ['user' => $request->user()]);
+        return Inertia::render('account/Profile', ['user' => (new AccountUserResource($request->user()))->resolve($request)]);
     }
 
     public function update(UpdateProfileRequest $request, UpdateProfile $action): RedirectResponse
@@ -52,7 +54,7 @@ class ProfileController extends Controller
         $user = $request->user();
         $action->handle($user, $request->validated('email'));
 
-        return to_route('account.profile')->with('status', 'A confirmation link has been sent to your new address. Your current address stays active until you confirm.');
+        return to_route('account.profile')->with('status', 'Open the link we sent to your new address to finish the change.');
     }
 
     public function verifyEmail(Request $request, User $user, string $hash, ConfirmEmailChange $action): RedirectResponse

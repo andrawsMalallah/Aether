@@ -3,9 +3,11 @@
 // Used only by scripts/test-container.ps1 with a fresh private fixture network.
 use App\Actions\Account\RequestAccountExport;
 use App\Enums\AccountExportStatus;
+use App\Enums\OAuthAppType;
 use App\Models\AccountExport;
 use App\Models\User;
 use App\Services\PrivateStorage;
+use App\Support\IntegrationExamples;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Cookie\CookieValuePrefix;
 use Illuminate\Support\Carbon;
@@ -52,21 +54,14 @@ try {
 
     switch ($argv[1] ?? '') {
         case 'integration-guides':
-            $browserGuide = view('developer.vue-example')->render();
-            $machineGuide = view('developer.machine-example')->render();
-            foreach (['auth.js', 'App.vue', 'example.css'] as $filename) {
-                $source = file_get_contents(resource_path('examples/browser/'.$filename));
-                if ($source === false || $source === '' || ! str_contains($browserGuide, e($source))) {
-                    throw new RuntimeException('Browser integration guide is incomplete.');
+            foreach (OAuthAppType::cases() as $applicationType) {
+                // Throws when a file the guide needs is missing from the image.
+                $examples = IntegrationExamples::for($applicationType);
+                if ($examples === [] && $applicationType !== OAuthAppType::Mobile) {
+                    throw new RuntimeException('Integration guide examples are incomplete.');
                 }
             }
-            foreach (['aether-machine.php', 'ReadAetherStats.php'] as $filename) {
-                $source = file_get_contents(resource_path('examples/machine/'.$filename));
-                if ($source === false || $source === '' || ! str_contains($machineGuide, e($source))) {
-                    throw new RuntimeException('Machine integration guide is incomplete.');
-                }
-            }
-            echo "Browser and Machine integration guides rendered with complete examples.\n";
+            echo "Integration guide examples are complete.\n";
             break;
         case 'produce':
             $user = new User;

@@ -13,6 +13,6 @@ class RegistrationController extends Controller
     {
         $action->handle($request->validated());
 
-        return to_route('login')->with('status', 'If this address can be registered, a verification email will arrive. Sign in to continue, or reset your password if you already have an account.');
+        return to_route('login')->with('status', 'If this address is new, a verification link is on its way. Already have an account? Sign in or reset your password.');
     }
 }

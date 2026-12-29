@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use Laravel\Passport\Passport;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -48,7 +49,8 @@ it('requires verified authentication recent password and explicit deletion confi
     $this->actingAs(User::factory()->unverified()->create())->get('/account/deletion')->assertRedirect('/email/verify');
     $this->actingAs($this->owner)->get('/account/deletion')->assertRedirect('/account/confirm-password');
     $this->withSession(['auth.password_confirmed_at' => now()->timestamp])->get('/account/deletion')
-        ->assertOk()->assertSee('14 days')->assertSee('Download your data before continuing')->assertHeader('Cache-Control', 'no-store, private');
+        ->assertOk()->assertInertia(fn (Assert $page) => $page->component('account/Deletion')->where('administrator', fn (?bool $administrator): bool => ! $administrator))
+        ->assertHeader('Cache-Control', 'no-store, private');
     $this->post('/account/deletion')->assertSessionHasErrors('confirm');
     expect($this->owner->fresh()->accountAvailable())->toBeTrue();
     $this->post('/account/deletion', ['confirm' => true])->assertRedirect('/login');
@@ -62,7 +64,7 @@ it('requires verified authentication recent password and explicit deletion confi
 it('blocks administrator deletion and any non-revoked owned app while respecting morph ownership', function (): void {
     $this->owner->forceFill(['is_admin' => true])->save();
     $this->actingAs($this->owner)->withSession(['auth.password_confirmed_at' => now()->timestamp]);
-    $this->get('/account/deletion')->assertSee('Administrator accounts cannot');
+    $this->get('/account/deletion')->assertInertia(fn (Assert $page) => $page->where('administrator', true));
     $this->post('/account/deletion', ['confirm' => true])->assertForbidden();
     $this->owner->forceFill(['is_admin' => false])->save();
     $client = oauthClientFixture($this->owner);
@@ -111,12 +113,14 @@ it('rejects pending authorization code exchange and authorization even if revoca
 it('restricts a completed password login to cancellation and requires an explicit cancellation', function (): void {
     pendingDeletion($this->owner);
     $this->post('/login', ['email' => $this->owner->email, 'password' => 'password'])->assertRedirect('/account/deletion/pending');
-    $this->get('/account/deletion/pending')->assertOk()->assertSee('Cancel account deletion')->assertDontSee('Developer portal');
+    $this->get('/account/deletion/pending')->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('account/DeletionPending')->has('deletion.due_at'));
     $this->get('/account/profile')->assertRedirect('/account/deletion/pending');
     $this->get('/account/export')->assertRedirect('/account/deletion/pending');
     $this->post('/account/deletion/cancel')->assertSessionHasErrors('confirm');
     expect($this->owner->fresh()->deletion_requested_at)->not->toBeNull();
-    $this->post('/account/deletion/cancel', ['confirm' => true])->assertRedirect('/login');
+    $this->post('/account/deletion/cancel', ['confirm' => true])->assertRedirect('/login')
+        ->assertSessionHas('status', 'Account deletion cancelled. Sign in, then connect your apps again.');
     $this->assertGuest();
     expect($this->owner->fresh()->accountAvailable())->toBeTrue();
     expect(AuditLog::where('event', OAuthAuditEvent::AccountDeletionCancelled)->count())->toBe(1);
@@ -243,7 +247,7 @@ it('suppresses obsolete request emails after cancellation and keeps mail free of
     $notification = new AccountDeletionRequested($this->owner->deletion_due_at->toISOString());
     expect($notification->shouldSend($this->owner, 'mail'))->toBeTrue();
     $mail = $notification->toMail($this->owner)->render()->toHtml();
-    expect($mail)->toContain('Your Aether access has been disabled')->not->toContain($this->owner->password);
+    expect($mail)->toContain('Your Aether account is closed')->not->toContain($this->owner->password);
     $this->owner->forceFill(['deletion_requested_at' => null, 'deletion_due_at' => null])->save();
     expect($notification->shouldSend($this->owner, 'mail'))->toBeFalse();
 });
@@ -295,4 +299,18 @@ it('retains deleted client records and blocks finalization if a live app appears
     $active->forceFill(['revoked' => true])->save();
     $job->handle(app(RevokeAccountAccess::class));
     expect($retained->fresh())->not->toBeNull()->and($retained->fresh()->owner_id)->toBe($this->owner->id);
+});
+
+it('signs out and opens the sign-in page after an Inertia deletion request', function (): void {
+    $this->actingAs($this->owner)->withSession(['auth.password_confirmed_at' => now()->timestamp])
+        ->post('/account/deletion', ['confirm' => true], inertiaHeaders())
+        ->assertRedirect(route('login'))->assertHeader('Cache-Control', 'no-store, private');
+    $this->assertGuest();
+});
+
+it('returns to the sign-in page when a deleting account makes an Inertia visit', function (): void {
+    pendingDeletion($this->owner);
+
+    $this->actingAs($this->owner)->get('/account', inertiaHeaders())->assertRedirect(route('login'));
+    $this->assertGuest();
 });

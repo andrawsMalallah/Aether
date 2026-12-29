@@ -23,7 +23,7 @@ class RequestAccountDeletion
             $locked = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
             Gate::authorize('requestDeletion', $locked);
             if (OAuthClient::where('owner_type', $locked->getMorphClass())->where('owner_id', $locked->id)->where('revoked', false)->exists()) {
-                throw ValidationException::withMessages(['confirm' => 'Delete your owned applications before requesting account deletion, including suspended applications.']);
+                throw ValidationException::withMessages(['confirm' => 'Delete the apps you registered first, even suspended ones.']);
             }
             $locked->forceFill(['deletion_requested_at' => now(), 'deletion_due_at' => now()->addDays(14),
                 'pending_email' => null, 'pending_email_requested_at' => null])->save();

@@ -114,4 +114,19 @@ return [
         'name' => env('MAIL_FROM_NAME', env('APP_NAME', 'Laravel')),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Markdown Mail Theme
+    |--------------------------------------------------------------------------
+    |
+    | Notification emails use the Aether colours from
+    | resources/views/vendor/mail/html/themes/aether.css.
+    |
+    */
+
+    'markdown' => [
+        'theme' => 'aether',
+        'paths' => [resource_path('views/vendor/mail')],
+    ],
+
 ];

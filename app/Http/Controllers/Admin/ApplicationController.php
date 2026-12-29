@@ -13,8 +13,9 @@ use App\Http\Resources\AdminApplicationResource;
 use App\Http\Resources\DeveloperApplicationResource;
 use App\Models\OAuthClient;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class ApplicationController extends Controller
 {
@@ -25,14 +26,14 @@ class ApplicationController extends Controller
         $applications = $action->handle($filters);
         $applications->through(fn (OAuthClient $client): array => (new DeveloperApplicationResource($client))->resolve($request));
 
-        return response()->view('admin.index', compact('applications', 'filters'));
+        return Inertia::render('admin/apps/Index', compact('applications', 'filters'));
     }
 
     public function show(OAuthClient $application): Response
     {
         Gate::authorize('administer', $application);
 
-        return response()->view('admin.show', [
+        return Inertia::render('admin/apps/Show', [
             'application' => (new AdminApplicationResource($application))->resolve(),
             'canSuspend' => Gate::allows('suspend', $application),
             'canRevokeTokens' => Gate::allows('revokeTokens', $application),
@@ -41,31 +42,17 @@ class ApplicationController extends Controller
         ]);
     }
 
-    public function confirm(OAuthClient $application): Response
-    {
-        Gate::authorize('suspend', $application);
-
-        return response()->view('admin.suspend', ['application' => (new AdminApplicationResource($application))->resolve()]);
-    }
-
     public function suspend(SuspendApplicationRequest $request, OAuthClient $application, SuspendApplication $action): RedirectResponse
     {
         $action->handle($application);
 
-        return to_route('admin.apps.show', $application)->with('status', 'Application suspended. Its tokens and pending sign-ins have been revoked.');
-    }
-
-    public function confirmRestore(OAuthClient $application): Response
-    {
-        Gate::authorize('restore', $application);
-
-        return response()->view('admin.restore', ['application' => (new AdminApplicationResource($application))->resolve()]);
+        return to_route('admin.apps.show', $application)->with('status', 'Application suspended. It no longer has access.');
     }
 
     public function restore(RestoreApplicationRequest $request, OAuthClient $application, RestoreApplication $action): RedirectResponse
     {
         $action->handle($application);
 
-        return to_route('admin.apps.show', $application)->with('status', 'Application restored to Testing. Previous tokens and pending sign-ins remain invalid.');
+        return to_route('admin.apps.show', $application)->with('status', 'Application restored to Testing. Old tokens stay invalid.');
     }
 }

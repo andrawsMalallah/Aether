@@ -6,10 +6,10 @@ use App\Http\Resources\AdminAuditLogResource;
 use App\Models\AuditLog;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Inertia\Testing\AssertableInertia as Assert;
 
 uses(RefreshDatabase::class);
 
@@ -24,17 +24,20 @@ it('lists and filters the new security and token audit events without extra stor
         AuditLog::create(['user_id' => $this->admin->id, 'event' => $event]);
     }
     $this->actingAs($this->admin)->get('/admin/audit?event=token.refreshed')->assertOk()
-        ->assertViewHas('logs', fn ($logs): bool => $logs->total() === 1 && $logs->first()['event'] === 'token.refreshed')
-        ->assertSee('login.success')->assertSee('2fa.recovery_codes_regenerated')->assertSee('account involved');
+        ->assertInertia(fn (Assert $page) => $page->component('admin/Audit')
+            ->where('logs.total', 1)->where('logs.data.0.event', 'token.refreshed')
+            ->where('events', fn ($events): bool => collect($events)->keys()->all() === array_column(OAuthAuditEvent::cases(), 'value')));
 });
 
 it('requires verified administrator and confirmed two factor and exposes no audit writes', function (): void {
     $this->get('/admin/audit')->assertRedirect('/login');
     $this->actingAs(User::factory()->create(['is_developer' => true]))->get('/admin/audit')->assertForbidden();
+    $this->get('/admin/audit', inertiaHeaders())->assertForbidden();
     $this->admin->forceFill(['email_verified_at' => null])->save();
     $this->actingAs($this->admin)->get('/admin/audit')->assertRedirect('/email/verify');
     $this->admin->forceFill(['email_verified_at' => now(), 'two_factor_confirmed_at' => null])->save();
     $this->actingAs($this->admin)->get('/admin/audit')->assertRedirect(route('account.security'));
+    $this->get('/admin/audit', inertiaHeaders())->assertRedirect(route('account.security'));
     $this->admin->forceFill(['two_factor_confirmed_at' => now()])->save();
     $this->actingAs($this->admin)->get('/admin/audit')->assertOk()->assertHeader('Cache-Control', 'no-store, private');
     $this->post('/admin/audit')->assertStatus(405);
@@ -49,12 +52,15 @@ it('shows safe escaped event metadata and preserves unavailable or absent record
     AuditLog::create(['user_id' => 99999, 'client_id' => (string) Str::uuid(), 'event' => OAuthAuditEvent::ClientRestored]);
     AuditLog::create(['event' => OAuthAuditEvent::CodeReplayed]);
     DB::table('audit_logs')->insert(['event' => 'historical.event', 'created_at' => now()]);
-    $this->actingAs($this->admin)->get('/admin/audit')->assertOk()->assertSee('client.suspended')->assertSee('UTC')
-        ->assertSee('&lt;script&gt;actor&lt;/script&gt;', false)->assertSee('&lt;script&gt;client&lt;/script&gt;', false)
-        ->assertDontSee('<script>actor</script>', false)->assertDontSee('<script>client</script>', false)
-        ->assertSee('Unavailable user')->assertSee('99999')->assertSee('Unavailable application')
-        ->assertSee('No user recorded')->assertSee('No application recorded')->assertSee('historical.event')
-        ->assertDontSee($actor->password)->assertDontSee($client->secret)->assertDontSee($client->plainSecret);
+    $response = $this->actingAs($this->admin)->get('/admin/audit')->assertOk()
+        ->assertDontSee('<script>actor</script>', false)->assertDontSee('<script>client</script>', false);
+    $logs = collect(inertiaProps($response)['logs']['data'])->keyBy('event');
+    expect($logs['client.suspended'])->toMatchArray(['actor_name' => '<script>actor</script>', 'client_name' => '<script>client</script>', 'client_exists' => true])
+        ->and($logs['client.restored'])->toMatchArray(['actor_id' => 99999, 'actor_name' => null, 'client_name' => null, 'client_exists' => false])
+        ->and($logs['client.restored']['client_id'])->not->toBeNull()
+        ->and($logs[OAuthAuditEvent::CodeReplayed->value])->toMatchArray(['actor_id' => null, 'client_id' => null])
+        ->and($logs)->toHaveKey('historical.event');
+    assertPageLacks($response, $actor->password, $client->secret, $client->plainSecret);
     expect(AuditLog::count())->toBe(4);
 });
 
@@ -69,11 +75,12 @@ it('combines exact action app actor and inclusive UTC dates without leaking adja
     AuditLog::create(['user_id' => $actor->id, 'client_id' => $client->id, 'event' => OAuthAuditEvent::ClientRestored]);
     $filters = ['event' => 'client.suspended', 'client_id' => $client->id, 'actor' => $actor->email, 'from' => '2026-10-15', 'to' => '2026-10-15'];
     $this->actingAs($this->admin)->get('/admin/audit?'.http_build_query($filters))->assertOk()
-        ->assertViewHas('logs', fn ($logs): bool => $logs->total() === 2 && $logs->first()['time'] === '2026-10-15 23:59:59');
+        ->assertInertia(fn (Assert $page) => $page->where('logs.total', 2)->where('logs.data.0.time', '2026-10-15T23:59:59+00:00'));
     $filters['actor'] = (string) $actor->id;
-    $this->get('/admin/audit?'.http_build_query($filters))->assertOk()->assertViewHas('logs', fn ($logs): bool => $logs->total() === 2);
-    $this->get('/admin/audit?'.http_build_query(['to' => '2026-10-14']))->assertOk()->assertViewHas('logs', fn ($logs): bool => $logs->total() === 1);
-    $this->get('/admin/audit?actor=nobody%40example.test')->assertOk()->assertSee('No events match your filters.');
+    $this->get('/admin/audit?'.http_build_query($filters))->assertOk()->assertInertia(fn (Assert $page) => $page->where('logs.total', 2));
+    $this->get('/admin/audit?'.http_build_query(['to' => '2026-10-14']))->assertOk()->assertInertia(fn (Assert $page) => $page->where('logs.total', 1));
+    $this->get('/admin/audit?actor=nobody%40example.test')->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->has('logs.data', 0)->where('filters.actor', 'nobody@example.test'));
 });
 
 it('paginates newest first with a stable id tie break and preserves only validated filters', function (): void {
@@ -88,14 +95,12 @@ it('paginates newest first with a stable id tie break and preserves only validat
     }
     $newestIdentifier = $identifiers[12];
     $oldestIdentifier = $identifiers[0];
-    $this->actingAs($this->admin)->get('/admin/audit?event=client.suspended&actor='.$this->admin->id.'&unrelated=discard')
-        ->assertOk()->assertViewHas('logs', function ($logs) use ($newestIdentifier): bool {
-            parse_str(parse_url($logs->nextPageUrl(), PHP_URL_QUERY), $query);
-
-            return $logs->total() === 13 && $logs->count() === 12 && $logs->first()['id'] === $newestIdentifier
-                && $query === ['event' => 'client.suspended', 'actor' => (string) $this->admin->id, 'page' => '2'];
-        });
-    $this->get('/admin/audit?event=client.suspended&page=2')->assertOk()->assertViewHas('logs', fn ($logs): bool => $logs->count() === 1 && $logs->first()['id'] === $oldestIdentifier);
+    $response = $this->actingAs($this->admin)->get('/admin/audit?event=client.suspended&actor='.$this->admin->id.'&unrelated=discard')->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('logs.total', 13)->has('logs.data', 12)->where('logs.data.0.id', $newestIdentifier));
+    parse_str(parse_url(inertiaProps($response)['logs']['next_page_url'], PHP_URL_QUERY), $query);
+    expect($query)->toBe(['event' => 'client.suspended', 'actor' => (string) $this->admin->id, 'page' => '2']);
+    $this->get('/admin/audit?event=client.suspended&page=2')->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->has('logs.data', 1)->where('logs.data.0.id', $oldestIdentifier));
 });
 
 it('eager loads only display fields with a bounded number of queries', function (): void {
@@ -117,8 +122,9 @@ it('eager loads only display fields with a bounded number of queries', function 
 });
 
 it('rejects invalid audit filters without scalar input errors or redirect loops', function (array $filters, string $field): void {
-    $this->actingAs($this->admin)->get('/admin/audit?'.http_build_query($filters))->assertRedirect(route('admin.audit.index'))->assertSessionHasErrors($field);
-    $this->get('/admin/audit')->assertOk()->assertSee('Audit log');
+    $this->actingAs($this->admin)->get('/admin/audit?'.http_build_query($filters))->assertRedirect(route('admin.audit.index'));
+    $page = $this->get('/admin/audit')->assertOk();
+    expect(inertiaPage($page)['component'])->toBe('admin/Audit')->and(inertiaProps($page)['errors'])->toHaveKey($field);
 })->with([
     'event array' => [['event' => ['client.suspended']], 'event'],
     'unknown event' => [['event' => 'not-recorded'], 'event'],
@@ -135,7 +141,7 @@ it('rejects invalid audit filters without scalar input errors or redirect loops'
 it('returns no matches for out of range numeric actors through HTTP and direct action calls', function (string $identifier): void {
     AuditLog::create(['user_id' => $this->admin->id, 'event' => OAuthAuditEvent::ClientUpdated]);
     $this->actingAs($this->admin)->get('/admin/audit?'.http_build_query(['actor' => $identifier]))
-        ->assertOk()->assertViewHas('logs', fn (LengthAwarePaginator $logs): bool => $logs->total() === 0);
+        ->assertOk()->assertInertia(fn (Assert $page) => $page->where('logs.total', 0));
     expect(app(ListAuditLogs::class)->handle(['actor' => $identifier])->total())->toBe(0);
 })->with([
     'above bigint maximum' => '9223372036854775808',
@@ -149,6 +155,6 @@ it('preserves numeric actor boundary leading zero and email searches', function 
     $this->actingAs($this->admin);
     foreach ([(string) $boundary->id, '000'.$boundary->id, $boundary->email] as $identifier) {
         $this->get('/admin/audit?'.http_build_query(['actor' => $identifier]))
-            ->assertOk()->assertViewHas('logs', fn (LengthAwarePaginator $logs): bool => $logs->total() === 1);
+            ->assertOk()->assertInertia(fn (Assert $page) => $page->where('logs.total', 1));
     }
 });

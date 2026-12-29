@@ -18,7 +18,7 @@ class AdminUserResource extends JsonResource
             'email' => $this->email,
             'verified' => $this->email_verified_at !== null,
             'roles' => array_values(array_filter([$this->is_admin ? 'Administrator' : null, $this->is_developer ? 'Developer' : null])) ?: ['User'],
-            'joined_at' => $this->created_at?->utc()->format('Y-m-d H:i:s'),
+            'joined_at' => $this->created_at?->toIso8601String(),
         ];
     }
 }

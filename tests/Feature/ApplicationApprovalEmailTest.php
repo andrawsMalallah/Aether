@@ -6,6 +6,7 @@ use App\Models\AuditLog;
 use App\Models\Consent;
 use App\Models\User;
 use App\Notifications\ApplicationApproved;
+use App\Support\FriendlyDate;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\ChannelManager;
 use Illuminate\Notifications\SendQueuedNotifications;
@@ -33,7 +34,7 @@ it('emails only the approving user with the requested permissions and UTC approv
     Notification::assertSentTo($this->owner, ApplicationApproved::class, function (ApplicationApproved $notification): bool {
         expect($notification->applicationName)->toBe($this->client->name)
             ->and($notification->permissions)->toBe(['Sign you in', 'See your email address'])
-            ->and($notification->approvedAt)->toBe(now()->utc()->format('Y-m-d H:i:s').' UTC')
+            ->and($notification->approvedAt)->toBe(FriendlyDate::inUtc(now()))
             ->and($notification->afterCommit)->toBeTrue()
             ->and($notification->toMail($this->owner)->actionUrl)->toBe(url('/account/connected-apps'));
 

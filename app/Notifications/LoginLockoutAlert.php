@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Models\User;
+use App\Support\FriendlyDate;
 use Carbon\CarbonImmutable;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
@@ -49,11 +50,11 @@ class LoginLockoutAlert extends Notification implements ShouldBeEncrypted, Shoul
     {
         return (new MailMessage)
             ->subject('Aether sign-in attempts temporarily limited')
-            ->line('Repeated sign-in attempts for your account were temporarily rate limited.')
-            ->line('Time: '.$this->occurredAt->utc()->format('Y-m-d H:i:s').' UTC')
-            ->line('If you were trying to sign in, wait before trying again.')
+            ->line('Someone tried to sign in to your account too many times, so we paused sign-in for a short while.')
+            ->line('Time: '.FriendlyDate::inUtc($this->occurredAt))
+            ->line('If this was you, wait a little and try again.')
             ->action('Review account security', url('/account/security'))
-            ->line('If you do not recognize these attempts, review your account security and consider resetting your password.')
-            ->line('To limit repeat messages, these alerts are normally limited to one every 24 hours.');
+            ->line('If this was not you, reset your password.')
+            ->line('We usually send this alert at most once a day.');
     }
 }

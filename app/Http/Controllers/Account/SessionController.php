@@ -9,7 +9,8 @@ use App\Http\Requests\Account\ListSessionsRequest;
 use App\Http\Requests\Account\RevokeSessionsRequest;
 use App\Http\Resources\AccountSessionResource;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Response;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class SessionController extends Controller
 {
@@ -18,20 +19,20 @@ class SessionController extends Controller
         $sessions = $action->handle($request->user(), $request->session()->getId());
         $sessions->through(fn (\stdClass $session): array => (new AccountSessionResource($session))->resolve($request));
 
-        return response()->view('account.sessions', compact('sessions'))->header('Cache-Control', 'no-store, private');
+        return Inertia::render('account/Sessions', compact('sessions'));
     }
 
     public function revoke(RevokeSessionsRequest $request, RevokeSessions $action): RedirectResponse
     {
         $action->handle($request->user(), $request->session()->getId(), $request->validated('session_reference'));
 
-        return to_route('account.sessions.index')->with('status', 'Session revoked. Remembered sign-in has been reset across your devices.')->header('Cache-Control', 'no-store, private');
+        return to_route('account.sessions.index')->with('status', 'Session revoked. That device is signed out.')->header('Cache-Control', 'no-store, private');
     }
 
     public function revokeOthers(RevokeSessionsRequest $request, RevokeSessions $action): RedirectResponse
     {
         $action->handle($request->user(), $request->session()->getId(), null);
 
-        return to_route('account.sessions.index')->with('status', 'Other sessions revoked. This session stays signed in. Remembered sign-in has been reset across your devices.')->header('Cache-Control', 'no-store, private');
+        return to_route('account.sessions.index')->with('status', 'All other sessions revoked. You are still signed in here.')->header('Cache-Control', 'no-store, private');
     }
 }

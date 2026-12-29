@@ -3,6 +3,7 @@
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Testing\TestResponse;
 
 uses(RefreshDatabase::class);
 
@@ -11,6 +12,14 @@ it('rate limits login attempts', function (): void {
         $this->post('/login', ['email' => 'unknown@example.com', 'password' => 'wrong'])->assertRedirect();
     }
     $this->post('/login', ['email' => 'unknown@example.com', 'password' => 'wrong'])->assertStatus(429);
+});
+
+it('keeps sign-in limits for Inertia requests', function (): void {
+    $attempt = fn (): TestResponse => $this->post('/login', ['email' => 'unknown@example.com', 'password' => 'wrong'], inertiaHeaders());
+    for ($number = 0; $number < 5; $number++) {
+        $attempt()->assertRedirect();
+    }
+    $attempt()->assertStatus(429)->assertHeader('Retry-After')->assertJsonPath('component', 'Error');
 });
 
 it('rate limits registration by IP', function (): void {

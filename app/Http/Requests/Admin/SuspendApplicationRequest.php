@@ -20,6 +20,6 @@ class SuspendApplicationRequest extends FormRequest
 
     protected function getRedirectUrl(): string
     {
-        return route('admin.apps.suspend.confirm', $this->route('application'));
+        return route('admin.apps.show', $this->route('application'));
     }
 }

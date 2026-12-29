@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
+use Inertia\Testing\AssertableInertia as Assert;
 
 uses(RefreshDatabase::class);
 
@@ -130,4 +131,30 @@ it('does not take an email address claimed after a change request', function ():
     $url = URL::temporarySignedRoute('account.email.verify', now()->addHour(), ['user' => $user->id, 'hash' => sha1('claimed@example.com')]);
     $this->actingAs($user)->get($url)->assertSessionHasErrors('email');
     expect($user->fresh()->email)->toBe($user->email);
+});
+
+it('updates the profile photo from an Inertia form and gives the new photo a new address', function (): void {
+    Storage::fake('local');
+    $user = User::factory()->create();
+    $upload = fn (string $name) => $this
+        ->post('/account/profile', ['_method' => 'put', 'name' => 'Owner', 'avatar' => UploadedFile::fake()->image($name)], inertiaHeaders())
+        ->assertRedirect('/account/profile');
+    $photoAddress = fn (): ?string => inertiaProps($this->get('/account/profile')->assertOk())['user']['avatar_url'];
+
+    $this->actingAs($user);
+    expect($photoAddress())->toBeNull();
+    $upload('first.jpg');
+    $firstAddress = $photoAddress();
+    $upload('second.jpg');
+
+    expect($firstAddress)->toStartWith(route('account.avatar'))->and($photoAddress())->not->toBe($firstAddress);
+    Storage::disk('local')->assertExists($user->fresh()->avatar_path);
+});
+
+it('sends only the allowed user fields to the profile page', function (): void {
+    $user = User::factory()->create(['pending_email' => 'new@example.com']);
+    $response = $this->actingAs($user)->get('/account/profile')->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('account/Profile')->where('user.pending_email', 'new@example.com'));
+
+    expect(array_keys(inertiaProps($response)['user']))->toBe(['name', 'email', 'pending_email', 'avatar_url', 'two_factor_enabled']);
 });

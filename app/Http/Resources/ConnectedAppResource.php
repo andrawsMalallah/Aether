@@ -22,8 +22,7 @@ class ConnectedAppResource extends JsonResource
             'name' => $this->client->name,
             'unavailable' => ! $this->client->available(),
             'permissions' => $permissions,
-            'granted_at' => $this->granted_at->utc()->format('Y-m-d H:i:s').' UTC',
-            'datetime' => $this->granted_at->toIso8601String(),
+            'granted_at' => $this->granted_at->toIso8601String(),
         ];
     }
 }

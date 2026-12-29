@@ -15,7 +15,7 @@ class RequireAdministrator
         $user = $request->user();
         abort_unless($user?->is_admin && $user->hasVerifiedEmail(), 403);
         if (! $user->hasEnabledTwoFactorAuthentication()) {
-            return to_route('account.security')->with('status', 'Enable and confirm two-factor authentication before opening administration.')
+            return to_route('account.security')->with('status', 'Turn on two-factor authentication to open administration.')
                 ->header('Cache-Control', 'private, no-store');
         }
 

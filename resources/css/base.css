@@ -1,0 +1,143 @@
+/* Full page loads cross-fade in browsers that support it; others navigate normally. */
+@view-transition {
+    navigation: auto;
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+html {
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+}
+
+body {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    background: var(--page);
+    color: var(--ink);
+    font: 400 1rem/1.6 var(--font-body);
+    /* Names and addresses can be one very long word. */
+    overflow-wrap: break-word;
+    transition: background-color 0.5s var(--ease), color 0.5s var(--ease);
+}
+
+::selection {
+    background: var(--sun);
+    color: var(--on-sun);
+}
+
+h1,
+h2,
+h3,
+h4 {
+    font-family: var(--font-display);
+    font-weight: 600;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+}
+
+h1 {
+    font-size: clamp(2rem, 4.5vw, 2.9rem);
+}
+
+h2 {
+    font-size: 1.35rem;
+}
+
+h3 {
+    font-size: 1.1rem;
+}
+
+h4 {
+    font-size: 0.95rem;
+}
+
+p,
+li,
+dd {
+    text-wrap: pretty;
+}
+
+a {
+    color: var(--link);
+    text-underline-offset: 3px;
+}
+
+img,
+svg {
+    max-width: 100%;
+}
+
+button,
+input,
+select,
+textarea {
+    font: inherit;
+    color: inherit;
+}
+
+code {
+    font-family: var(--font-code);
+    font-size: 0.9em;
+    overflow-wrap: anywhere;
+}
+
+:focus-visible {
+    outline: 3px solid var(--link);
+    outline-offset: 3px;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+/* Hidden where the menu button replaces the navigation. Must win over the element's own layout. */
+@media (max-width: 780px) {
+    .wide-only {
+        display: none !important;
+    }
+}
+
+@media (min-width: 781px) {
+    .narrow-only {
+        display: none !important;
+    }
+}
+
+.skip-link {
+    position: absolute;
+    left: 1rem;
+    top: -4rem;
+    z-index: 100;
+    padding: 0.6rem 1rem;
+    border-radius: var(--radius-pill);
+    background: var(--solid);
+    color: var(--on-solid);
+    transition: top 0.2s;
+}
+
+.skip-link:focus {
+    top: 1rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation: none !important;
+        transition: none !important;
+        scroll-behavior: auto !important;
+    }
+
+    @view-transition {
+        navigation: none;
+    }
+}

@@ -2,6 +2,7 @@
 
 use App\Exceptions\Handler;
 use App\Http\Controllers\ReadinessController;
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\RestrictDeletingAccount;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SerializeAccountIdentityChanges;
@@ -29,6 +30,9 @@ $application = Application::configure(basePath: dirname(__DIR__))
         // Wrap early responses as well as routed pages, including CORS preflights.
         $middleware->prepend(SecurityHeaders::class);
         $middleware->appendToGroup('web', [
+            // Before these two, so it also adapts their redirects and errors. Laravel itself runs
+            // sign-in checks and limits earlier; their errors get the Inertia page in AppServiceProvider.
+            HandleInertiaRequests::class,
             SerializeAccountIdentityChanges::class,
             RestrictDeletingAccount::class,
         ]);

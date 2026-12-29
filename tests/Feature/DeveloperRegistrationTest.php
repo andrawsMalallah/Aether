@@ -9,6 +9,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Hash;
+use Inertia\Testing\AssertableInertia as Assert;
 
 uses(RefreshDatabase::class);
 
@@ -24,7 +25,9 @@ function webRegistrationData(array $overrides = []): array
 it('creates a testing owned confidential web client and shows its secret once', function (): void {
     $user = User::factory()->create(['is_developer' => true]);
     $other = User::factory()->create();
-    $this->actingAs($user)->get('/developer/apps/create')->assertOk()->assertSee('Register an application')->assertDontSee('stats:read');
+    $form = $this->actingAs($user)->get('/developer/apps/create')->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('developer/Create'));
+    expect(array_keys(inertiaProps($form)['scopes']))->toBe(['openid', 'profile', 'email']);
     $response = $this->post('/developer/apps', webRegistrationData([
         'owner_id' => $other->id, 'owner_type' => $other->getMorphClass(),
         'status' => 'live', 'first_party' => true,
@@ -50,12 +53,17 @@ it('creates a testing owned confidential web client and shows its secret once', 
         ->and($client->acceptsUser($user))->toBeTrue()
         ->and($client->acceptsUser($other))->toBeFalse()
         ->and(AuditLog::sole()->event)->toBe(OAuthAuditEvent::ClientCreated);
-    $this->get(route('developer.apps.show', $client))->assertOk()->assertSee($secret)
-        ->assertSee('Save your client secret now.')->assertHeader('Cache-Control', 'no-store, private');
+    $shown = $this->get(route('developer.apps.show', $client))->assertOk()->assertHeader('Cache-Control', 'no-store, private');
+    expect(inertiaProps($shown)['secretReady'])->toBeTrue();
+    assertPageLacks($shown, $secret);
+    $this->post(route('developer.apps.secret.reveal', $client))->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertExactJson(['clientSecret' => $secret]);
     expect(session('developer.credentials.'.$client->id))->toBeNull();
-    $this->get(route('developer.apps.show', $client))->assertOk()->assertDontSee($secret)
-        ->assertSee('The client secret is hidden.');
-    $this->get('/developer/apps')->assertOk()->assertSee('My web application')->assertDontSee($secret);
+    $this->post(route('developer.apps.secret.reveal', $client))->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertExactJson(['clientSecret' => null]);
+    expect(inertiaProps($this->get(route('developer.apps.show', $client)))['secretReady'])->toBeFalse();
+    assertPageLacks($this->get(route('developer.apps.show', $client))->assertOk(), $secret);
+    $list = $this->get('/developer/apps')->assertOk();
+    assertPageHas($list, 'My web application');
+    assertPageLacks($list, $secret);
 });
 
 it('requires verified developer access for registration', function (): void {
@@ -75,6 +83,7 @@ it('does not allow another developer to read an app or consume its credential ha
     $encrypted = Crypt::encryptString('test-one-time-secret');
     $this->actingAs($other)->withSession(['developer.credentials.'.$client->id => $encrypted])
         ->get(route('developer.apps.show', $client))->assertForbidden();
+    $this->post(route('developer.apps.secret.reveal', $client))->assertForbidden();
     expect(session('developer.credentials.'.$client->id))->toBe($encrypted);
     $this->get('/developer/apps/not-a-client')->assertNotFound();
 });
@@ -119,11 +128,25 @@ it('rejects malformed inputs and privileged scopes', function (array $attributes
     'insecure homepage' => [['homepage_url' => 'http://client.example'], 'homepage_url'],
 ]);
 
+it('refuses a homepage longer than the database can hold, for every kind of app', function (OAuthAppType $type): void {
+    $this->actingAs(User::factory()->create(['is_developer' => true]));
+    $homepage = fn (int $length): string => str_pad('https://client.example/', $length, 'a');
+    $data = $type === OAuthAppType::Machine ? ['app_type' => $type->value, 'name' => 'Service'] : webRegistrationData();
+
+    $this->post('/developer/apps', [...$data, 'homepage_url' => $homepage(256)])->assertSessionHasErrors('homepage_url');
+    $this->post('/developer/apps', [...$data, 'homepage_url' => $homepage(255)])->assertSessionHasNoErrors();
+    $client = OAuthClient::sole();
+    expect($client->homepage_url)->toHaveLength(255);
+
+    $this->put(route('developer.apps.update', $client), [...$data, 'homepage_url' => $homepage(256)])->assertSessionHasErrors('homepage_url');
+})->with([OAuthAppType::Web, OAuthAppType::Machine]);
+
 it('escapes application metadata on the details page', function (): void {
     $user = User::factory()->create(['is_developer' => true]);
     $this->actingAs($user)->post('/developer/apps', webRegistrationData(['name' => '<script>alert(1)</script>']))->assertRedirect();
     $this->get(route('developer.apps.show', OAuthClient::sole()))->assertOk()
-        ->assertSee('&lt;script&gt;alert(1)&lt;/script&gt;', false)->assertDontSee('<script>alert(1)</script>', false);
+        ->assertInertia(fn (Assert $page) => $page->where('application.name', '<script>alert(1)</script>'))
+        ->assertDontSee('<script>alert(1)</script>', false);
 });
 
 it('integrates registered testing clients with owner-only exact-redirect PKCE authorization', function (): void {
@@ -136,4 +159,40 @@ it('integrates registered testing clients with owner-only exact-redirect PKCE au
     $code = oauthCode($this, $owner, $client);
     $this->postJson('/oauth/token', oauthExchange($client, $code))->assertOk()->assertJsonStructure(['access_token', 'id_token']);
     $this->postJson('/oauth/token', ['grant_type' => 'client_credentials', 'client_id' => $client->id, 'client_secret' => $client->plainSecret, 'scope' => 'stats:read'])->assertStatus(400)->assertJsonPath('error', 'unauthorized_client');
+});
+
+it('opens a new application inside the app and keeps its secret out of every page', function (): void {
+    $this->actingAs(User::factory()->create(['is_developer' => true]));
+    $registration = $this->post('/developer/apps', webRegistrationData(), inertiaHeaders());
+    $client = OAuthClient::sole();
+    $address = route('developer.apps.show', $client);
+    $registration->assertRedirect($address);
+    $secret = Crypt::decryptString(session('developer.credentials.'.$client->id));
+
+    // An outdated page is loaded again, which must not lose the secret or write it to the session.
+    $outdated = $this->get($address, inertiaHeaders('outdated-version'))->assertStatus(409);
+    $page = $this->get($address, inertiaHeaders())->assertOk()->assertJsonPath('props.secretReady', true);
+    expect($outdated->getContent().$page->getContent().json_encode(session()->all()))->not->toContain($secret);
+
+    $this->postJson(route('developer.apps.secret.reveal', $client))->assertExactJson(['clientSecret' => $secret]);
+    expect(json_encode(session()->all()))->not->toContain($secret);
+});
+
+it('requires sign-in to reveal a secret and limits the attempts', function (): void {
+    $owner = User::factory()->create(['is_developer' => true]);
+    $client = oauthClientFixture($owner, true);
+    $this->postJson(route('developer.apps.secret.reveal', $client))->assertUnauthorized();
+    $this->actingAs($owner);
+    for ($attempt = 0; $attempt < 30; $attempt++) {
+        $this->postJson(route('developer.apps.secret.reveal', $client))->assertOk();
+    }
+    $this->postJson(route('developer.apps.secret.reveal', $client))->assertTooManyRequests();
+});
+
+it('returns callback errors with their position', function (): void {
+    $this->actingAs(User::factory()->create(['is_developer' => true]))
+        ->post('/developer/apps', webRegistrationData(['redirect_urls' => 'http://client.example/callback']), inertiaHeaders())
+        ->assertRedirect('/developer/apps/create');
+
+    expect(inertiaProps($this->get('/developer/apps/create', inertiaHeaders()))['errors'])->toHaveKey('redirect_uris.0');
 });

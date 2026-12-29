@@ -6,14 +6,15 @@ use App\Actions\Account\EnableDeveloper;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Account\EnableDeveloperRequest;
 use App\Models\User;
-use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class DeveloperController extends Controller
 {
-    public function show(Request $request): View|RedirectResponse
+    public function show(Request $request): Response|RedirectResponse
     {
         /** @var User $user */
         $user = $request->user();
@@ -22,7 +23,7 @@ class DeveloperController extends Controller
             return to_route('developer.apps.index');
         }
 
-        return view('developer.start');
+        return Inertia::render('developer/Start');
     }
 
     public function enable(EnableDeveloperRequest $request, EnableDeveloper $action): RedirectResponse

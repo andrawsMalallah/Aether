@@ -11,6 +11,7 @@ use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Passport\Passport;
 
 uses(RefreshDatabase::class);
@@ -34,30 +35,34 @@ it('paginates only owned active saved approvals without credentials and escapes 
     $revokedClient = oauthClientFixture();
     $revokedClient->forceFill(['name' => 'Withdrawn approval'])->save();
     connectedAppConsent($user, $revokedClient, ['revoked_at' => now()]);
-    $this->actingAs($user)->withSession(['auth.password_confirmed_at' => now()->timestamp])
+    $response = $this->actingAs($user)->withSession(['auth.password_confirmed_at' => now()->timestamp])
         ->get(route('account.connected-apps.index'))->assertOk()->assertHeader('Cache-Control', 'no-store, private')
-        ->assertSee('<script>untrusted</script>')->assertDontSee('<script>untrusted</script>', false)
-        ->assertSee('See your email address')->assertSee('UTC')->assertDontSee('Foreign approval')->assertDontSee('Withdrawn approval')
-        ->assertDontSee($client->plainSecret)->assertDontSee($client->secret);
+        ->assertInertia(fn (Assert $page) => $page->component('account/ConnectedApps')
+            ->where('applications.data.0.name', '<script>untrusted</script>'))
+        ->assertDontSee('<script>untrusted</script>', false);
+    assertPageHas($response, 'See your email address');
+    assertPageLacks($response, 'Foreign approval', 'Withdrawn approval', $client->plainSecret, $client->secret);
     foreach (range(1, 12) as $number) {
         connectedAppConsent($user, oauthClientFixture());
     }
-    $this->get(route('account.connected-apps.index'))->assertOk()->assertSee('Page 1 of 2');
+    $this->get(route('account.connected-apps.index'))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('applications.current_page', 1)->where('applications.last_page', 2));
     $this->get(route('account.connected-apps.index', ['page' => ['bad']]))
         ->assertRedirect(route('account.connected-apps.index'))->assertSessionHasErrors('page');
     $this->actingAs(User::factory()->create());
     expect(fn () => app(ListConnectedApps::class)->handle($user))->toThrow(AuthorizationException::class);
 });
 
-it('requires verified own-account access recent password and explicit disconnection confirmation', function (): void {
+it('lists apps without a password but requires a recent one and explicit confirmation to disconnect', function (): void {
     $user = User::factory()->create();
     $consent = connectedAppConsent($user, oauthClientFixture());
     $url = route('account.connected-apps.disconnect', $consent);
     $this->get(route('account.connected-apps.index'))->assertRedirect('/login');
     $this->post($url, ['confirm' => true])->assertRedirect('/login');
     $this->actingAs(User::factory()->unverified()->create())->post($url, ['confirm' => true])->assertRedirect('/email/verify');
-    $this->actingAs($user)->withSession(['auth.password_confirmed_at' => now()->subSeconds(301)->timestamp])
-        ->post($url, ['confirm' => true])->assertRedirect(route('password.confirm'));
+    $this->actingAs($user)->withSession(['auth.password_confirmed_at' => now()->subSeconds(1801)->timestamp])
+        ->get(route('account.connected-apps.index'))->assertOk();
+    $this->post($url, ['confirm' => true])->assertRedirect(route('password.confirm'));
     $this->withSession(['auth.password_confirmed_at' => now()->timestamp])->post($url)->assertSessionHasErrors('confirm');
     $this->actingAs(User::factory()->create())->post($url, ['confirm' => true])->assertForbidden();
     expect($consent->fresh()->revoked_at)->toBeNull()->and(AuditLog::count())->toBe(0);
@@ -118,7 +123,7 @@ it('disconnects only the users app credentials while keeping other users and app
     $this->postJson('/oauth/token', ['grant_type' => 'refresh_token', 'client_id' => $client->id,
         'client_secret' => $client->plainSecret, 'refresh_token' => $tokens['refresh_token']])->assertStatus(400);
     $this->postJson('/oauth/token', oauthExchange($client, $pending))->assertStatus(400);
-    $this->actingAs($user)->get(oauthAuthorizeUrl(oauthParameters($client)))->assertOk()->assertSee('Allow');
+    $this->actingAs($user)->get(oauthAuthorizeUrl(oauthParameters($client)))->assertOk()->assertInertia(fn (Assert $page) => $page->component('oauth/Consent'));
     $replacementCode = oauthCode($this, $user, $client);
     $this->postJson('/oauth/token', oauthExchange($client, $replacementCode))->assertOk();
     expect($consent->fresh()->revoked_at)->toBeNull();
@@ -132,9 +137,11 @@ it('permits withdrawal from unavailable retained apps and hides already withdraw
     $client->forceFill(['status' => OAuthClientStatus::Suspended, 'revoked' => $revoked])->save();
     $consent = connectedAppConsent($user, $client);
     $this->actingAs($user)->withSession(['auth.password_confirmed_at' => now()->timestamp])
-        ->get(route('account.connected-apps.index'))->assertOk()->assertSee('This application is unavailable.');
+        ->get(route('account.connected-apps.index'))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('applications.data.0.unavailable', true));
     $this->post(route('account.connected-apps.disconnect', $consent), ['confirm' => true])->assertRedirect();
-    $this->get(route('account.connected-apps.index'))->assertOk()->assertSee('No applications have your saved approval.');
+    $this->get(route('account.connected-apps.index'))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->has('applications.data', 0));
     $this->post(route('account.connected-apps.disconnect', $consent), ['confirm' => true])->assertForbidden();
 })->with([false, true]);
 

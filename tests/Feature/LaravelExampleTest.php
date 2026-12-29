@@ -21,12 +21,8 @@ class ExampleSocialiteFacade extends Facade
 
 beforeAll(function (): void {
     // Execute the displayed code so the guide cannot silently drift from these checks.
-    $source = file_get_contents(__DIR__.'/../../resources/views/developer/laravel-example.blade.php');
-    preg_match_all('/\$(\w+) = <<<\'PHP\'\R(.*?)\RPHP;/s', $source, $matches, PREG_SET_ORDER);
-    foreach ($matches as $match) {
-        if (in_array($match[1], ['requestExample', 'jobExample', 'controllerExample'], true)) {
-            eval(substr($match[2], strlen('<?php')));
-        }
+    foreach (['AetherExampleCallbackRequest', 'RevokeAetherExampleToken', 'AetherExampleController'] as $className) {
+        require_once __DIR__.'/../../resources/examples/laravel/'.$className.'.php';
     }
     // Aether does not install a client SDK; substitute only that external boundary.
     if (! class_exists(Socialite::class)) {
@@ -46,11 +42,7 @@ beforeEach(function (): void {
     $this->provider = Mockery::mock();
     Bus::fake();
 
-    $source = file_get_contents(resource_path('views/developer/laravel-example.blade.php'));
-    preg_match('/\$routesExample = <<<\'PHP\'\R(.*?)\RPHP;/s', $source, $matches);
-    Route::middleware('web')->group(function () use ($matches): void {
-        eval(substr($matches[1], strlen('<?php')));
-    });
+    Route::middleware('web')->group(resource_path('examples/laravel/web.php'));
 });
 
 it('starts a bounded stateful attempt using the library redirect', function (): void {
@@ -126,9 +118,7 @@ it('rejects an unexpected issuer before establishing identity or dispatching cle
 });
 
 it('renders the example view with escaped identity and a CSRF protected logout form', function (): void {
-    $source = file_get_contents(resource_path('views/developer/laravel-example.blade.php'));
-    preg_match('/\$viewExample = <<<\'BLADE\'\R(.*?)\RBLADE;/s', $source, $matches);
-    $html = Blade::render($matches[1], [
+    $html = Blade::render(file_get_contents(resource_path('examples/laravel/aether-example.blade.php')), [
         'identity' => ['subject' => '<script>untrusted</script>', 'issuer' => 'https://identity.example'],
         'errors' => new ViewErrorBag,
     ]);

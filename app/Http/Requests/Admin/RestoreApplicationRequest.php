@@ -20,6 +20,6 @@ class RestoreApplicationRequest extends FormRequest
 
     protected function getRedirectUrl(): string
     {
-        return route('admin.apps.restore.confirm', $this->route('application'));
+        return route('admin.apps.show', $this->route('application'));
     }
 }

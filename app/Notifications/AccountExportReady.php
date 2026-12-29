@@ -36,9 +36,9 @@ class AccountExportReady extends Notification implements ShouldBeEncrypted, Shou
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)->subject('Your Aether account export is ready')
-            ->line('Your account data is ready to download as a JSON file. It expires 24 hours after preparation finishes.')
-            ->line('Sign in and confirm your password to download it. This email does not contain your account data.')
+            ->line('Your Aether data is ready. You have 24 hours to download it.')
+            ->line('Sign in and confirm your password to download it.')
             ->action('Review account exports', url('/account/export'))
-            ->line('Keep the downloaded file private. If you did not request this export, review your account security.');
+            ->line('Keep the file private. If you did not ask for it, change your password.');
     }
 }

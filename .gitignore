@@ -24,6 +24,7 @@
 /.phpunit.result.cache
 /.pest.cache/
 /.playwright-mcp/
+/tests/Browser/Screenshots/
 
 # IDE
 .vscode/

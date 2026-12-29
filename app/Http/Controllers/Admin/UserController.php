@@ -9,8 +9,9 @@ use App\Http\Resources\AdminUserResource;
 use App\Http\Resources\DeveloperApplicationResource;
 use App\Models\OAuthClient;
 use App\Models\User;
-use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class UserController extends Controller
 {
@@ -21,7 +22,7 @@ class UserController extends Controller
         $users = $action->handle($filters);
         $users->through(fn (User $user): array => (new AdminUserResource($user))->resolve($request));
 
-        return response()->view('admin.users.index', compact('users', 'filters'));
+        return Inertia::render('admin/users/Index', compact('users', 'filters'));
     }
 
     public function show(ListUsersRequest $request, User $user): Response
@@ -33,7 +34,7 @@ class UserController extends Controller
             ->orderBy('id')->paginate(12);
         $applications->through(fn (OAuthClient $client): array => (new DeveloperApplicationResource($client))->resolve($request));
 
-        return response()->view('admin.users.show', [
+        return Inertia::render('admin/users/Show', [
             'user' => (new AdminUserResource($user))->resolve($request),
             'twoFactorEnabled' => $user->hasEnabledTwoFactorAuthentication(),
             'applications' => $applications,

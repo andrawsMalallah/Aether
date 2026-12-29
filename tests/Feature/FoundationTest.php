@@ -5,6 +5,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\Str;
+use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Passport\Passport;
 
 uses(RefreshDatabase::class);
@@ -23,56 +24,47 @@ it('issues OAuth credentials without local signing key files', function (): void
     }
 });
 
-it('serves the Aether welcome page with compiled assets', function (): void {
-    $this->get('/')
-        ->assertOk()
-        ->assertSee('AETHER')
-        ->assertSee('One identity, every application.')
-        ->assertSee('Create an account')
-        ->assertSee('Sign in')
-        ->assertDontSee('Welcome back.')
-        ->assertDontSee('Open your account')
+it('serves the public pages with a title and summary in the document', function (string $path, string $component, string $title): void {
+    $this->get($path)->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component($component)->where('auth.user', null))
+        ->assertSee('<title data-inertia>'.$title.' · Aether</title>', false)
+        ->assertSee('<meta name="description" content="', false)
+        ->assertSee('<link rel="icon" type="image/svg+xml" href="'.Vite::asset('resources/images/favicon.svg').'">', false)
         ->assertDontSee('tailwind');
+})->with([
+    ['/', 'Home', 'Sign in once, stay in charge'],
+    ['/terms', 'legal/Terms', 'Terms of service'],
+    ['/privacy', 'legal/Privacy', 'Privacy policy'],
+]);
+
+it('loads the script of the page with the main script, and the fonts early on the home page only', function (): void {
+    $font = 'rel="preload" href="'.Vite::asset('resources/fonts/onest-variable.woff2').'"';
+
+    $this->get('/')->assertOk()->assertSee('src="'.Vite::asset('resources/js/pages/Home.vue').'"', false)->assertSee($font, false);
+    $this->get('/login')->assertOk()->assertSee('src="'.Vite::asset('resources/js/pages/auth/Login.vue').'"', false)->assertDontSee($font, false);
 });
 
-it('uses the shared local brand image for the page logo and favicon', function (string $path): void {
-    $brandAssetUrl = Vite::asset('resources/images/favicon.svg');
+// From configuration, never from the request: a forged Host header must not change the addresses shown.
+it('gives the home page the configured server address', function (): void {
+    config(['oidc.issuer' => 'https://id.aether.example']);
 
-    $this->get($path)
-        ->assertOk()
-        ->assertSee('aria-label="Aether home"', false)
-        ->assertSee('<span class="brand__wordmark">AETHER</span>', false)
-        ->assertSee('class="brand__mark" src="'.$brandAssetUrl.'" alt=""', false)
-        ->assertSee('<link rel="icon" type="image/svg+xml" href="'.$brandAssetUrl.'">', false);
-})->with(['header' => '/', 'authentication card' => '/login']);
+    $this->get('/')->assertInertia(fn (Assert $page) => $page->where('issuer', 'https://id.aether.example'));
+});
 
-it('shows a signed-in welcome page without guest registration or login links', function (bool $verified): void {
+it('tells the home page who is signed in, until they sign out', function (bool $verified): void {
     $user = User::factory()->create(['email_verified_at' => $verified ? now() : null]);
 
-    $this->actingAs($user)->get('/')
-        ->assertOk()
-        ->assertSee('Welcome back.')
-        ->assertSee('Open your account')
-        ->assertSee('href="'.route('account.profile').'"', false)
-        ->assertSee('Sign out')
-        ->assertDontSee('One identity, every application.')
-        ->assertDontSee('Create an account')
-        ->assertDontSee('Already registered?')
-        ->assertDontSee('href="'.route('register').'"', false)
-        ->assertDontSee('href="'.route('login').'"', false);
+    $this->actingAs($user)->get('/')->assertInertia(fn (Assert $page) => $page->where('auth.user.name', $user->name));
+    $this->post('/logout')->assertRedirect('/');
+    $this->assertGuest();
+    $this->get('/')->assertInertia(fn (Assert $page) => $page->where('auth.user', null));
 })->with(['verified' => true, 'unverified' => false]);
 
-it('restores the guest welcome page after signing out', function (): void {
-    $this->actingAs(User::factory()->create())->post('/logout')->assertRedirect();
-
-    $this->assertGuest();
-    $this->get('/')
-        ->assertOk()
-        ->assertSee('Create an account')
-        ->assertSee('href="'.route('login').'"', false)
-        ->assertDontSee('Welcome back.')
-        ->assertDontSee('Open your account');
-});
+// The script must stay blocking and in <head>, otherwise the page flashes the wrong theme.
+it('sets the saved theme before the page is painted', function (string $path): void {
+    $this->get($path)->assertOk()
+        ->assertSeeInOrder(['<script src="'.Vite::asset('resources/js/theme.js').'"></script>', '</head>'], false);
+})->with(['landing page' => '/', 'application page' => '/login', 'reading page' => '/privacy']);
 
 it('exposes the application health endpoint', function (): void {
     $this->get('/up')->assertOk();

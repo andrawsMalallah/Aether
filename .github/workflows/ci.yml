@@ -74,6 +74,7 @@ jobs:
       - run: composer install --no-interaction --prefer-dist --no-progress
       - run: npm ci
       - run: npm run build
+      - run: npx playwright install --with-deps chromium
       - run: composer test
 
   assets:

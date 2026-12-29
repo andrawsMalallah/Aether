@@ -20,6 +20,6 @@ class PublishApplicationRequest extends FormRequest
 
     protected function getRedirectUrl(): string
     {
-        return route('developer.apps.publish.confirm', $this->route('application'));
+        return route('developer.apps.show', $this->route('application'));
     }
 }

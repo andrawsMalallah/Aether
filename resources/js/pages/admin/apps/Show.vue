@@ -1,0 +1,83 @@
+<script setup>
+import AppLayout from '../../../layouts/AppLayout.vue';
+import AlertBox from '../../../components/AlertBox.vue';
+import ApplicationLogo from '../../../components/ApplicationLogo.vue';
+import BaseButton from '../../../components/BaseButton.vue';
+import ConfirmDialog from '../../../components/ConfirmDialog.vue';
+import FactItem from '../../../components/FactItem.vue';
+import FactList from '../../../components/FactList.vue';
+import PagePanel from '../../../components/PagePanel.vue';
+import StatusBadge from '../../../components/StatusBadge.vue';
+import { route } from '../../../routes';
+
+const props = defineProps({
+    application: { type: Object, required: true },
+    canSuspend: Boolean,
+    canRevokeTokens: Boolean,
+    canRestore: Boolean,
+    canApproveMachine: Boolean,
+});
+
+const applicationRoute = (name) => route(name, { application: props.application.id });
+</script>
+
+<template>
+    <AppLayout :title="application.name" tabs="admin">
+        <template #media><ApplicationLogo :name="application.name" :url="application.logo_url" /></template>
+        <template #subtitle>
+            <p class="muted text-with-status">{{ application.type }} <StatusBadge :status="application.status" /></p>
+        </template>
+        <template v-if="application.machine && canApproveMachine" #action>
+            <BaseButton :href="applicationRoute('admin.apps.machine.approve.confirm')">Approve Machine application</BaseButton>
+        </template>
+
+        <AlertBox v-if="application.machine">This service can call APIs only while it is Live, after an administrator approves it. Restoring it is not an approval.</AlertBox>
+
+        <PagePanel title="Details">
+            <FactList columns>
+                <FactItem label="Client ID">{{ application.id }}</FactItem>
+                <FactItem label="Type">{{ application.type }}</FactItem>
+                <FactItem label="Status">{{ application.status }}</FactItem>
+                <FactItem label="Owner reference">{{ application.owner_type ?? 'No owner' }} {{ application.owner_id }}</FactItem>
+            </FactList>
+        </PagePanel>
+
+        <PagePanel title="Callback URLs">
+            <ul class="breakable">
+                <li v-for="callback in application.redirect_uris" :key="callback">{{ callback }}</li>
+                <li v-if="application.redirect_uris.length === 0">No callbacks.</li>
+            </ul>
+        </PagePanel>
+
+        <PagePanel title="Permissions">
+            <ul class="breakable">
+                <li v-for="(label, scope) in application.scopes" :key="scope">{{ scope }} · {{ label }}</li>
+                <li v-if="Object.keys(application.scopes).length === 0">No permissions.</li>
+            </ul>
+        </PagePanel>
+
+        <PagePanel v-if="canSuspend || canRestore || canRevokeTokens" title="Administrative actions" tone="danger">
+            <template v-if="!canSuspend && canRestore">
+                <p>{{ application.machine ? 'This service is suspended. Restoring returns it to Testing, where it needs approval before it can call APIs.' : 'This application is suspended. Restore it to let its owner sign in again.' }}</p>
+                <AlertBox v-if="application.owner_id === null && !application.machine" tone="warning">No owner is assigned. In Testing only the owner can sign in, so assign one first.</AlertBox>
+            </template>
+            <div class="actions">
+                <ConfirmDialog v-if="canSuspend" :action="applicationRoute('admin.apps.suspend')" :title="`Suspend ${application.name}?`" :phrase="application.name" button="Suspend application">
+                    <p>The app loses its access right away, and nobody can sign in through it. People already signed in to the app may stay signed in there.</p>
+                    <p>You can restore it later. It then returns to Testing.</p>
+                </ConfirmDialog>
+                <ConfirmDialog v-else-if="canRestore" :action="applicationRoute('admin.apps.restore')" :title="`Restore ${application.name}?`" button="Restore application" variant="primary">
+                    <p v-if="application.machine">The service returns to Testing. It cannot call APIs until it is approved again. Old tokens stay invalid.</p>
+                    <template v-else>
+                        <p>The application returns to Testing, where only its owner can sign in. Old tokens stay invalid. The owner can choose to go live again.</p>
+                        <p v-if="application.owner_id === null">No owner is assigned, so nobody can sign in while this app is Testing.</p>
+                    </template>
+                </ConfirmDialog>
+                <ConfirmDialog v-if="canRevokeTokens" :action="applicationRoute('admin.apps.tokens.revoke')" :title="`Revoke the tokens of ${application.name}?`" :phrase="application.name" button="Revoke tokens">
+                    <p>The app's current access and any sign-ins in progress end now. Its settings and client secret stay the same. People already signed in to the app may stay signed in there.</p>
+                    <p>The app can still get new access. To stop that too, suspend it instead.</p>
+                </ConfirmDialog>
+            </div>
+        </PagePanel>
+    </AppLayout>
+</template>

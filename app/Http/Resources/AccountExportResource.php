@@ -16,9 +16,8 @@ class AccountExportResource extends JsonResource
         return [
             'id' => $this->id,
             'status' => ! $this->expires_at->isFuture() ? AccountExportStatus::Expired->value : $this->status->value,
-            'requested_at' => $this->created_at->utc()->format('Y-m-d H:i:s').' UTC',
-            'completed_at' => $this->completed_at?->utc()->format('Y-m-d H:i:s').' UTC',
-            'expires_at' => $this->expires_at->utc()->format('Y-m-d H:i:s').' UTC',
+            'requested_at' => $this->created_at->toIso8601String(),
+            'expires_at' => $this->expires_at->toIso8601String(),
             'available' => $this->available(),
         ];
     }

@@ -16,12 +16,14 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Inertia\Inertia;
 use Laravel\Passport\Bridge;
 use Laravel\Passport\ClientRepository;
 use Laravel\Passport\Passport;
 use League\OAuth2\Server\AuthorizationServer;
 use League\OAuth2\Server\CryptKey;
 use League\OAuth2\Server\ResourceServer;
+use Symfony\Component\HttpFoundation\Response;
 
 class OAuthServiceProvider extends ServiceProvider
 {
@@ -82,7 +84,16 @@ class OAuthServiceProvider extends ServiceProvider
             Limit::perMinute(240)->by('oidc-userinfo:ip:'.$request->ip()),
         ]);
         Passport::useClientModel(OAuthClient::class);
-        Passport::authorizationView('oauth.consent');
+        Passport::authorizationView(fn (array $parameters): Response => Inertia::render('oauth/Consent', [
+            'application' => [
+                'name' => $parameters['client']->name,
+                'logo_url' => $parameters['client']->logo_path ? route('passport.client.logo', $parameters['client']) : null,
+            ],
+            'email' => $parameters['user']->email,
+            'permissions' => array_column($parameters['scopes'], 'description'),
+            // Works once, and only in this browser session.
+            'authToken' => $parameters['authToken'],
+        ])->toResponse(request()));
         Passport::tokensCan(config('oauth.scopes'));
         Passport::tokensExpireIn(new DateInterval('PT1H'));
         Passport::refreshTokensExpireIn(new DateInterval('P30D'));

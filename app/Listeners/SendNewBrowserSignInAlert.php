@@ -5,6 +5,7 @@ namespace App\Listeners;
 use App\Models\User;
 use App\Notifications\NewBrowserSignIn;
 use App\Services\BrowserDescription;
+use App\Support\FriendlyDate;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cookie;
@@ -36,7 +37,7 @@ class SendNewBrowserSignInAlert
         $event->user->notify(new NewBrowserSignIn(
             app(BrowserDescription::class)->describe($request->userAgent() ?? ''),
             $request->ip() ?? 'Unavailable',
-            now()->utc()->format('Y-m-d H:i:s').' UTC',
+            FriendlyDate::inUtc(now()),
         ));
 
         // Fixed expiry: ordinary visits and recognized sign-ins do not extend retention.

@@ -8,6 +8,7 @@ use App\Models\Consent;
 use App\Models\OAuthClient;
 use App\Models\User;
 use App\Notifications\ApplicationApproved;
+use App\Support\FriendlyDate;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use League\OAuth2\Server\AuthorizationServer;
@@ -41,7 +42,7 @@ class CompleteConsent
             AuditLog::query()->create(['user_id' => $user->getKey(), 'client_id' => $client->getKey(), 'event' => OAuthAuditEvent::ConsentGranted]);
 
             $permissions = array_map(fn (string $scope): string => config('oauth.scopes.'.$scope, $scope), $scopes);
-            $notification = new ApplicationApproved($client->name, $permissions, now()->utc()->format('Y-m-d H:i:s').' UTC');
+            $notification = new ApplicationApproved($client->name, $permissions, FriendlyDate::inUtc(now()));
             // No email for rolled-back grants, denied requests or automatic saved consent.
             DB::afterCommit(fn () => $user->notify($notification));
 

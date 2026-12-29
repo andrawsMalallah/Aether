@@ -4,6 +4,7 @@ use App\Models\User;
 use App\Notifications\ResetAccountPassword;
 use App\Notifications\VerifyAccountEmail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Notifications\SendQueuedNotifications;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -11,19 +12,84 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\URL;
+use Inertia\Testing\AssertableInertia as Assert;
+use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 
 uses(RefreshDatabase::class);
 
 it('renders all public account and legal pages', function (string $path): void {
     $this->get($path)->assertOk();
-})->with(['/', '/login', '/register', '/forgot-password', '/terms', '/privacy', '/reset-password/test-token?email=test%40example.com']);
+})->with(['/', '/terms', '/privacy']);
 
-it('renders successful status messages with the success banner style', function (): void {
-    $this->withSession(['status' => 'verification-link-sent'])
-        ->get('/login')
-        ->assertOk()
-        ->assertSee('class="notice notice--success" role="status"', false)
-        ->assertSee('A new verification link has been sent to your email address.');
+it('renders the sign-in pages', function (string $path, string $component): void {
+    $this->get($path)->assertOk()->assertHeader('Cache-Control', 'no-store, private')
+        ->assertInertia(fn (Assert $page) => $page->component($component));
+})->with([
+    ['/login', 'auth/Login'], ['/register', 'auth/Register'], ['/forgot-password', 'auth/ForgotPassword'],
+    ['/reset-password/test-token?email=test%40example.com', 'auth/ResetPassword'],
+]);
+
+it('fills the reset form from its link and ignores malformed addresses', function (): void {
+    $this->get('/reset-password/test-token?email=test%40example.com')
+        ->assertInertia(fn (Assert $page) => $page->where('token', 'test-token')->where('email', 'test@example.com'));
+    $this->get('/reset-password/test-token?email[]=test')->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('email', ''));
+});
+
+it('shows successful status messages once', function (): void {
+    $response = $this->withSession(['status' => 'verification-link-sent', '_flash' => ['old' => ['status'], 'new' => []]])
+        ->get('/login')->assertOk();
+    expect(inertiaPage($response)['flash']['status'])->toBe('A new verification link has been sent to your email address.')
+        ->and(inertiaPage($this->get('/login'))['flash'] ?? [])->not->toHaveKey('status');
+});
+
+it('clears saved history on the sign-in page', function (): void {
+    expect(inertiaPage($this->get('/login'))['clearHistory'])->toBeTrue()
+        ->and(inertiaPage($this->get('/register'))['clearHistory'] ?? false)->toBeFalse();
+});
+
+it('continues an app sign-in after an Inertia login', function (): void {
+    $user = User::factory()->create(['is_developer' => true]);
+    $authorizeUrl = Request::create(oauthAuthorizeUrl(oauthParameters(oauthClientFixture($user, true))))->fullUrl();
+    $this->get($authorizeUrl)->assertRedirect(route('login'));
+
+    $this->post('/login', ['email' => $user->email, 'password' => 'password'], inertiaHeaders())
+        ->assertRedirect($authorizeUrl);
+    $this->assertAuthenticatedAs($user);
+    $this->get($authorizeUrl, inertiaHeaders())->assertOk()->assertJsonPath('component', 'oauth/Consent');
+});
+
+it('continues an app sign-in after the two-factor challenge', function (): void {
+    $user = User::factory()->create(['is_developer' => true]);
+    app(EnableTwoFactorAuthentication::class)($user);
+    $user->forceFill(['two_factor_confirmed_at' => now()])->save();
+    $authorizeUrl = Request::create(oauthAuthorizeUrl(oauthParameters(oauthClientFixture($user, true))))->fullUrl();
+    $this->get($authorizeUrl)->assertRedirect(route('login'));
+
+    $this->post('/login', ['email' => $user->email, 'password' => 'password'], inertiaHeaders())->assertRedirect('/two-factor-challenge');
+    $this->assertGuest();
+    $this->get('/two-factor-challenge', inertiaHeaders())->assertOk()->assertJsonPath('component', 'auth/TwoFactorChallenge');
+    $this->post('/two-factor-challenge', ['recovery_code' => 'invalid'], inertiaHeaders())->assertRedirect('/two-factor-challenge');
+    $this->assertGuest();
+    $this->post('/two-factor-challenge', ['recovery_code' => $user->fresh()->recoveryCodes()[0]], inertiaHeaders())
+        ->assertRedirect($authorizeUrl);
+    $this->assertAuthenticatedAs($user);
+});
+
+it('continues an app sign-in when the email address was verified in another tab', function (string $method, string $path): void {
+    $user = User::factory()->create();
+    $authorizeUrl = Request::create(oauthAuthorizeUrl(oauthParameters(oauthClientFixture($user, true))))->fullUrl();
+
+    $this->actingAs($user)->withSession(['url.intended' => $authorizeUrl])
+        ->call($method, $path, server: $this->transformHeadersToServerVars(inertiaHeaders()))
+        ->assertRedirect($authorizeUrl);
+})->with([['GET', '/email/verify'], ['POST', '/email/verification-notification']]);
+
+it('lets the browser itself open a file that was asked for before signing in', function (): void {
+    $user = User::factory()->create();
+    $this->get(route('account.avatar'))->assertRedirect(route('login'));
+    $this->post('/login', ['email' => $user->email, 'password' => 'password'], inertiaHeaders())
+        ->assertStatus(409)->assertHeader('X-Inertia-Location', route('account.avatar'));
 });
 
 it('registers an unverified account with Argon2id and sends verification without signing in', function (): void {
@@ -69,7 +135,7 @@ it('requires valid registration data and accepted terms', function (): void {
 it('logs in through Fortify and logs out', function (): void {
     $user = User::factory()->create();
     $this->post('/login', ['email' => strtoupper($user->email), 'password' => 'password'])
-        ->assertRedirect('/account/profile');
+        ->assertRedirect('/account');
     $this->assertAuthenticatedAs($user);
     $this->post('/logout')->assertRedirect('/');
     $this->assertGuest();
@@ -78,7 +144,7 @@ it('logs in through Fortify and logs out', function (): void {
 it('supports remember me', function (): void {
     $user = User::factory()->create();
     $response = $this->post('/login', ['email' => $user->email, 'password' => 'password', 'remember' => '1']);
-    $response->assertRedirect('/account/profile');
+    $response->assertRedirect('/account');
     expect($user->fresh()->remember_token)->not->toBeNull();
     $response->assertCookie(auth()->guard('web')->getRecallerName());
 });
@@ -99,7 +165,7 @@ it('requires authentication and verification for account pages', function (): vo
 it('verifies an account only with a signed link for its owner', function (): void {
     $user = User::factory()->unverified()->create();
     $url = URL::temporarySignedRoute('verification.verify', now()->addHour(), ['id' => $user->id, 'hash' => sha1($user->email)]);
-    $this->actingAs($user)->get($url)->assertRedirect();
+    $this->actingAs($user)->get($url)->assertRedirect('/account?verified=1');
     expect($user->fresh()->hasVerifiedEmail())->toBeTrue();
     $this->get('/account/profile')->assertOk();
 });
@@ -129,6 +195,14 @@ it('returns identical forgot-password responses for known and unknown accounts',
     $unknown = $this->from('/forgot-password')->post('/forgot-password', ['email' => 'unknown@example.com']);
     expect($unknown->headers->get('Location'))->toBe($known->headers->get('Location'))
         ->and(session('status'))->toBe($knownStatus);
+    $answers = array_map(function (string $email): array {
+        $this->post('/forgot-password', ['email' => $email], [...inertiaHeaders(), 'X-Aether-Page' => '/forgot-password'])
+            ->assertRedirect('/forgot-password');
+        $page = inertiaPage($this->get('/forgot-password', inertiaHeaders()));
+
+        return [$page['component'], $page['props'], $page['flash']];
+    }, [$user->email, 'unknown@example.com']);
+    expect($answers[0])->toBe($answers[1]);
     Notification::assertSentTo($user, ResetAccountPassword::class);
 });
 
@@ -165,6 +239,6 @@ it('persists login sessions with the database driver', function (): void {
     config(['session.driver' => 'database']);
     app('session')->forgetDrivers();
     $user = User::factory()->create();
-    $this->post('/login', ['email' => $user->email, 'password' => 'password'])->assertRedirect('/account/profile');
+    $this->post('/login', ['email' => $user->email, 'password' => 'password'])->assertRedirect('/account');
     $this->assertDatabaseHas('sessions', ['user_id' => $user->id]);
 });

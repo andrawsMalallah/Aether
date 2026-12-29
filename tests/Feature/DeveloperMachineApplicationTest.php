@@ -16,6 +16,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia as Assert;
 
 uses(RefreshDatabase::class);
 
@@ -33,8 +34,8 @@ function machineTokenData(OAuthClient $client, string $secret, string $scope = '
 
 it('registers an owned testing machine with no permissions and consumes its secret once', function (): void {
     $owner = User::factory()->create(['is_developer' => true]);
-    $this->actingAs($owner)->get(route('developer.apps.machine.create'))->assertOk()->assertSee('Machine application')
-        ->assertDontSee('name="redirect_urls"', false)->assertDontSee('name="scopes[]"', false);
+    $this->actingAs($owner)->get(route('developer.apps.machine.create'))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('developer/Create')->where('machine', true)->has('scopes', 0));
     $this->post(route('developer.apps.store'), machineRegistrationData([
         'owner_id' => 999, 'owner_type' => 'Other', 'status' => 'live', 'first_party' => true,
         'allowed_scopes' => ['stats:read'], 'introspection_client_ids' => ['injected'],
@@ -49,13 +50,16 @@ it('registers an owned testing machine with no permissions and consumes its secr
         ->and($client->allowed_scopes)->toBe([])->and($client->first_party)->toBeFalse()->and($client->introspection_client_ids)->toBeNull()
         ->and($client->confidential())->toBeTrue()->and(Hash::check($secret, $client->secret))->toBeTrue()
         ->and($handoff)->not->toContain($secret)->and(AuditLog::sole()->event)->toBe(OAuthAuditEvent::ClientCreated);
-    $this->get(route('developer.apps.show', $client))->assertOk()->assertSee($secret)
-        ->assertSee('Approved API permissions')->assertSee('No permissions approved.')->assertSee('Connect your service')
-        ->assertSee('grant_type=client_credentials')->assertSee('Regenerate secret')->assertDontSee('Go live')->assertDontSee('Callback URLs')
-        ->assertDontSee('Use an OpenID Connect client library')->assertHeader('Cache-Control', 'no-store, private');
+    $shown = $this->get(route('developer.apps.show', $client))->assertOk()->assertHeader('Cache-Control', 'no-store, private')
+        ->assertInertia(fn (Assert $page) => $page->where('application.machine', true)->has('application.scopes', 0)
+            ->where('canRegenerate', true)->where('canPublish', false));
+    assertPageLacks($shown, $secret);
+    $this->post(route('developer.apps.secret.reveal', $client))->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertExactJson(['clientSecret' => $secret]);
     expect(session('developer.credentials.'.$client->id))->toBeNull();
-    $this->get(route('developer.apps.show', $client))->assertOk()->assertDontSee($secret);
-    $this->get(route('developer.apps.index'))->assertOk()->assertSee('Report service')->assertDontSee($secret);
+    $this->post(route('developer.apps.secret.reveal', $client))->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertExactJson(['clientSecret' => null]);
+    $list = $this->get(route('developer.apps.index'))->assertOk();
+    assertPageHas($list, 'Report service');
+    assertPageLacks($list, $secret);
     $this->postJson('/oauth/token', machineTokenData($client, $secret))->assertStatus(400)->assertJsonPath('error', 'unauthorized_client');
 });
 
@@ -89,7 +93,8 @@ it('keeps approved machine permissions and credential type outside owner setting
     // Simulate a separately approved operator grant; portal input must never make this change.
     $client->forceFill(['allowed_scopes' => ['stats:read'], 'status' => OAuthClientStatus::Live])->save();
     $secretHash = $client->secret;
-    $this->get(route('developer.apps.edit', $client))->assertOk()->assertDontSee('name="scopes[]"', false)->assertDontSee('name="redirect_urls"', false);
+    $this->get(route('developer.apps.edit', $client))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('developer/Edit')->where('application.machine', true));
     $this->put(route('developer.apps.update', $client), [
         'name' => 'Updated machine', 'homepage_url' => 'https://updated.example', 'logo' => UploadedFile::fake()->image('logo.png'),
         'app_type' => 'web', 'allowed_scopes' => ['openid'], 'introspection_client_ids' => ['injected'],
@@ -111,7 +116,6 @@ it('never allows owner publication or activation through the action or HTTP rout
     $this->actingAs($owner)->post(route('developer.apps.store'), machineRegistrationData());
     $client = OAuthClient::sole();
     $this->withSession(['auth.password_confirmed_at' => now()->timestamp]);
-    $this->get(route('developer.apps.publish.confirm', $client))->assertForbidden();
     $this->post(route('developer.apps.publish.store', $client), ['confirm' => true])->assertForbidden();
     expect(fn () => app(PublishApplication::class)->handle($client))->toThrow(AuthorizationException::class);
     $this->put(route('developer.apps.update', $client), ['name' => 'Still testing', 'status' => 'live', 'allowed_scopes' => ['stats:read']])->assertSessionHasNoErrors();
@@ -147,15 +151,16 @@ it('requires confirmation and revokes machine tokens immediately on secret rotat
     $tokens = $this->postJson('/oauth/token', machineTokenData($client, $oldSecret))->assertOk()->json();
     $this->post(route('developer.apps.secret.store', $client), ['confirm' => true])->assertRedirect(route('password.confirm'));
     $this->withSession(['auth.password_confirmed_at' => now()->timestamp]);
-    $this->get(route('developer.apps.secret.confirm', $client))->assertOk()->assertSee('Update your service with the replacement secret.');
     $this->post(route('developer.apps.secret.store', $client))->assertSessionHasErrors('confirm');
     $this->post(route('developer.apps.secret.store', $client), ['confirm' => true])->assertRedirect();
     $replacement = Crypt::decryptString(session('developer.credentials.'.$client->id));
     expect(Hash::check($replacement, $client->fresh()->secret))->toBeTrue()->and(oauthBearerWorks($tokens['access_token']))->toBeFalse();
     $this->postJson('/oauth/token', machineTokenData($client, $oldSecret))->assertStatus(401);
     $this->postJson('/oauth/token', machineTokenData($client, $replacement))->assertOk();
-    $this->withSession(['developer.credentials.'.$client->id => Crypt::encryptString($oldSecret)])
-        ->get(route('developer.apps.show', $client))->assertOk()->assertDontSee($oldSecret)->assertDontSee($replacement);
+    $response = $this->withSession(['developer.credentials.'.$client->id => Crypt::encryptString($oldSecret)])
+        ->get(route('developer.apps.show', $client))->assertOk();
+    assertPageLacks($response, $oldSecret, $replacement);
+    $this->post(route('developer.apps.secret.reveal', $client))->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertExactJson(['clientSecret' => null]);
     expect(AuditLog::where('event', OAuthAuditEvent::ClientSecretRegenerated)->count())->toBe(1);
 });
 
@@ -169,13 +174,12 @@ it('retains deleted machine records and permanently revokes their tokens', funct
     $client->forceFill(['status' => $status])->save();
     $this->post(route('developer.apps.delete.store', $client), ['confirm' => true])->assertRedirect(route('password.confirm'));
     $this->withSession(['auth.password_confirmed_at' => now()->timestamp]);
-    $this->get(route('developer.apps.delete.confirm', $client))->assertOk()->assertSee('all access tokens for this service will be invalidated');
     $this->post(route('developer.apps.delete.store', $client))->assertSessionHasErrors('confirm');
     $this->post(route('developer.apps.delete.store', $client), ['confirm' => true])->assertRedirect(route('developer.apps.index'));
     expect($client->fresh()->revoked)->toBeTrue()->and(oauthBearerWorks($tokens['access_token']))->toBeFalse()
         ->and(session('developer.credentials.'.$client->id))->toBeNull()->and(AuditLog::where('event', OAuthAuditEvent::ClientDeleted)->count())->toBe(1);
     $this->get(route('developer.apps.show', $client))->assertForbidden();
-    $this->get(route('developer.apps.index'))->assertDontSee('Report service');
+    assertPageLacks($this->get(route('developer.apps.index')), 'Report service');
     $this->postJson('/oauth/token', machineTokenData($client, $secret))->assertStatus(401);
 })->with(OAuthClientStatus::cases());
 
@@ -207,8 +211,8 @@ it('restores suspended machine clients to blocked testing without owner activati
     $this->actingAs($admin)->withSession(['auth.password_confirmed_at' => now()->timestamp]);
     $this->post(route('admin.apps.suspend', $client), ['confirm' => true])->assertRedirect();
     expect(oauthBearerWorks($tokens['access_token']))->toBeFalse();
-    $this->get(route('admin.apps.show', $client))->assertOk()->assertSee('Machine API permissions and activation require administrator approval.');
-    $this->get(route('admin.apps.restore.confirm', $client))->assertOk()->assertSee('Token issuance remains blocked');
+    $this->get(route('admin.apps.show', $client))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('application.machine', true)->where('application.status', 'Suspended')->where('canRestore', true));
     $this->post(route('admin.apps.restore', $client), ['confirm' => true])->assertRedirect();
     expect($client->fresh()->status)->toBe(OAuthClientStatus::Testing)->and(oauthBearerWorks($tokens['access_token']))->toBeFalse();
     $this->postJson('/oauth/token', machineTokenData($client, $secret))->assertStatus(400)->assertJsonPath('error', 'unauthorized_client');

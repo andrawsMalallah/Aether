@@ -29,7 +29,7 @@ it('issues thirty-day remember cookies through the real login while retaining th
     $guard = auth()->guard('web');
     expect(config('session.lifetime'))->toBe(120);
     $response = $this->post('/login', ['email' => $user->email, 'password' => 'password', 'remember' => '1'])
-        ->assertRedirect('/account/profile');
+        ->assertRedirect('/account');
     $cookie = $response->getCookie($guard->getRecallerName());
     expect($cookie)->not->toBeNull()
         ->and($cookie->getExpiresTime())->toBe(now()->addDays(30)->timestamp)
@@ -41,7 +41,7 @@ it('does not issue a remember cookie when remember me is unchecked', function ()
     Notification::fake();
     $user = User::factory()->create();
     $this->post('/login', ['email' => $user->email, 'password' => 'password'])
-        ->assertRedirect('/account/profile')->assertCookieMissing(auth()->guard('web')->getRecallerName());
+        ->assertRedirect('/account')->assertCookieMissing(auth()->guard('web')->getRecallerName());
 });
 
 it('retains recent sessions and expires idle database sessions without a remember cookie', function (int $idleMinutes, bool $authenticated): void {

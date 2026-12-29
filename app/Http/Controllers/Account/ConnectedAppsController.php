@@ -10,7 +10,8 @@ use App\Http\Requests\Account\ListConnectedAppsRequest;
 use App\Http\Resources\ConnectedAppResource;
 use App\Models\Consent;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Response;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class ConnectedAppsController extends Controller
 {
@@ -19,13 +20,13 @@ class ConnectedAppsController extends Controller
         $applications = $action->handle($request->user());
         $applications->through(fn (Consent $consent): array => (new ConnectedAppResource($consent))->resolve($request));
 
-        return response()->view('account.connected-apps', compact('applications'))->header('Cache-Control', 'no-store, private');
+        return Inertia::render('account/ConnectedApps', compact('applications'));
     }
 
     public function disconnect(DisconnectAppRequest $request, Consent $consent, DisconnectApp $action): RedirectResponse
     {
         $action->handle($request->user(), $consent);
 
-        return to_route('account.connected-apps.index')->with('status', 'Application disconnected. Your tokens and pending sign-ins for this app were revoked. Its own session may remain signed in.')->header('Cache-Control', 'no-store, private');
+        return to_route('account.connected-apps.index')->with('status', 'App disconnected. You may still be signed in inside the app itself.')->header('Cache-Control', 'no-store, private');
     }
 }

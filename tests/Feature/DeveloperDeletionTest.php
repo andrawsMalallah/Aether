@@ -10,6 +10,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Passport\Passport;
 
 uses(RefreshDatabase::class);
@@ -17,28 +18,24 @@ uses(RefreshDatabase::class);
 it('requires verified developer ownership recent password and explicit confirmation', function (): void {
     $owner = User::factory()->create(['is_developer' => true]);
     $client = oauthClientFixture($owner, true);
-    $confirmUrl = route('developer.apps.delete.confirm', $client);
+    $showUrl = route('developer.apps.show', $client);
     $deleteUrl = route('developer.apps.delete.store', $client);
-    $this->get($confirmUrl)->assertRedirect('/login');
     $this->post($deleteUrl, ['confirm' => true])->assertRedirect('/login');
-    $this->actingAs($owner)->get($confirmUrl)->assertRedirect(route('password.confirm'));
-    $this->post($deleteUrl, ['confirm' => true])->assertRedirect(route('password.confirm'));
-    $this->withSession(['auth.password_confirmed_at' => now()->subSeconds(301)->timestamp])
+    $this->actingAs($owner)->post($deleteUrl, ['confirm' => true])->assertRedirect(route('password.confirm'));
+    $this->withSession(['auth.password_confirmed_at' => now()->subSeconds(1801)->timestamp])
         ->post($deleteUrl, ['confirm' => true])->assertRedirect(route('password.confirm'));
-    $this->withSession(['auth.password_confirmed_at' => now()->timestamp])->get($confirmUrl)
-        ->assertOk()->assertSee('This cannot be undone.')->assertHeader('Cache-Control', 'no-store, private')
-        ->assertDontSee($client->plainSecret)->assertDontSee($client->secret);
-    $this->post($deleteUrl)->assertRedirect($confirmUrl)->assertSessionHasErrors('confirm');
+    $response = $this->withSession(['auth.password_confirmed_at' => now()->timestamp])->get($showUrl)
+        ->assertOk()->assertHeader('Cache-Control', 'no-store, private');
+    expect(inertiaProps($response)['canDelete'])->toBeTrue();
+    assertPageLacks($response, $client->plainSecret, $client->secret);
+    $this->post($deleteUrl)->assertRedirect($showUrl)->assertSessionHasErrors('confirm');
     $this->post($deleteUrl, ['confirm' => false])->assertSessionHasErrors('confirm');
     expect($client->fresh()->revoked)->toBeFalse()->and(AuditLog::count())->toBe(0);
     $owner->forceFill(['email_verified_at' => null])->save();
-    $this->get($confirmUrl)->assertRedirect('/email/verify');
     $this->post($deleteUrl, ['confirm' => true])->assertRedirect('/email/verify');
     $owner->forceFill(['email_verified_at' => now(), 'is_developer' => false])->save();
-    $this->get($confirmUrl)->assertForbidden();
     $this->post($deleteUrl, ['confirm' => true])->assertForbidden();
-    $this->actingAs(User::factory()->create(['is_developer' => true]))->get($confirmUrl)->assertForbidden();
-    $this->post($deleteUrl, ['confirm' => true])->assertForbidden();
+    $this->actingAs(User::factory()->create(['is_developer' => true]))->post($deleteUrl, ['confirm' => true])->assertForbidden();
 });
 
 it('permanently revokes credentials and preserves other apps and audit history', function (): void {
@@ -66,7 +63,8 @@ it('permanently revokes credentials and preserves other apps and audit history',
     $this->postJson('/oauth/token', oauthExchange($client, $pendingCode))->assertStatus(401);
     $this->postJson('/oauth/token', ['grant_type' => 'refresh_token', 'client_id' => $client->id, 'client_secret' => $client->plainSecret, 'refresh_token' => $tokens['refresh_token']])->assertStatus(401);
     $this->get(oauthAuthorizeUrl(oauthParameters($client)))->assertStatus(401);
-    $this->get(route('developer.apps.index'))->assertViewHas('applications', fn ($apps): bool => $apps->total() === 1 && $apps->first()['id'] === $other->id);
+    $this->get(route('developer.apps.index'))->assertInertia(fn (Assert $page) => $page
+        ->where('applications.total', 1)->where('applications.data.0.id', $other->id));
     $this->withSession(['developer.credentials.'.$client->id => Crypt::encryptString($client->plainSecret)])
         ->get(route('developer.apps.show', $client))->assertForbidden()->assertDontSee($client->plainSecret);
     $this->get(route('developer.apps.edit', $client))->assertForbidden();
@@ -74,16 +72,19 @@ it('permanently revokes credentials and preserves other apps and audit history',
     $this->post(route('developer.apps.publish.store', $client), ['confirm' => true])->assertForbidden();
     $this->post(route('developer.apps.delete.store', $client), ['confirm' => true])->assertForbidden();
     $admin = User::factory()->create(['is_admin' => true, 'two_factor_secret' => Crypt::encryptString('test-only'), 'two_factor_confirmed_at' => now()]);
-    $this->actingAs($admin)->get(route('admin.apps.show', $client))->assertOk()->assertSee('Revoked')->assertDontSee('Restore application');
+    $this->actingAs($admin)->get(route('admin.apps.show', $client))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('application.status', 'Revoked')->where('canRestore', false));
     $this->post(route('admin.apps.restore', $client), ['confirm' => true])->assertForbidden();
-    $this->get(route('admin.audit.index', ['event' => 'client.deleted', 'client_id' => $client->id]))->assertOk()->assertSee('client.deleted');
+    $this->get(route('admin.audit.index', ['event' => 'client.deleted', 'client_id' => $client->id]))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('logs.data.0.event', 'client.deleted'));
 });
 
 it('allows deletion in testing live and suspended states', function (OAuthClientStatus $status): void {
     $owner = User::factory()->create(['is_developer' => true]);
     $client = oauthClientFixture($owner, true);
     $client->forceFill(['status' => $status])->save();
-    $this->actingAs($owner)->get(route('developer.apps.show', $client))->assertOk()->assertSee(route('developer.apps.delete.confirm', $client));
+    $this->actingAs($owner)->get(route('developer.apps.show', $client))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('canDelete', true));
     $this->withSession(['auth.password_confirmed_at' => now()->timestamp])->post(route('developer.apps.delete.store', $client), ['confirm' => true])->assertRedirect(route('developer.apps.index'));
     expect($client->fresh()->revoked)->toBeTrue()->and($client->fresh()->status)->toBe($status);
 })->with(OAuthClientStatus::cases());
@@ -100,7 +101,6 @@ it('rejects unsupported credential models non interactive apps and mismatched ow
     $foreign->forceFill(['owner_type' => 'OtherOwner'])->save();
     $this->actingAs($owner)->withSession(['auth.password_confirmed_at' => now()->timestamp]);
     foreach ([$public, $confidentialSpa, $machine, $foreign] as $client) {
-        $this->get(route('developer.apps.delete.confirm', $client))->assertForbidden();
         $this->post(route('developer.apps.delete.store', $client), ['confirm' => true])->assertForbidden();
         expect($client->fresh()->revoked)->toBeFalse();
     }

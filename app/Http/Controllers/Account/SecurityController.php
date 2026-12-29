@@ -5,46 +5,78 @@ namespace App\Http\Controllers\Account;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Account\ConfirmPasswordRequest;
 use App\Http\Requests\Account\TwoFactorSettingsRequest;
+use App\Http\Responses\IntendedResponse;
 use App\Models\User;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response as InertiaResponse;
 use Laravel\Fortify\Actions\ConfirmTwoFactorAuthentication;
 use Laravel\Fortify\Actions\DisableTwoFactorAuthentication;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use Laravel\Fortify\Actions\GenerateNewRecoveryCodes;
+use Laravel\Fortify\Fortify;
+use Symfony\Component\HttpFoundation\Response;
 
 class SecurityController extends Controller
 {
-    public function show(Request $request): Response
+    public function show(Request $request): InertiaResponse
     {
         Gate::authorize('view', $request->user());
         /** @var User $user */
         $user = $request->user();
+        $twoFactorEnabled = $user->hasEnabledTwoFactorAuthentication();
 
-        // Consume a display flag rather than copying recovery credentials into the session.
-        $recoveryCodes = $request->session()->pull('show_recovery_codes', false) && $user->hasEnabledTwoFactorAuthentication()
-            ? $user->recoveryCodes() : [];
-
-        return response()->view('account.security', compact('user', 'recoveryCodes'))
-            ->header('Cache-Control', 'no-store, private');
+        // The page fetches the secrets itself, see reveal(): a prop would be saved in the browser's history.
+        return Inertia::render('account/Security', [
+            'twoFactorEnabled' => $twoFactorEnabled,
+            'setupPending' => ! $twoFactorEnabled && $user->two_factor_secret !== null,
+            'recoveryCodesReady' => $twoFactorEnabled && $request->session()->get('show_recovery_codes', false),
+        ]);
     }
 
-    public function passwordForm(Request $request): Response
+    /** The setup details while setup is unfinished, or new recovery codes exactly once. */
+    public function reveal(TwoFactorSettingsRequest $request): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        // Consume a display flag rather than copying recovery credentials into the session.
+        $showsRecoveryCodes = $request->session()->pull('show_recovery_codes', false);
+
+        return response()->json(match (true) {
+            $user->hasEnabledTwoFactorAuthentication() => ['recoveryCodes' => $showsRecoveryCodes ? $user->recoveryCodes() : []],
+            $user->two_factor_secret !== null => ['setup' => [
+                'qrSvg' => $user->twoFactorQrCodeSvg(),
+                'key' => Fortify::currentEncrypter()->decrypt($user->two_factor_secret),
+            ]],
+            default => [],
+        })->header('Cache-Control', 'no-store, private');
+    }
+
+    public function passwordForm(Request $request): InertiaResponse
     {
         Gate::authorize('view', $request->user());
 
-        return response()->view('auth.confirm-password')->header('Cache-Control', 'no-store, private');
+        return Inertia::render('auth/ConfirmPassword', [
+            'validMinutes' => intdiv(config()->integer('auth.password_timeout'), 60),
+        ]);
     }
 
-    public function confirmPassword(ConfirmPasswordRequest $request): RedirectResponse
+    public function confirmPassword(ConfirmPasswordRequest $request): Response
     {
         $request->session()->put('auth.password_confirmed_at', now()->timestamp);
 
-        return redirect()->intended(route('account.security'));
+        // A page that opens without a password means one of its actions was interrupted.
+        $intended = redirect()->getIntendedUrl();
+        if ($intended !== null && ! IntendedResponse::asksForPassword($intended)) {
+            $request->session()->flash('status', 'Password confirmed. Nothing has changed yet: choose the action again to finish.');
+        }
+
+        return IntendedResponse::to(route('account.security'));
     }
 
     public function enable(TwoFactorSettingsRequest $request, EnableTwoFactorAuthentication $enable): RedirectResponse
@@ -66,7 +98,9 @@ class SecurityController extends Controller
             throw $exception->errorBag('default')->redirectTo(route('account.security'));
         }
 
-        return to_route('account.security')->with('show_recovery_codes', true)->with('status', 'Two-factor authentication is enabled. Save your recovery codes.');
+        $request->session()->put('show_recovery_codes', true);
+
+        return to_route('account.security')->with('status', 'Two-factor authentication is enabled. Save your recovery codes.');
     }
 
     public function regenerate(TwoFactorSettingsRequest $request, GenerateNewRecoveryCodes $generate): RedirectResponse
@@ -75,8 +109,9 @@ class SecurityController extends Controller
         $user = $request->user();
         abort_unless($user->hasEnabledTwoFactorAuthentication(), 409);
         DB::transaction(fn () => $generate($user));
+        $request->session()->put('show_recovery_codes', true);
 
-        return to_route('account.security')->with('show_recovery_codes', true)->with('status', 'New recovery codes generated. Your previous codes no longer work.');
+        return to_route('account.security')->with('status', 'New recovery codes generated. Your previous codes no longer work.');
     }
 
     public function disable(TwoFactorSettingsRequest $request, DisableTwoFactorAuthentication $disable): RedirectResponse

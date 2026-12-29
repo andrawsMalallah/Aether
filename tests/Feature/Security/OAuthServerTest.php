@@ -10,6 +10,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Passport\ClientRepository;
 use Laravel\Passport\Passport;
 
@@ -19,7 +20,10 @@ it('completes public PKCE consent code token and rotating refresh with correct l
     $user = User::factory()->create();
     $client = oauthClientFixture();
     $parameters = oauthParameters($client, 'openid email');
-    $this->actingAs($user)->get(oauthAuthorizeUrl($parameters))->assertOk()->assertSee('See your email address')->assertSee('Allow')->assertHeader('X-Frame-Options', 'DENY')->assertHeader('Cache-Control', 'no-store, private');
+    $this->actingAs($user)->get(oauthAuthorizeUrl($parameters))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('oauth/Consent')->where('email', $user->email)
+            ->where('permissions', fn ($permissions): bool => $permissions->contains('See your email address'))->where('authToken', session('authToken')))
+        ->assertHeader('X-Frame-Options', 'DENY')->assertHeader('Cache-Control', 'no-store, private');
     $response = $this->post('/oauth/authorize', ['auth_token' => session('authToken')]);
     expect($response->getStatusCode())->toBe(302);
     parse_str(parse_url($response->headers->get('Location'), PHP_URL_QUERY), $callback);
@@ -49,7 +53,8 @@ it('completes public PKCE consent code token and rotating refresh with correct l
 
 it('rejects exact redirect mismatches without redirecting even for guests', function (string $redirect): void {
     $client = oauthClientFixture();
-    $this->get(oauthAuthorizeUrl([...oauthParameters($client), 'redirect_uri' => $redirect]))->assertStatus(401)->assertHeaderMissing('Location')->assertHeader('Content-Type', 'text/html; charset=utf-8')->assertSee('Cannot continue');
+    $this->get(oauthAuthorizeUrl([...oauthParameters($client), 'redirect_uri' => $redirect]))->assertStatus(401)->assertHeaderMissing('Location')->assertHeader('Content-Type', 'text/html; charset=utf-8')
+        ->assertInertia(fn (Assert $page) => $page->component('oauth/Error'));
 })->with(['https://evil.example/callback', 'https://client.example/callback/extra', 'https://client.example/callback?extra=1', 'https://CLIENT.example/callback']);
 
 it('requires the registered loopback port exactly', function (): void {
@@ -67,7 +72,7 @@ it('validates requests before guest login and preserves valid requests through l
     $user = User::factory()->create();
     $response = $this->post('/login', ['email' => $user->email, 'password' => 'password']);
     expect(str_contains($response->headers->get('Location'), '/oauth/authorize?'))->toBeTrue();
-    $this->get(oauthAuthorizeUrl($parameters))->assertOk()->assertSee('Allow');
+    $this->get(oauthAuthorizeUrl($parameters))->assertOk()->assertInertia(fn (Assert $page) => $page->component('oauth/Consent'));
 });
 
 it('requires S256 PKCE for every interactive client', function (bool $confidential): void {
@@ -115,6 +120,23 @@ it('rejects expired codes and cross-client redemption', function (): void {
     $this->travel(61)->seconds();
     $this->postJson('/oauth/token', oauthExchange($client, $code))->assertStatus(400);
     expect(Passport::token()->newQuery()->count())->toBe(0);
+});
+
+it('asks and answers inside the app, and lets the browser itself open the application', function (string $method): void {
+    $user = User::factory()->create();
+    $parameters = oauthParameters($client = oauthClientFixture());
+    $this->actingAs($user)->get(oauthAuthorizeUrl($parameters), inertiaHeaders())->assertOk()
+        ->assertJsonPath('component', 'oauth/Consent')->assertJsonPath('props.application.name', $client->name);
+
+    $response = $this->call($method, '/oauth/authorize', ['auth_token' => session('authToken')], server: $this->transformHeadersToServerVars(inertiaHeaders()))
+        ->assertStatus(409)->assertHeaderMissing('Location')->assertHeader('Cache-Control', 'no-store, private');
+    expect($response->headers->get('X-Inertia-Location'))->toStartWith($parameters['redirect_uri'].'?')->toContain($method === 'POST' ? 'code=' : 'error=access_denied')
+        ->and($response->getContent())->toBe('')->and($response->headers->getCookies())->not->toBeEmpty();
+})->with(['POST', 'DELETE']);
+
+it('shows a refused request inside the app', function (): void {
+    $this->actingAs(User::factory()->create())->get('/oauth/authorize', inertiaHeaders())
+        ->assertStatus(400)->assertJsonPath('component', 'oauth/Error')->assertHeader('X-Inertia', 'true');
 });
 
 it('persists consent beyond token expiry and prompts only for expanded or revoked scopes', function (): void {
@@ -362,7 +384,8 @@ it('serves a consent logo only to an eligible user and rejects active content', 
     $client = oauthClientFixture($owner);
     $path = UploadedFile::fake()->image('logo.png')->store('oauth-client-logos', 'local');
     $client->forceFill(['status' => OAuthClientStatus::Testing, 'logo_path' => $path])->save();
-    $this->actingAs($owner)->get(oauthAuthorizeUrl(oauthParameters($client)))->assertOk()->assertSee('Test application logo');
+    $this->actingAs($owner)->get(oauthAuthorizeUrl(oauthParameters($client)))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('application.logo_url', route('passport.client.logo', $client)));
     $this->get('/oauth/clients/'.$client->getKey().'/logo')->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
     $this->actingAs(User::factory()->create())->get('/oauth/clients/'.$client->getKey().'/logo')->assertStatus(403);
     Storage::disk('local')->put('oauth-client-logos/invalid.svg', '<svg xmlns="http://www.w3.org/2000/svg"></svg>');

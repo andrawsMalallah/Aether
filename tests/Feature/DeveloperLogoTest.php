@@ -7,6 +7,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia as Assert;
 
 uses(RefreshDatabase::class);
 
@@ -19,14 +20,17 @@ it('uploads replaces and preserves private generated logos for web and browser a
     Storage::fake('local');
     $owner = User::factory()->create(['is_developer' => true]);
     $client = oauthClientFixture($owner, $confidential);
-    $this->actingAs($owner)->get(route('developer.apps.edit', $client))->assertOk()->assertSee('multipart/form-data', false)->assertSee('Upload a logo');
+    $this->actingAs($owner)->get(route('developer.apps.edit', $client))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('application.logo_url', null));
     $this->put(route('developer.apps.update', $client), logoSettings(['logo' => UploadedFile::fake()->image('owner-file.png')]))->assertSessionHasNoErrors();
     $original = $client->fresh()->logo_path;
     expect($original)->toStartWith('oauth-client-logos/')->not->toContain('owner-file');
     Storage::disk('local')->assertExists($original);
     $this->get(route('passport.client.logo', $client))->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertHeader('X-Content-Type-Options', 'nosniff');
     foreach (['developer.apps.show', 'developer.apps.index'] as $route) {
-        $this->get(route($route, $route === 'developer.apps.show' ? $client : []))->assertOk()->assertSee(route('passport.client.logo', $client), false)->assertDontSee($original);
+        $response = $this->get(route($route, $route === 'developer.apps.show' ? $client : []))->assertOk();
+        assertPageHas($response, route('passport.client.logo', $client));
+        assertPageLacks($response, $original);
     }
     $this->put(route('developer.apps.update', $client), logoSettings(['logo_path' => 'injected.png']))->assertSessionHasNoErrors();
     expect($client->fresh()->logo_path)->toBe($original);
@@ -72,7 +76,7 @@ it('serves suspended and revoked logos only to permitted management users', func
     $this->actingAs($owner)->get($url)->assertForbidden();
     $admin = User::factory()->create(['is_admin' => true, 'two_factor_secret' => encrypt('fixture'), 'two_factor_confirmed_at' => now()]);
     $this->actingAs($admin)->get($url)->assertOk();
-    $this->get(route('admin.apps.show', $client))->assertOk()->assertSee($url, false);
+    assertPageHas($this->get(route('admin.apps.show', $client))->assertOk(), $url);
     $admin->forceFill(['two_factor_confirmed_at' => null])->save();
     $this->get($url)->assertForbidden();
 });

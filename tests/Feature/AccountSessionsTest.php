@@ -15,6 +15,7 @@ use Illuminate\Session\Store;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Inertia\Testing\AssertableInertia as Assert;
 
 uses(RefreshDatabase::class);
 
@@ -40,11 +41,13 @@ it('lists only recent owned sessions with safe metadata and protected row refere
     accountSessionFixture($this->owner, 'other-private-session');
     accountSessionFixture($this->owner, 'expired-private-session', ['last_activity' => now()->subMinutes(121)->timestamp]);
     accountSessionFixture(User::factory()->create(), 'foreign-private-session', ['ip_address' => '192.0.2.99']);
-    $this->get(route('account.sessions.index'))->assertOk()->assertHeader('Cache-Control', 'no-store, private')
-        ->assertSee('Chrome on Windows')->assertSee('192.0.2.14')->assertSee('UTC')
-        ->assertSee('This session')
-        ->assertDontSee('192.0.2.99')->assertDontSee('private-session-payload')
-        ->assertDontSee('other-private-session')->assertDontSee('expired-private-session')->assertDontSee('foreign-private-session');
+    $response = $this->get(route('account.sessions.index'))->assertOk()->assertHeader('Cache-Control', 'no-store, private')
+        ->assertInertia(fn (Assert $page) => $page->component('account/Sessions'));
+    assertPageHas($response, 'Chrome on Windows', '192.0.2.14');
+    assertPageLacks($response, '192.0.2.99', 'private-session-payload', 'other-private-session', 'expired-private-session', 'foreign-private-session', $this->currentSessionId);
+    $rows = collect(inertiaProps($response)['sessions']['data']);
+    expect($rows->where('current', true)->pluck('reference')->all())->toBe([null])
+        ->and($rows->where('current', false)->map(fn (array $row): string => Crypt::decryptString($row['reference']))->values()->all())->toBe(['other-private-session']);
     $sessions = app(ListSessions::class)->handle($this->owner, $this->currentSessionId);
     expect($sessions->getCollection()->pluck('id')->all())->toContain('other-private-session')
         ->not->toContain('foreign-private-session', 'expired-private-session');
@@ -54,17 +57,20 @@ it('paginates twelve sessions and rejects malformed page input without redirect 
     foreach (range(1, 14) as $number) {
         accountSessionFixture($this->owner, 'private-session-'.$number);
     }
-    $this->get(route('account.sessions.index'))->assertOk()->assertSee('Page 1 of 2');
+    $this->get(route('account.sessions.index'))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('sessions.current_page', 1)->where('sessions.last_page', 2)->has('sessions.data', 12));
     $this->get(route('account.sessions.index', ['page' => ['bad']]))->assertRedirect(route('account.sessions.index'))->assertSessionHasErrors('page');
 });
 
-it('requires verified login recent password and explicit confirmation', function (): void {
+it('lists sessions without a password but requires a recent one and explicit confirmation to revoke', function (): void {
     $this->app['auth']->forgetGuards();
     $this->get(route('account.sessions.index'))->assertRedirect('/login');
     $this->actingAs(User::factory()->unverified()->create())->get(route('account.sessions.index'))->assertRedirect('/email/verify');
-    $this->actingAs($this->owner)->withSession(['auth.password_confirmed_at' => now()->subSeconds(301)->timestamp]);
+    $this->actingAs($this->owner)->withSession(['auth.password_confirmed_at' => now()->subSeconds(1801)->timestamp]);
     session()->save();
+    $this->get(route('account.sessions.index'))->assertOk();
     $this->post(route('account.sessions.revoke-others'), ['confirm' => true])->assertRedirect(route('password.confirm'));
+    $this->post(route('account.sessions.revoke'), ['confirm' => true])->assertRedirect(route('password.confirm'));
     $this->withSession(['auth.password_confirmed_at' => now()->timestamp]);
     session()->save();
     $this->post(route('account.sessions.revoke-others'))->assertSessionHasErrors('confirm');

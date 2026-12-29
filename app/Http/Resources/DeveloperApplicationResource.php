@@ -17,11 +17,13 @@ class DeveloperApplicationResource extends JsonResource
         return [
             'id' => $this->id,
             'name' => $this->name,
-            'logo_url' => $this->logo_path ? route('passport.client.logo', $this->id) : null,
+            'logo_url' => $this->logo_path
+                // The version changes with the logo; otherwise the browser would keep showing the old one.
+                ? route('passport.client.logo', ['client' => $this->id, 'version' => hash('xxh32', $this->logo_path)]) : null,
             'type' => match ($this->app_type) {
-                OAuthAppType::Web => 'Web application',
-                OAuthAppType::Spa => 'Browser application',
-                OAuthAppType::Mobile => 'Mobile application',
+                OAuthAppType::Web => 'Web app',
+                OAuthAppType::Spa => 'Browser app',
+                OAuthAppType::Mobile => 'Mobile app',
                 OAuthAppType::Machine => 'Machine client',
             },
             'status' => $this->revoked ? 'Revoked' : match ($this->status) {

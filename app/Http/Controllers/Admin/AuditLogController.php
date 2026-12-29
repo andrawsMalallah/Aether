@@ -8,8 +8,9 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\ListAuditLogsRequest;
 use App\Http\Resources\AdminAuditLogResource;
 use App\Models\AuditLog;
-use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class AuditLogController extends Controller
 {
@@ -24,6 +25,6 @@ class AuditLogController extends Controller
             $events[$event->value] = $event->value;
         }
 
-        return response()->view('admin.audit', compact('logs', 'filters', 'events'));
+        return Inertia::render('admin/Audit', compact('logs', 'filters', 'events'));
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Http\Requests\OAuth;
 
 use App\Http\Resources\OAuthErrorResource;
+use App\Http\Responses\ErrorPage;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -36,7 +37,7 @@ abstract class OAuthRequest extends FormRequest
     {
         // Never flash protocol credentials or echo attacker-supplied parameters.
         throw new HttpResponseException($this->isMethod('GET') && ! $this->expectsJson()
-            ? response()->view('oauth.error', [], 400)
+            ? ErrorPage::forAppSignIn($this, 400)
             : (new OAuthErrorResource(null))->response()->setStatusCode(400));
     }
 }
