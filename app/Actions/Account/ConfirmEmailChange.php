@@ -6,6 +6,7 @@ use App\Enums\OAuthAuditEvent;
 use App\Models\AuditLog;
 use App\Models\User;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Routing\Exceptions\InvalidSignatureException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -16,11 +17,12 @@ class ConfirmEmailChange
         try {
             DB::transaction(function () use ($user, $hash): void {
                 $lockedUser = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
-                abort_unless(
+                // A replaced or expired request is answered like any other link that no longer works.
+                throw_unless(
                     $lockedUser->pending_email !== null
                     && $lockedUser->pending_email_requested_at?->addHour()->isFuture()
                     && hash_equals(sha1($lockedUser->pending_email), $hash),
-                    403,
+                    InvalidSignatureException::class,
                 );
                 if (User::where('email', $lockedUser->pending_email)->whereKeyNot($user->id)->exists()) {
                     throw ValidationException::withMessages(['email' => 'This address is no longer available. Request another email change.']);

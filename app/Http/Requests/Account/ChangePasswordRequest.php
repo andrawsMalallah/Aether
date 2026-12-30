@@ -23,4 +23,12 @@ class ChangePasswordRequest extends FormRequest
             'password' => ['required', 'string', 'confirmed', Password::defaults()],
         ];
     }
+
+    /** @return array<string, string> */
+    public function messages(): array
+    {
+        return [
+            'password.confirmed' => 'The two passwords do not match.',
+        ];
+    }
 }

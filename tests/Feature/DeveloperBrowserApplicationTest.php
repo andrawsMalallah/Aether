@@ -84,7 +84,7 @@ it('completes secretless PKCE and rotating refresh for a portal registered clien
     unset($missingVerifier['code_verifier']);
     $this->postJson('/oauth/token', $missingVerifier)->assertStatus(400);
     $tokens = $this->withHeader('Origin', 'https://browser.example')->postJson('/oauth/token', $exchange)
-        ->assertOk()->assertJsonStructure(['access_token', 'refresh_token', 'id_token'])->assertHeaderMissing('Access-Control-Allow-Origin')->json();
+        ->assertOk()->assertJsonStructure(['access_token', 'refresh_token', 'id_token'])->assertHeader('Access-Control-Allow-Origin', 'https://browser.example')->json();
     $this->flushHeaders();
     $this->getJson('/oauth/userinfo', ['Authorization' => 'Bearer '.$tokens['access_token']])->assertOk()->assertJsonPath('sub', (string) $owner->id);
     $refresh = ['grant_type' => 'refresh_token', 'client_id' => $client->id, 'refresh_token' => $tokens['refresh_token']];

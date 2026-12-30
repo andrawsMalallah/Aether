@@ -9,7 +9,7 @@ const publicLine = 'This is a public client: it has no client secret. Never add 
 const conventionLine = 'Read how this project already handles sign-in, sessions and settings, and follow its conventions.';
 const libraryLine = 'Use a well-maintained OpenID Connect library for this stack. Do not write your own token or signature checks.';
 const signInLine = 'Authorization code flow with PKCE (S256). Make a new state, nonce and code_verifier for each sign-in and use each once.';
-const idTokenLine = 'Check the ID token: RS256 signature, iss, aud, azp, expiry and nonce. UserInfo must have the same sub.';
+const idTokenLine = 'Check the ID token: RS256 signature, iss, aud, expiry and nonce. UserInfo must have the same sub.';
 const identityLine = 'Identify people by iss and sub together, never by email address alone.';
 const refreshLine = 'Refresh one request at a time, save both new tokens together and never reuse an old refresh token.';
 
@@ -80,7 +80,7 @@ function signInPrompt(application, integration) {
 
     let done = 'Tell me what you changed and how to test it: sign in, press Deny and see a clear message, and sign out.';
     if (!confidential && !mobile) {
-        done += ' Also remind me: “Ask the Aether operator to allow this app’s web address, or sign-in will fail.”';
+        done += ' Also remind me: “Add a return address for every web address this app runs on. Aether allows connections only from those.”';
     }
 
     return {

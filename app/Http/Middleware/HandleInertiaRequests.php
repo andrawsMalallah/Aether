@@ -41,6 +41,7 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'auth' => fn (): array => ['user' => $this->sharedUser($request)],
+            'operatorEmail' => fn (): ?string => config('app.contact_email') ?: null,
         ];
     }
 

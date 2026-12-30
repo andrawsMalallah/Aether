@@ -17,4 +17,13 @@ class RegisterRequest extends EmailRequest
             'terms' => ['accepted'],
         ];
     }
+
+    /** @return array<string, string> */
+    public function messages(): array
+    {
+        return [
+            'password.confirmed' => 'The two passwords do not match.',
+            'terms.accepted' => 'Agree to the terms to continue.',
+        ];
+    }
 }

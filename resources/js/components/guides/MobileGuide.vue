@@ -1,4 +1,5 @@
 <script setup>
+import ExternalLink from '../ExternalLink.vue';
 import GoLive from './GoLive.vue';
 import GuideSteps from './GuideSteps.vue';
 import KeysStep from './KeysStep.vue';
@@ -18,7 +19,9 @@ defineProps({
             <p class="muted">The return address must be a link that opens your app: a universal link on iPhone, an app link on Android. You set that link up with your own web domain. Aether cannot do it for you or check it.</p>
         </template>
         <template #step-2>
-            <p>Add a “Sign in with Aether” button to your app. A ready-made OpenID Connect library for your platform does the hard part: give it the details from the Keys tab.</p>
+            <p>Add a “Sign in with Aether” button to your app. A ready-made OpenID Connect library does the hard part, for example <ExternalLink href="https://appauth.io/">AppAuth</ExternalLink> for Android and iPhone. Its setup guide shows how to use an <code>https://</code> return link.</p>
+            <p>Give it these from the Keys tab: the Discovery URL or the issuer, the client ID, the return address and the scopes. There is no client secret.</p>
+            <p>Turn on PKCE (<code>S256</code>). Aether refuses a sign-in without it.</p>
             <h3>Three rules that keep people safe</h3>
             <ul>
                 <li>Open Aether in the phone’s own browser, never in a web view inside your app.</li>

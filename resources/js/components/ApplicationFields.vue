@@ -3,9 +3,11 @@ import { computed } from 'vue';
 import AddressList from './AddressList.vue';
 import AlertBox from './AlertBox.vue';
 import CheckboxField from './CheckboxField.vue';
+import OperatorContact from './OperatorContact.vue';
 import PagePanel from './PagePanel.vue';
 import SelectField from './SelectField.vue';
 import TextField from './TextField.vue';
+import { firstMessage } from '../utils/fieldError';
 
 // The settings shared by the "register" and "edit" forms.
 const props = defineProps({
@@ -30,9 +32,12 @@ const typeHelp = {
 const chosenTypeHelp = computed(() => `${typeHelp[props.form.app_type] ?? 'Choose the one that fits your app.'} You cannot change this later.`);
 
 const forMobile = computed(() => props.application ? props.application.mobile : props.form.app_type === 'mobile');
-const callbackHelp = computed(() => `Where people land after signing in. Up to 10 full addresses, without wildcards. ${forMobile.value
-    ? 'Each must be an https:// link that opens your app.'
-    : 'Use https://. While you build, http://localhost also works.'}`);
+const forBrowser = computed(() => props.application ? !props.application.confidential && !props.application.mobile : props.form.app_type === 'spa');
+const callbackHelp = computed(() => [
+    'The page in your app that people come back to after signing in, where the sign-in is finished. Up to 10 full addresses, without wildcards.',
+    forMobile.value ? 'Each must be an https:// link that opens your app.' : 'Use https://. While you build, http://localhost also works.',
+    ...(forBrowser.value ? ['Aether lets your app connect from these web addresses only.'] : []),
+].join(' '));
 </script>
 
 <template>
@@ -43,12 +48,13 @@ const callbackHelp = computed(() => `Where people land after signing in. Up to 1
         <TextField v-model="form.homepage_url" name="homepage_url" label="Homepage (optional)" type="url" maxlength="255" help="Starts with https://" :error="form.errors.homepage_url" />
         <AddressList v-if="!machine" v-model="form.redirect_urls" :errors="form.errors" :help="callbackHelp" />
     </PagePanel>
-    <AlertBox v-if="machine">An administrator decides which APIs this app may call. Send the Aether operator your client ID and say which API you need.</AlertBox>
+    <AlertBox v-if="machine">An administrator decides which APIs this app may call. Send <OperatorContact /> your client ID and say which API you need.</AlertBox>
     <PagePanel v-else>
-        <fieldset class="fieldset">
+        <fieldset class="fieldset" :aria-describedby="form.errors.scopes ? 'scopes-error' : undefined">
             <legend>What your app can see</legend>
             <p class="muted">Ask only for what you need. People see this list before they agree. “Sign you in” is always needed.</p>
             <CheckboxField v-for="(label, scope) in scopes" :key="scope" v-model="form.scopes" name="scopes[]" :value="scope">{{ label }}</CheckboxField>
+            <p v-if="form.errors.scopes" id="scopes-error" class="field__error" role="alert">{{ firstMessage(form.errors.scopes) }}</p>
         </fieldset>
     </PagePanel>
 </template>

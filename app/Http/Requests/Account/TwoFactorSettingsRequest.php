@@ -20,4 +20,14 @@ class TwoFactorSettingsRequest extends FormRequest
             ? ['code' => ['required', 'string', 'regex:/\A[0-9]{6}\z/']]
             : [];
     }
+
+    /** @return array<string, string> */
+    public function messages(): array
+    {
+        return [
+            'code.required' => 'Enter the six-digit code.',
+            'code.string' => 'Enter the six-digit code.',
+            'code.regex' => 'Enter the six-digit code.',
+        ];
+    }
 }

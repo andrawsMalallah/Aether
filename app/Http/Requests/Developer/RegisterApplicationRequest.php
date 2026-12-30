@@ -49,7 +49,7 @@ class RegisterApplicationRequest extends FormRequest
             'redirect_uris.*' => ['required', 'string', 'max:2048', 'distinct:strict', new WebApplicationUrl(! $this->isMobileApplication())],
             'scopes' => ['required', 'array', 'min:1', 'max:3', function (string $attribute, mixed $value, \Closure $fail): void {
                 if (is_array($value) && ! in_array('openid', $value, true)) {
-                    $fail('Include Sign you in to enable Aether sign-in.');
+                    $fail('Tick “Sign you in”. Aether sign-in needs it.');
                 }
             }],
             'scopes.*' => ['required', 'string', 'distinct:strict', Rule::in(['openid', 'profile', 'email'])],
@@ -75,8 +75,25 @@ class RegisterApplicationRequest extends FormRequest
     public function attributes(): array
     {
         return [
-            'redirect_urls' => 'callback URLs', 'redirect_uris' => 'callback URLs',
-            'redirect_uris.*' => 'callback URL', 'scopes' => 'identity permissions', 'scopes.*' => 'identity permission',
+            'name' => 'app name', 'homepage_url' => 'homepage address',
+            'redirect_urls' => 'return addresses', 'redirect_uris' => 'return addresses',
+            'redirect_uris.*' => 'return address', 'scopes' => 'permissions', 'scopes.*' => 'permission',
+        ];
+    }
+
+    /** @return array<string, string> */
+    public function messages(): array
+    {
+        return [
+            'app_type.required' => 'Choose what kind of app it is.',
+            'app_type.in' => 'Choose what kind of app it is.',
+            'redirect_urls.required' => 'Add at least one return address.',
+            'redirect_uris.required' => 'Add at least one return address.',
+            'redirect_urls.max' => 'The return addresses are too long.',
+            'redirect_uris.max' => 'You can add up to 10 return addresses.',
+            'redirect_uris.*.max' => 'This address is too long. Use at most 2048 characters.',
+            'redirect_uris.*.distinct' => 'This address is listed twice.',
+            'scopes.required' => 'Tick at least “Sign you in”.',
         ];
     }
 }

@@ -32,7 +32,6 @@ const rulesShown = ref(false);
                 <SettingRow v-if="application.homepage_url" name="Homepage"><span class="breakable">{{ application.homepage_url }}</span></SettingRow>
                 <template v-if="integration">
                     <SettingRow v-if="application.machine" name="Revoke address" :value="integration.revocation_endpoint" />
-                    <SettingRow v-else name="Discovery URL" :value="`${integration.issuer}/.well-known/openid-configuration`" />
                     <SettingRow name="Rules">
                         {{ application.machine ? 'The exact requests your service sends.' : 'What your library must do, for experts.' }}
                         <template #action>

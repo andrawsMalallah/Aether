@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Enums\LoginLockoutStage;
+use App\Http\Responses\FailedTwoFactorResponse;
 use App\Http\Responses\SignedInResponse;
 use App\Http\Responses\SignedOutResponse;
 use App\Services\Authentication\AuditLoginLockout;
@@ -13,6 +14,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Inertia\Inertia;
 use Inertia\Response;
+use Laravel\Fortify\Contracts\FailedTwoFactorLoginResponse;
 use Laravel\Fortify\Contracts\LoginResponse;
 use Laravel\Fortify\Contracts\LogoutResponse;
 use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider as TwoFactorProviderContract;
@@ -25,6 +27,7 @@ class FortifyServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(TwoFactorProviderContract::class, TwoFactorAuthenticationProvider::class);
+        $this->app->singleton(FailedTwoFactorLoginResponse::class, FailedTwoFactorResponse::class);
         $this->app->singleton(LogoutResponse::class, SignedOutResponse::class);
         $this->app->singleton(LoginResponse::class, SignedInResponse::class);
         $this->app->singleton(TwoFactorLoginResponse::class, SignedInResponse::class);

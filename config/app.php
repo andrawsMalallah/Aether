@@ -123,4 +123,7 @@ return [
         'store' => env('APP_MAINTENANCE_STORE', 'database'),
     ],
 
+    // Shown to developers wherever they are told to contact whoever runs this Aether. Empty shows no address.
+    'contact_email' => env('AETHER_CONTACT_EMAIL'),
+
 ];

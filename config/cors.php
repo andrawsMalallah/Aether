@@ -1,6 +1,7 @@
 <?php
 
 return [
+    // Registered Browser applications are added per request by HandleBrowserAppCors.
     // Prism is a local-only browser client; never carry its origin into deployed environments.
     'paths' => ['oauth/token', 'oauth/revoke', 'oauth/userinfo', '.well-known/openid-configuration', '.well-known/jwks.json'],
     'allowed_methods' => ['GET', 'POST', 'OPTIONS'],

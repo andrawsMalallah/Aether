@@ -104,12 +104,41 @@ it('retains the current email until the new address is verified and notifies bot
         ->and($user->fresh()->hasVerifiedEmail())->toBeTrue();
 });
 
-it('rejects email changes without reauthentication and for existing addresses', function (): void {
+it('rejects email changes without reauthentication', function (): void {
     Notification::fake();
     $user = User::factory()->create();
-    $other = User::factory()->create();
-    $this->actingAs($user)->put('/settings/email', ['email' => $other->email, 'current_password' => 'wrong'])->assertSessionHasErrors(['email', 'current_password']);
+    $this->actingAs($user)->put('/settings/email', ['email' => 'new@example.com', 'current_password' => 'wrong'])->assertSessionHasErrors('current_password');
     Notification::assertNothingSent();
+    expect($user->fresh()->pending_email)->toBeNull();
+});
+
+it('says that the new address is already the current one', function (): void {
+    Notification::fake();
+    $user = User::factory()->create(['email' => 'owner@example.com']);
+    $this->actingAs($user)->put('/settings/email', ['email' => ' Owner@Example.com ', 'current_password' => 'password'])
+        ->assertSessionHasErrors(['email' => 'This is already your email address.']);
+    Notification::assertNothingSent();
+});
+
+// A different answer would let any signed-in person check which addresses have an account.
+it('answers the same for an address another account uses, but sends that address nothing', function (): void {
+    Notification::fake();
+    $user = User::factory()->create();
+    $taken = User::factory()->create(['email' => 'taken@example.com']);
+    $answer = fn (string $email): array => [
+        'redirect' => $this->actingAs($user)->put('/settings/email', ['email' => $email, 'current_password' => 'password'])
+            ->assertSessionHasNoErrors()->headers->get('Location'),
+        'message' => session('status'),
+        'waiting for' => $user->fresh()->pending_email,
+    ];
+
+    $free = $answer('free@example.com');
+    $used = $answer($taken->email);
+
+    expect($used['redirect'])->toBe($free['redirect'])->and($used['message'])->toBe($free['message'])
+        ->and($used['waiting for'])->toBe($taken->email);
+    Notification::assertSentOnDemandTimes(VerifyChangedEmail::class, 1);
+    Notification::assertSentToTimes($user, EmailChangeRequested::class, 2);
 });
 
 it('rejects another user confirmation link and expired or superseded email requests', function (): void {

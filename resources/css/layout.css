@@ -776,12 +776,3 @@
         transform: translateY(1.25rem);
     }
 }
-
-/* ---------- Extras inside the sign-in card ---------- */
-.auth-card details {
-    text-align: left;
-}
-
-.auth-card details > summary {
-    text-align: center;
-}

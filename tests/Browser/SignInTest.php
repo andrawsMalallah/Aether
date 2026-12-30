@@ -3,6 +3,7 @@
 use App\Models\Consent;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use Laravel\Fortify\Fortify;
@@ -50,8 +51,12 @@ it('signs in with a second step and returns to the app after Deny', function ():
     $code = app(Google2FA::class)->getCurrentOtp(Fortify::currentEncrypter()->decrypt($this->user->two_factor_secret));
 
     openStill(clientSignIn($this->user))->fill('email', $this->user->email)->fill('password', 'password')->keys('password', 'Enter')
-        ->assertSee('Verify your sign-in')->click('Use a recovery code instead')
-        ->fill('recovery_code', 'wrong-code')->press('Use recovery code')->assertPresent('#recovery_code[aria-invalid="true"]')
+        ->assertSee('Verify your sign-in')->assertMissing('#recovery_code')
+        // One link swaps the field, and the cursor follows to the new one.
+        ->press('Lost your phone? Use a recovery code')->assertSee('Enter one of the recovery codes you saved.')
+        ->assertMissing('#code')->assertScript('document.activeElement.id', 'recovery_code')
+        ->fill('recovery_code', 'wrong-code')->press('Verify')->assertPresent('#recovery_code[aria-invalid="true"]')
+        ->press('Use your authenticator app')->assertMissing('#recovery_code')->assertScript('document.activeElement.id', 'code')
         ->fill('code', $code)->press('Verify')->assertSee('Continue to Notes')->assertNoSmoke()
         ->press('Deny')->assertHostIs('localhost')->assertPathIs('/privacy')->assertQueryStringHas('error', 'access_denied');
 
@@ -174,4 +179,13 @@ it('shows a problem on the page with the form, also after pressing Back', functi
         ->fill('password_confirmation', 'different-password')->check('terms')->press('.auth-card form button')
         ->assertPresent('#password[aria-invalid="true"]')->assertPathIs('/register')->assertValue('email', 'new@example.test')
         ->assertNoSmoke();
+});
+
+it('says under the terms box that they must be accepted', function (): void {
+    Http::fake(['api.pwnedpasswords.com/*' => Http::response('')]);
+    $page = openStill('/register')->fill('name', 'New person')->fill('email', 'new@example.test')
+        ->fill('password', 'New-Password-42!')->fill('password_confirmation', 'New-Password-42!');
+    // The browser normally stops the form here; the server's answer has to have a place too.
+    $page->script('document.querySelector("[name=terms]").required = false');
+    $page->press('Create account')->assertPresent('#terms-error')->assertNoSmoke();
 });

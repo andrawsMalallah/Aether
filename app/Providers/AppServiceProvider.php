@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Http\Responses\ErrorPage;
+use Illuminate\Foundation\Console\ServeCommand;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
@@ -31,6 +32,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->useViteDevServerOnlyThroughItsOwnAddress();
+        $this->letTheLocalServerReceiveUploads();
         Inertia::handleExceptionsUsing(function (ExceptionResponse $failure): ?Response {
             $visit = $failure->request->headers->has(Header::INERTIA);
             $expected = $failure->exception instanceof HttpExceptionInterface;
@@ -40,7 +42,7 @@ class AppServiceProvider extends ServiceProvider
                 return null;
             }
 
-            return ErrorPage::for($failure->request, $failure->statusCode(), $expected ? $failure->exception->getHeaders() : []);
+            return ErrorPage::for($failure->request, $failure->statusCode(), $expected ? $failure->exception->getHeaders() : [], $failure->exception);
         });
         Password::defaults(fn (): Password => Password::min(8)->uncompromised());
     }
@@ -58,5 +60,14 @@ class AppServiceProvider extends ServiceProvider
 
         // An empty path ignores the dev server's marker file without deleting it.
         Vite::useHotFile($openedThroughDevServer ? $hotFile : '');
+    }
+
+    /**
+     * `php artisan serve` passes only some environment variables to the PHP server it starts. Without TEMP and
+     * TMP, PHP on Windows tries to keep uploads in C:\Windows, may not write there, and every upload fails.
+     */
+    private function letTheLocalServerReceiveUploads(): void
+    {
+        ServeCommand::$passthroughVariables = array_values(array_unique([...ServeCommand::$passthroughVariables, 'TEMP', 'TMP']));
     }
 }

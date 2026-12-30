@@ -2,6 +2,7 @@
 
 use App\Exceptions\Handler;
 use App\Http\Controllers\ReadinessController;
+use App\Http\Middleware\HandleBrowserAppCors;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\RestrictDeletingAccount;
 use App\Http\Middleware\SecurityHeaders;
@@ -11,6 +12,7 @@ use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Middleware\HandleCors;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use League\OAuth2\Server\Exception\OAuthServerException;
@@ -29,6 +31,8 @@ $application = Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // Wrap early responses as well as routed pages, including CORS preflights.
         $middleware->prepend(SecurityHeaders::class);
+        // Registered Browser applications may also call the protocol endpoints from their own web address.
+        $middleware->replace(HandleCors::class, HandleBrowserAppCors::class);
         $middleware->appendToGroup('web', [
             // Before these two, so it also adapts their redirects and errors. Laravel itself runs
             // sign-in checks and limits earlier; their errors get the Inertia page in AppServiceProvider.

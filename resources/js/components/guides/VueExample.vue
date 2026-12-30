@@ -1,5 +1,5 @@
 <script setup>
-import AlertBox from '../AlertBox.vue';
+import ExternalLink from '../ExternalLink.vue';
 import CodeBlock from './CodeBlock.vue';
 
 const props = defineProps({
@@ -22,8 +22,8 @@ const startCommand = `npm run dev -- --host localhost --port 5173 --strictPort`;
         <h3>1. Prepare your browser app</h3>
         <p>Use your Vue 3 / Vite project with Node <code>^22.12.0 || &gt;=24.0.0</code>. Run these commands in that project, not in Aether:</p>
         <CodeBlock :code="installCommands" />
-        <p>Register a Browser application and enable <code>openid</code>, <code>profile</code> and <code>email</code>. This profile example requires all three scopes. For the local setup below, save the exact callback <code>http://localhost:5173/auth/callback</code>. Use your verified owner account while Testing.</p>
-        <AlertBox tone="warning">Ask the Aether operator to approve your exact browser origin before testing. An origin is the scheme, hostname and port, such as <code>http://localhost:5173</code>. Approval is required even when the callback is registered; this guide grants no new origin access. Go live does not configure CORS. Use your own HTTPS origin and callback when deploying.</AlertBox>
+        <p>This example needs all three permissions: “Sign you in”, “See your name” and “See your email address”. For the local setup below, add <code>http://localhost:5173/auth/callback</code> as a return address. You change both with Edit on My apps. Use your verified owner account while Testing.</p>
+        <p>That return address also lets your app connect from <code>http://localhost:5173</code>. Use your own HTTPS return address when you deploy.</p>
         <p>Set these public values, already filled in for this app, in your app's environment file, then restart Vite. All <code>VITE_</code> values are visible to the browser, so never put a secret or token there.</p>
         <CodeBlock :code="environmentSettings" />
         <p>Keep Aether's HTTPS certificate and ID-token checks enabled. Trust a local development certificate instead of disabling verification. Keep your usual Vue entry point mounting <code>App.vue</code>; this example handles the app root and <code>/auth/callback</code>.</p>
@@ -39,7 +39,7 @@ const startCommand = `npm run dev -- --host localhost --port 5173 --strictPort`;
         <p>Open <code>http://localhost:5173</code>. Try sign-in, deny permission and retry, allow permission, refresh the session, then sign out. The callback query should disappear. Reloading the page clears the local profile because tokens are not saved in browser storage.</p>
         <p>Sign-out clears local identity even if token revocation fails, and warns if cleanup is unconfirmed. Aether and other apps stay signed in. Refreshes run one at a time and replace both tokens together; a refresh failure asks for sign-in again.</p>
         <p>Identify users by the validated issuer and subject. Email or Vue state alone must not authorize backend requests. Keep XSS protection and a suitable content security policy; do not use <code>v-html</code> for identity fields or save tokens in Web Storage.</p>
-        <p>Check desktop/mobile sizing and Tab, Enter and Space controls. Before other users can sign in, configure the deployed HTTPS callback, obtain origin approval and choose Go live.</p>
-        <p>Library reference: <a href="https://github.com/panva/openid-client/tree/v6.8.8">openid-client 6.8.8</a>.</p>
+        <p>Check desktop/mobile sizing and Tab, Enter and Space controls. Before other users can sign in, add the deployed HTTPS return address and choose Go live.</p>
+        <p>Library reference: <ExternalLink href="https://github.com/panva/openid-client/tree/v6.8.8">openid-client 6.8.8</ExternalLink>.</p>
     </details>
 </template>

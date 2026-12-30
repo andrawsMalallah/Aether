@@ -107,25 +107,26 @@ it('guides each application type with its own instructions and exact example cod
     'Web' => [OAuthAppType::Web, [
         'Three short steps to add “Sign in with Aether”.', 'Hidden for safety. Keep it on your server only.', 'Get a new secret',
         'Keep the client secret on your server.', 'never by email address alone',
-        '/.well-known/openid-configuration', 'From your server, with the client ID and secret', 'Check the RS256 signature, iss, aud, azp, expiry and nonce.',
-        'Encrypt any tokens you keep', 'never reuse an old refresh token',
-    ], ['Show Vue code', 'Show Laravel code', '<your private client secret>', 'Before you start, ask the Aether operator', '/oauth/introspect']],
+        '/.well-known/openid-configuration', 'From your server, with the client ID and secret', 'Check the RS256 signature, iss, aud, expiry and nonce.',
+        'Encrypt any tokens you keep', 'never reuse an old refresh token', 'socialiteproviders/openidconnect', 'openid-client', 'jumbojett/openid-connect-php',
+        'Authlib', 'Turn on PKCE (S256)', 'open the Set up tab', 'what your library calls the permissions',
+    ], ['Show Vue code', 'Show Laravel code', '<your private client secret>', 'Aether operator', '/oauth/introspect', 'azp']],
     'Browser' => [OAuthAppType::Spa, [
-        'This kind of app has no secret, so never add one.', 'Before you start, ask the Aether operator to allow your app’s web address',
-        'Keep sign-in tokens in memory only.', 'Saving a return address or going live does not do this for you.',
+        'This kind of app has no secret, so never add one.', 'Your app can connect from the web addresses of its return addresses.',
+        'Keep sign-in tokens in memory only.', 'openid-client', 'Turn on PKCE (S256)',
         'From the browser with client_id only: no secret, no cookies.', 'It must check the access token itself.', 'never reuse an old refresh token',
         'Show Vue code', 'npm install --save-exact openid-client@6.8.8',
-        'This profile example requires all three scopes.', 'this guide grants no new origin access', 'src/auth.js', 'src/App.vue',
-    ], ['Show Laravel code', 'From your server, with the client ID and secret', 'Get a new secret', 'VITE_AETHER_CLIENT_SECRET', 'Encrypt any tokens you keep']],
+        'This example needs all three permissions', 'src/auth.js', 'src/App.vue',
+    ], ['Show Laravel code', 'From your server, with the client ID and secret', 'Get a new secret', 'VITE_AETHER_CLIENT_SECRET', 'Encrypt any tokens you keep', 'Aether operator', 'azp']],
     'Mobile' => [OAuthAppType::Mobile, [
         'to your phone or tablet app', 'This kind of app has no secret, so never add one.', 'never in a web view inside your app',
         'secure storage', 'Aether cannot do it for you or check it.', 'Authorization code with PKCE (S256)', 'Custom schemes such as myapp:// do not work.',
-        'never reuse an old refresh token',
-    ], ['Get a new secret', 'Before you start, ask the Aether operator', 'From the browser with client_id only']],
+        'never reuse an old refresh token', 'AppAuth', 'Turn on PKCE (S256)',
+    ], ['Get a new secret', 'Aether operator', 'From the browser with client_id only', 'azp']],
     'Machine' => [OAuthAppType::Machine, [
         'Nobody signs in, so there is no button to add.', 'Approved API permissions', 'stats:read', 'Get a new secret',
         'Connect your service', 'grant_type=client_credentials', 'The API itself must also accept your service.', '/oauth/revoke',
-        'One rule that keeps your API safe',
+        'One rule that keeps your API safe', 'The people who run that API give you its address',
     ], ['Show Vue code', 'Show Laravel code', 'Go live', 'Return address', 'Can see']],
 ]);
 
@@ -136,13 +137,14 @@ it('splits the app page into keys, set up, AI and advanced', function (int $widt
     $page = openStill(route('developer.apps.show', $client))->resize($width, 800)
         ->assertScript('[...document.querySelectorAll("[role=tab]")].map((tab) => tab.textContent.trim()).join()', 'Keys,Set up,AI,Advanced')
         ->assertScript($selected, 'Keys')->assertSee($client->id)->assertSee($client->redirect_uris[0])
+        ->assertSee('Discovery URL')->assertSee('/.well-known/openid-configuration')
         ->assertDontSee('Three short steps')->assertDontSee('Can see');
 
     $page->click('#tab-setup')->assertSee('Three short steps')->assertDontSee($client->id);
     // The arrow keys move along the tabs.
     $page->click('#tab-keys')->keys('#tab-keys', 'ArrowRight')->assertScript($selected, 'Set up')->assertScript('document.activeElement.id', 'tab-setup');
 
-    $page->click('#tab-advanced')->assertSee('Can see')->assertSee('Discovery URL')->assertSee('/.well-known/openid-configuration')
+    $page->click('#tab-advanced')->assertSee('Can see')->assertDontSee('Discovery URL')
         // The rules for experts stay out of the way until they are asked for.
         ->assertDontSee('A good library does all of this.')->press('Show')->assertSee('A good library does all of this.')
         ->press('Hide')->assertDontSee('A good library does all of this.')
@@ -164,10 +166,11 @@ it('gives a prompt to hand to an AI agent', function (OAuthAppType $type, array 
         ->assertScript("(() => { const text = document.querySelector('.ai-prompt__text'); return text.scrollHeight <= text.clientHeight + 1 && getComputedStyle(text).backgroundColor === 'rgba(0, 0, 0, 0)'; })()")
         ->assertNoSmoke();
 
-    expect($page->script('document.querySelector(".ai-prompt__text").textContent'))->toContain($client->id, ...$present);
+    // Aether's ID token has no "azp", so an agent told to check it would refuse every sign-in.
+    expect($page->script('document.querySelector(".ai-prompt__text").textContent'))->toContain($client->id, ...$present)->not->toContain('azp');
 })->with([
     'Web' => [OAuthAppType::Web, ['https://your-app.example/auth/callback', '/.well-known/openid-configuration', 'AETHER_CLIENT_SECRET', 'Never ask me for it', 'PKCE (S256)']],
-    'Browser' => [OAuthAppType::Spa, ['has no client secret', 'PKCE (S256)', 'never in the browser’s storage', 'Ask the Aether operator']],
+    'Browser' => [OAuthAppType::Spa, ['has no client secret', 'PKCE (S256)', 'never in the browser’s storage', 'Add a return address for every web address this app runs on.']],
     'Mobile' => [OAuthAppType::Mobile, ['has no client secret', 'never in a web view', 'secure storage']],
     'Machine' => [OAuthAppType::Machine, ['grant_type=client_credentials', '/oauth/token', '/oauth/revoke', 'stats:read', 'AETHER_CLIENT_SECRET']],
 ]);
@@ -325,3 +328,33 @@ it('shows a chosen logo before it is saved', function (): void {
         unlink($notAPicture);
     }
 });
+
+it('says under the permission list what is wrong with it, also when another field is wrong too', function (): void {
+    openStill('/developer/apps/create')->select('app_type', 'web')->fill('name', 'Notes')
+        ->fill('redirect_urls', 'http://example.com/callback')->uncheck('scopes[]', 'openid')->press('Register app')
+        ->assertPresent('#redirect_urls-error')->assertPresent('#scopes-error')->assertNoSmoke();
+});
+
+it('says while registering that a browser app connects only from its return addresses', function (): void {
+    openStill('/developer/apps/create')->assertDontSee('connect from these web addresses')
+        ->select('app_type', 'spa')->assertSee('Aether lets your app connect from these web addresses only.')->assertNoSmoke();
+});
+
+it('gives the operator\'s address wherever the developer is told to contact them', function (): void {
+    config(['app.contact_email' => 'operator@example.test']);
+    $client = oauthClientFixture($this->owner, true);
+    $client->forceFill(['app_type' => OAuthAppType::Machine, 'grant_types' => ['client_credentials'], 'redirect_uris' => []])->save();
+    $link = 'a[href="mailto:operator@example.test"]';
+
+    openStill(route('developer.apps.show', $client))->assertPresent('#panel-setup '.$link);
+    openStill(route('developer.apps.machine.create'))->assertPresent($link)->assertNoSmoke();
+});
+
+it('opens the outside pages a guide links to in a new tab, so the guide stays open', function (OAuthAppType $type): void {
+    $client = oauthClientFixture($this->owner, $type === OAuthAppType::Web);
+    $client->forceFill(['app_type' => $type])->save();
+
+    openStill(route('developer.apps.show', $client))->assertPresent('#expert-rules a[href^="https://"]')
+        ->assertScript('[...document.querySelectorAll("#panel-setup a[href^=\'https://\'], #panel-advanced a[href^=\'https://\']")].filter((link) => link.target !== "_blank" || !link.relList.contains("noopener")).length', 0)
+        ->assertNoSmoke();
+})->with([OAuthAppType::Web, OAuthAppType::Spa, OAuthAppType::Mobile]);

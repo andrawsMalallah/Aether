@@ -46,4 +46,17 @@ class UpdateApplicationRequest extends RegisterApplicationRequest
 
         return route('developer.apps.edit', $application);
     }
+
+    /** @return array<string, string> */
+    public function messages(): array
+    {
+        return [
+            ...parent::messages(),
+            'logo.uploaded' => 'The logo could not be uploaded. Try again, or choose a smaller picture.',
+            'logo.image' => 'Choose a JPG, PNG or WebP picture.',
+            'logo.mimes' => 'Choose a JPG, PNG or WebP picture.',
+            'logo.max' => 'The logo must be 2 MB or smaller.',
+            'logo.dimensions' => 'The logo can be at most 4096 × 4096 pixels.',
+        ];
+    }
 }

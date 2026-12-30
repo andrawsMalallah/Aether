@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Account;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Account\TwoFactorSettingsRequest;
+use App\Http\Responses\FailedTwoFactorResponse;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -68,9 +69,9 @@ class TwoFactorController extends Controller
         abort_if($user->hasEnabledTwoFactorAuthentication(), 409);
         try {
             DB::transaction(fn () => $confirm($user, $request->validated('code')));
-        } catch (ValidationException $exception) {
-            // Our shared field components use the default error bag.
-            throw $exception->errorBag('default')->redirectTo(route('account.security'));
+        } catch (ValidationException) {
+            // Said in Aether's words, in the default error bag that the shared field components read.
+            throw ValidationException::withMessages(['code' => FailedTwoFactorResponse::WRONG_CODE])->redirectTo(route('account.security'));
         }
 
         $request->session()->put('show_recovery_codes', true);

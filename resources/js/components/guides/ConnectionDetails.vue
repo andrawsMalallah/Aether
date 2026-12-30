@@ -31,6 +31,7 @@ watch(() => page.props, () => {
 <template>
     <div class="settings">
         <SettingRow v-if="issuer" name="Aether address (issuer)" :value="issuer" />
+        <SettingRow v-if="issuer && !application.machine" name="Discovery URL" hint="libraries ask for this or the issuer" :value="`${issuer}/.well-known/openid-configuration`" />
         <SettingRow name="Client ID" :value="application.id" />
         <div v-if="secret.clientSecret" class="settings__secret stack">
             <AlertBox tone="warning" role="status">Save your client secret now. It will not be shown again. Keep it on your server, like a password.</AlertBox>
@@ -50,7 +51,7 @@ watch(() => page.props, () => {
         <template v-if="!application.machine">
             <SettingRow v-for="(address, index) in application.redirect_uris" :key="address" :value="address"
                 :name="application.redirect_uris.length > 1 ? `Return address ${index + 1} (callback URL)` : 'Return address (callback URL)'" />
-            <SettingRow v-if="scopeNames" name="Scopes" :value="scopeNames" />
+            <SettingRow v-if="scopeNames" name="Scopes" hint="what your library calls the permissions" :value="scopeNames" />
         </template>
     </div>
 </template>

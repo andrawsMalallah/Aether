@@ -72,6 +72,17 @@
     width: 100%;
 }
 
+/* A button that changes what is on the page but should read as a link. */
+.link-button {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--link);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+}
+
 /* The one main action of a public page is larger. The place decides, so a page never picks a size. */
 .auth-card .button,
 .hero > .actions .button,

@@ -40,4 +40,13 @@ class ListAuditLogsRequest extends FormRequest
         // Do not flash invalid query arrays into scalar controls or redirect to the invalid URL.
         throw new HttpResponseException(to_route('admin.audit.index')->withErrors($validator));
     }
+
+    /** @return array<string, string> */
+    public function messages(): array
+    {
+        return [
+            'client_id.uuid' => 'Enter the full client ID.',
+            'to.after_or_equal' => 'The through date must be on or after the from date.',
+        ];
+    }
 }

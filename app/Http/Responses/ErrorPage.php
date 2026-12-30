@@ -14,9 +14,9 @@ use Throwable;
 final class ErrorPage
 {
     /** @param array<string, mixed> $headers */
-    public static function for(Request $request, int $status, array $headers = []): Response
+    public static function for(Request $request, int $status, array $headers = [], ?Throwable $failure = null): Response
     {
-        return self::render($request, 'Error', ['status' => $status, ...ErrorWording::for($status)], $status, $headers);
+        return self::render($request, 'Error', ['status' => $status, ...ErrorWording::for($status, $headers, $failure)], $status, $headers);
     }
 
     /** @param array<string, mixed> $headers */
@@ -39,7 +39,7 @@ final class ErrorPage
             $response = Inertia::render($component, $props)->toResponse($request);
         } catch (Throwable $failure) {
             report($failure);
-            ['heading' => $heading, 'description' => $description] = ErrorWording::for($status);
+            ['heading' => $heading, 'description' => $description] = isset($props['heading']) ? $props : ErrorWording::for($status);
             $response = response("{$heading}. {$description}")->header('Content-Type', 'text/plain; charset=UTF-8');
         }
 

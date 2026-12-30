@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import AppLayout from '../../layouts/AppLayout.vue';
 import AlertBox from '../../components/AlertBox.vue';
 import ApplicationLogo from '../../components/ApplicationLogo.vue';
+import OperatorContact from '../../components/OperatorContact.vue';
 import BaseTabs from '../../components/BaseTabs.vue';
 import PagePanel from '../../components/PagePanel.vue';
 import StatusBadge from '../../components/StatusBadge.vue';
@@ -54,7 +55,7 @@ const tabs = computed(() => [
         </template>
 
         <AlertBox v-if="application.status === 'Suspended'" tone="warning">
-            This app is suspended, so {{ application.machine ? 'it cannot get tokens' : 'nobody can sign in through it' }}. You can still read its settings. Contact the Aether operator for help.
+            This app is suspended, so {{ application.machine ? 'it cannot get tokens' : 'nobody can sign in through it' }}. You can still read its settings. For help, contact <OperatorContact />.
         </AlertBox>
 
         <BaseTabs :tabs="tabs" label="Parts of this page">
@@ -63,6 +64,7 @@ const tabs = computed(() => [
                     <div class="aligned-rows">
                         <ConnectionDetails :application="application" :issuer="integration?.issuer" :can-regenerate="canRegenerate" />
                     </div>
+                    <p v-if="integration" class="muted">To connect your {{ application.machine ? 'service' : 'app' }}, open the Set up tab and follow the steps.</p>
                 </PagePanel>
             </template>
             <template #setup>
