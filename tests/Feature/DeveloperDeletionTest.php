@@ -24,9 +24,9 @@ it('requires verified developer ownership recent password and explicit confirmat
     $this->actingAs($owner)->post($deleteUrl, ['confirm' => true])->assertRedirect(route('password.confirm'));
     $this->withSession(['auth.password_confirmed_at' => now()->subSeconds(1801)->timestamp])
         ->post($deleteUrl, ['confirm' => true])->assertRedirect(route('password.confirm'));
-    $response = $this->withSession(['auth.password_confirmed_at' => now()->timestamp])->get($showUrl)
-        ->assertOk()->assertHeader('Cache-Control', 'no-store, private');
-    expect(inertiaProps($response)['canDelete'])->toBeTrue();
+    $this->withSession(['auth.password_confirmed_at' => now()->timestamp])->get(route('developer.apps.index'))
+        ->assertInertia(fn (Assert $page) => $page->where('applications.data.0.canDelete', true));
+    $response = $this->get($showUrl)->assertOk()->assertHeader('Cache-Control', 'no-store, private');
     assertPageLacks($response, $client->plainSecret, $client->secret);
     $this->post($deleteUrl)->assertRedirect($showUrl)->assertSessionHasErrors('confirm');
     $this->post($deleteUrl, ['confirm' => false])->assertSessionHasErrors('confirm');
@@ -83,8 +83,8 @@ it('allows deletion in testing live and suspended states', function (OAuthClient
     $owner = User::factory()->create(['is_developer' => true]);
     $client = oauthClientFixture($owner, true);
     $client->forceFill(['status' => $status])->save();
-    $this->actingAs($owner)->get(route('developer.apps.show', $client))->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->where('canDelete', true));
+    $this->actingAs($owner)->get(route('developer.apps.index'))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('applications.data.0.canDelete', true));
     $this->withSession(['auth.password_confirmed_at' => now()->timestamp])->post(route('developer.apps.delete.store', $client), ['confirm' => true])->assertRedirect(route('developer.apps.index'));
     expect($client->fresh()->revoked)->toBeTrue()->and($client->fresh()->status)->toBe($status);
 })->with(OAuthClientStatus::cases());

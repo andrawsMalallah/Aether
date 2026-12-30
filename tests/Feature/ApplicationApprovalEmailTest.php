@@ -36,7 +36,7 @@ it('emails only the approving user with the requested permissions and UTC approv
             ->and($notification->permissions)->toBe(['Sign you in', 'See your email address'])
             ->and($notification->approvedAt)->toBe(FriendlyDate::inUtc(now()))
             ->and($notification->afterCommit)->toBeTrue()
-            ->and($notification->toMail($this->owner)->actionUrl)->toBe(url('/account/connected-apps'));
+            ->and($notification->toMail($this->owner)->actionUrl)->toBe(url('/security/connected-apps'));
 
         return true;
     });
@@ -128,6 +128,6 @@ it('renders untrusted app names as text without injecting links or exposing cred
     $name = '[Click here](https://untrusted.example) <script>alert(1)</script>';
     Notification::sendNow($this->owner, new ApplicationApproved($name, ['Sign you in', 'See your name'], '2026-10-18 12:00:00 UTC'));
     $mail = app('mailer')->getSymfonyTransport()->messages()->sole()->getOriginalMessage();
-    expect($mail->getHtmlBody())->toContain('Sign you in', 'See your name', '2026-10-18 12:00:00 UTC', '/account/connected-apps')
+    expect($mail->getHtmlBody())->toContain('Sign you in', 'See your name', '2026-10-18 12:00:00 UTC', '/security/connected-apps')
         ->not->toContain('href="https://untrusted.example', '<script>', 'client_secret', 'auth_token', 'code_verifier');
 });

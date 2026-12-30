@@ -3,16 +3,16 @@
 use App\Http\Controllers\Account\AccountDeletionController;
 use App\Http\Controllers\Account\AccountExportController;
 use App\Http\Controllers\Account\ConnectedAppsController;
-use App\Http\Controllers\Account\DeveloperController;
 use App\Http\Controllers\Account\OverviewController;
 use App\Http\Controllers\Account\ProfileController;
-use App\Http\Controllers\Account\SecurityController;
 use App\Http\Controllers\Account\SessionController;
+use App\Http\Controllers\Account\TwoFactorController;
 use App\Http\Controllers\Admin\ApplicationController as AdminApplicationController;
 use App\Http\Controllers\Admin\ApplicationTokenRevocationController;
 use App\Http\Controllers\Admin\AuditLogController;
 use App\Http\Controllers\Admin\MachineApprovalController;
 use App\Http\Controllers\Admin\UserController as AdminUserController;
+use App\Http\Controllers\Auth\ConfirmPasswordController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\RegistrationController;
 use App\Http\Controllers\Auth\VerifyEmailController;
@@ -20,6 +20,7 @@ use App\Http\Controllers\Developer\ApplicationController;
 use App\Http\Controllers\Developer\ApplicationCredentialsController;
 use App\Http\Controllers\Developer\ApplicationDeletionController;
 use App\Http\Controllers\Developer\ApplicationPublicationController;
+use App\Http\Controllers\Developer\DeveloperController;
 use App\Http\Controllers\PublicPageController;
 use App\Http\Middleware\RequireAdministrator;
 use Illuminate\Http\Request;
@@ -38,6 +39,7 @@ Route::middleware(['auth', 'verified', RequireAdministrator::class])
     ->prefix('admin/users')->name('admin.users.')->group(function (): void {
         Route::get('/', [AdminUserController::class, 'index'])->name('index');
         Route::get('/{user}', [AdminUserController::class, 'show'])->whereNumber('user')->name('show');
+        Route::get('/{user}/avatar', [AdminUserController::class, 'avatar'])->whereNumber('user')->name('avatar');
     });
 
 Route::middleware(['auth', 'verified', RequireAdministrator::class])
@@ -53,6 +55,8 @@ Route::middleware(['auth', 'verified', RequireAdministrator::class])
             Route::get('/{application}/approve-machine', [MachineApprovalController::class, 'show'])->name('machine.approve.confirm');
             Route::post('/{application}/approve-machine', [MachineApprovalController::class, 'store'])
                 ->middleware('throttle:account-changes')->name('machine.approve');
+            Route::delete('/{application}', [AdminApplicationController::class, 'destroy'])
+                ->middleware('throttle:account-changes')->name('destroy');
             Route::post('/{application}/suspend', [AdminApplicationController::class, 'suspend'])
                 ->middleware('throttle:account-changes')->name('suspend');
             Route::post('/{application}/restore', [AdminApplicationController::class, 'restore'])
@@ -86,38 +90,47 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/email/verification-notification', [EmailVerificationNotificationController::class, 'store'])->middleware('throttle:verification')->name('verification.send');
 });
 
-Route::middleware(['auth', 'verified'])->prefix('account')->name('account.')->group(function (): void {
-    Route::get('/', OverviewController::class)->name('overview');
-    Route::get('/deletion/pending', [AccountDeletionController::class, 'pending'])->name('deletion.pending');
-    Route::post('/deletion/cancel', [AccountDeletionController::class, 'cancel'])->middleware('throttle:account-changes')->block(10, 5)->name('deletion.cancel');
+// The addresses follow the sidebar. The route names keep their account. prefix, which the account checks match on.
+Route::middleware(['auth', 'verified'])->name('account.')->group(function (): void {
+    Route::get('/overview', OverviewController::class)->name('overview');
     Route::get('/developer', [DeveloperController::class, 'show'])->name('developer');
     Route::post('/developer/enable', [DeveloperController::class, 'enable'])->middleware('throttle:account-changes')->name('developer.enable');
-    // Open without a password: only their actions, in the group below, ask for one.
-    Route::get('/sessions', [SessionController::class, 'index'])->name('sessions.index');
-    Route::get('/connected-apps', [ConnectedAppsController::class, 'index'])->name('connected-apps.index');
-    Route::middleware('password.confirm')->group(function (): void {
-        Route::get('/deletion', [AccountDeletionController::class, 'show'])->name('deletion.show');
-        Route::post('/deletion', [AccountDeletionController::class, 'store'])->middleware('throttle:account-changes')->block(10, 5)->name('deletion.store');
-        Route::get('/export', [AccountExportController::class, 'index'])->name('export.index');
-        Route::post('/export', [AccountExportController::class, 'store'])->middleware('throttle:account-changes')->name('export.store');
-        Route::get('/export/{accountExport}/download', [AccountExportController::class, 'download'])->whereUuid('accountExport')->name('export.download');
-        Route::get('/security', [SecurityController::class, 'show'])->name('security');
-        Route::post('/connected-apps/{consent}/disconnect', [ConnectedAppsController::class, 'disconnect'])
-            ->whereNumber('consent')->middleware('throttle:account-changes')->name('connected-apps.disconnect');
-        Route::post('/sessions/revoke', [SessionController::class, 'revoke'])->middleware('throttle:account-changes')->name('sessions.revoke');
-        Route::post('/sessions/revoke-others', [SessionController::class, 'revokeOthers'])->middleware('throttle:account-changes')->name('sessions.revoke-others');
-        Route::post('/two-factor', [SecurityController::class, 'enable'])->middleware('throttle:account-changes')->name('two-factor.enable');
-        Route::post('/two-factor/confirm', [SecurityController::class, 'confirm'])->middleware('throttle:two-factor-settings')->name('two-factor.confirm');
-        Route::post('/two-factor/recovery-codes', [SecurityController::class, 'regenerate'])->middleware('throttle:account-changes')->name('two-factor.regenerate');
-        Route::post('/two-factor/reveal', [SecurityController::class, 'reveal'])->middleware('throttle:one-time-secrets')->block(10, 5)->name('two-factor.reveal');
-        Route::delete('/two-factor', [SecurityController::class, 'disable'])->middleware('throttle:account-changes')->name('two-factor.disable');
+
+    Route::prefix('security')->group(function (): void {
+        Route::get('/delete-account/pending', [AccountDeletionController::class, 'pending'])->name('deletion.pending');
+        Route::post('/delete-account/cancel', [AccountDeletionController::class, 'cancel'])->middleware('throttle:account-changes')->block(10, 5)->name('deletion.cancel');
+        // Open without a password: only their actions, in the group below, ask for one.
+        Route::get('/sessions', [SessionController::class, 'index'])->name('sessions.index');
+        Route::get('/connected-apps', [ConnectedAppsController::class, 'index'])->name('connected-apps.index');
+        Route::middleware('password.confirm')->group(function (): void {
+            Route::get('/delete-account', [AccountDeletionController::class, 'show'])->name('deletion.show');
+            Route::post('/delete-account', [AccountDeletionController::class, 'store'])->middleware('throttle:account-changes')->block(10, 5)->name('deletion.store');
+            Route::get('/data', [AccountExportController::class, 'index'])->name('export.index');
+            Route::post('/data', [AccountExportController::class, 'store'])->middleware('throttle:account-changes')->name('export.store');
+            Route::get('/data/{accountExport}/download', [AccountExportController::class, 'download'])->whereUuid('accountExport')->name('export.download');
+            Route::get('/2fa', [TwoFactorController::class, 'show'])->name('security');
+            Route::post('/connected-apps/{consent}/disconnect', [ConnectedAppsController::class, 'disconnect'])
+                ->whereNumber('consent')->middleware('throttle:account-changes')->name('connected-apps.disconnect');
+            Route::post('/sessions/revoke', [SessionController::class, 'revoke'])->middleware('throttle:account-changes')->name('sessions.revoke');
+            Route::post('/sessions/revoke-others', [SessionController::class, 'revokeOthers'])->middleware('throttle:account-changes')->name('sessions.revoke-others');
+            Route::post('/2fa', [TwoFactorController::class, 'enable'])->middleware('throttle:account-changes')->name('two-factor.enable');
+            Route::post('/2fa/confirm', [TwoFactorController::class, 'confirm'])->middleware('throttle:two-factor-settings')->name('two-factor.confirm');
+            Route::post('/2fa/recovery-codes', [TwoFactorController::class, 'regenerate'])->middleware('throttle:account-changes')->name('two-factor.regenerate');
+            Route::post('/2fa/reveal', [TwoFactorController::class, 'reveal'])->middleware('throttle:one-time-secrets')->block(10, 5)->name('two-factor.reveal');
+            Route::delete('/2fa', [TwoFactorController::class, 'disable'])->middleware('throttle:account-changes')->name('two-factor.disable');
+        });
     });
-    Route::get('/profile', [ProfileController::class, 'show'])->name('profile');
-    Route::get('/avatar', [ProfileController::class, 'avatar'])->name('avatar');
-    Route::put('/profile', [ProfileController::class, 'update'])->middleware('throttle:account-changes')->name('profile.update');
-    Route::put('/password', [ProfileController::class, 'password'])->middleware('throttle:account-changes')->name('password.update');
-    Route::put('/email', [ProfileController::class, 'email'])->middleware('throttle:account-changes')->name('email.update');
-    Route::get('/email/verify/{user}/{hash}', [ProfileController::class, 'verifyEmail'])->middleware(['signed', 'throttle:account-changes'])->name('email.verify');
+
+    Route::prefix('settings')->group(function (): void {
+        Route::get('/profile', [ProfileController::class, 'show'])->name('profile');
+        // The theme is kept in the browser, so the server only shows the page.
+        Route::inertia('/preferences', 'settings/Preferences')->name('preferences');
+        Route::get('/avatar', [ProfileController::class, 'avatar'])->name('avatar');
+        Route::put('/profile', [ProfileController::class, 'update'])->middleware('throttle:account-changes')->name('profile.update');
+        Route::put('/password', [ProfileController::class, 'password'])->middleware('throttle:account-changes')->name('password.update');
+        Route::put('/email', [ProfileController::class, 'email'])->middleware('throttle:account-changes')->name('email.update');
+        Route::get('/email/verify/{user}/{hash}', [ProfileController::class, 'verifyEmail'])->middleware(['signed', 'throttle:account-changes'])->name('email.verify');
+    });
 });
 
 Route::middleware(['auth', 'verified'])->get('/developer/apps', [ApplicationController::class, 'index'])->name('developer.apps.index');
@@ -137,6 +150,6 @@ Route::middleware(['auth', 'verified'])->prefix('developer/apps')->name('develop
 });
 
 Route::middleware(['auth', 'verified'])->group(function (): void {
-    Route::get('/account/confirm-password', [SecurityController::class, 'passwordForm'])->name('password.confirm');
-    Route::post('/account/confirm-password', [SecurityController::class, 'confirmPassword'])->middleware('throttle:password-confirmation')->name('password.confirm.store');
+    Route::get('/confirm-password', [ConfirmPasswordController::class, 'show'])->name('password.confirm');
+    Route::post('/confirm-password', [ConfirmPasswordController::class, 'store'])->middleware('throttle:password-confirmation')->name('password.confirm.store');
 });

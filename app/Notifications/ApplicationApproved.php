@@ -43,7 +43,7 @@ class ApplicationApproved extends Notification implements ShouldBeEncrypted, Sho
         }
 
         return $message->line('Time: '.$this->approvedAt)
-            ->action('Review connected apps', url('/account/connected-apps'))
+            ->action('Review connected apps', url('/security/connected-apps'))
             ->line('If this was not you, disconnect the application and review your account security.');
     }
 }

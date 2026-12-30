@@ -38,7 +38,7 @@ class AccountDeletionRequested extends Notification implements ShouldBeEncrypted
             ->line('Your Aether account is closed. You are signed out everywhere, and connected apps have lost access.')
             ->line('We will erase your data on or after '.FriendlyDate::inUtc(CarbonImmutable::parse($this->dueAt)).'.')
             ->line('Changed your mind? Sign in before then and choose “Cancel account deletion”.')
-            ->action('Review deletion', url('/account/deletion/pending'))
+            ->action('Review deletion', url('/security/delete-account/pending'))
             ->line('We keep a security history without your name or email. Other apps keep the data they already have.');
     }
 }

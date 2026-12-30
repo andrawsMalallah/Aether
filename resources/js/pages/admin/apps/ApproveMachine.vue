@@ -9,7 +9,7 @@ import FactItem from '../../../components/FactItem.vue';
 import FactList from '../../../components/FactList.vue';
 import PagePanel from '../../../components/PagePanel.vue';
 import PaginationNav from '../../../components/PaginationNav.vue';
-import { firstMessage } from '../../../composables/fieldError';
+import { firstMessage } from '../../../utils/fieldError';
 import { route } from '../../../routes';
 
 const props = defineProps({
@@ -23,7 +23,7 @@ const approve = () => form.post(route('admin.apps.machine.approve', { applicatio
 </script>
 
 <template>
-    <AppLayout title="Approve Machine application" tabs="admin">
+    <AppLayout title="Approve Machine application">
         <PagePanel :title="application.name">
             <FactList columns>
                 <FactItem label="Client ID">{{ application.id }}</FactItem>

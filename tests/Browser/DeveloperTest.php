@@ -15,22 +15,39 @@ beforeEach(function (): void {
     $this->actingAs($this->owner);
 });
 
-it('shows the status of an app beside its name, or beside its type on a phone', function (int $width, string $neighbour): void {
+it('shows each app as a card, two to a line where there is room', function (int $width, int $columns): void {
     oauthClientFixture($this->owner)->update(['name' => 'Notes']);
     foreach (OAuthAppType::cases() as $type) {
         oauthClientFixture($this->owner)->forceFill(['name' => 'A calendar with quite a long name', 'app_type' => $type, 'status' => OAuthClientStatus::Suspended])->save();
     }
 
-    openStill('/developer/apps')->resize($width, 800)->assertCount('.record', 5)->assertSee('Suspended')
-        ->assertScript("[...document.querySelectorAll('.record')].every((row) => { const box = (part) => row.querySelector(part).getBoundingClientRect(); const logo = box('.app-logo'); const name = box('.record__title a'); const text = document.createRange(); text.selectNodeContents(row.querySelector('{$neighbour}').firstChild); const beside = text.getBoundingClientRect(); const shown = [...row.querySelectorAll('.badge')].filter((badge) => badge.offsetWidth > 0); const badge = shown[0].getBoundingClientRect(); const middle = (badge.top + badge.bottom) / 2; return shown.length === 1 && badge.right <= box('.record__main').right + 1 && name.left >= logo.right && name.top < logo.bottom && badge.left >= beside.right - 5 && middle > beside.top && middle < beside.bottom; })")
-        ->assertScript('document.documentElement.scrollWidth <= document.documentElement.clientWidth');
-})->with([[1280, '.record__title a'], [375, '.record__meta'], [320, '.record__meta']]);
+    openStill('/developer/apps')->resize($width, 800)->assertCount('.app-card:not(.app-card--new)', 5)->assertSee('Suspended')
+        ->assertScript("new Set([...document.querySelectorAll('.app-card')].map((card) => Math.round(card.getBoundingClientRect().left))).size", $columns)
+        // Name and type stand beside the logo, and the status stays inside the card.
+        ->assertScript("[...document.querySelectorAll('.app-card:not(.app-card--new)')].every((card) => { const box = (part) => card.querySelector(part).getBoundingClientRect(); const edge = card.getBoundingClientRect(); const logo = box('.app-logo'); const badge = box('.badge'); const name = box('.record__title'); const type = box('.app-card__type'); return name.left >= logo.right && name.top < logo.bottom && type.left >= logo.right && type.top >= name.bottom - 1 && badge.right <= edge.right && name.right <= edge.right; })")
+        ->assertScript('document.documentElement.scrollWidth <= document.documentElement.clientWidth')
+        // Only buttons react to the pointer: a card stays where it is.
+        ->hover('.app-card:first-child')->assertScript("getComputedStyle(document.querySelector('.app-card')).transform", 'none')
+        // The whole card opens the app: what a click on its logo would reach is the card's link.
+        ->assertScript("[...document.querySelectorAll('.app-card')].every((card) => { card.scrollIntoView({ block: 'center' }); const spot = card.getBoundingClientRect(); return document.elementFromPoint(spot.left + 24, spot.top + 24) === card.querySelector('a'); })")
+        ->click('.app-card:first-child .app-card__link')->assertPresent('#tab-keys');
+})->with([[1280, 2], [1000, 2], [375, 1], [320, 1]]);
+
+it('registers an app from the plus card, the only way in from the list', function (int $count): void {
+    for ($made = 0; $made < $count; $made++) {
+        oauthClientFixture($this->owner);
+    }
+
+    $page = openStill('/developer/apps')->assertPresent('.app-card--new')->assertCount('.page-header .button', 0);
+    $count === 0 ? $page->assertSee('No apps yet') : $page->assertDontSee('No apps yet');
+    $page->click('.app-card--new')->assertPathIs('/developer/apps/create')->assertNoSmoke();
+})->with([0, 2]);
 
 it('gives every page about registered apps the same heading size', function (int $width): void {
     $client = oauthClientFixture($this->owner);
-    $size = "(() => { const style = (part) => getComputedStyle(document.querySelector(part)).fontSize; return [style('.page-header h1'), style('.page-header p'), style('.page-header .button')]; })()";
+    $size = "(() => { const style = (part) => getComputedStyle(document.querySelector(part)).fontSize; return [style('.page-header h1'), style('.page-header p')]; })()";
 
-    $list = openStill('/developer/apps')->resize($width, 800)->assertVisible('.records')->script($size);
+    $list = openStill('/developer/apps')->resize($width, 800)->assertVisible('.app-grid')->script($size);
     $app = openStill(route('developer.apps.show', $client))->resize($width, 800)->assertVisible('.page-header .badge')->script($size);
 
     expect($list)->toBe($app);
@@ -52,20 +69,8 @@ it('shows the type and status of an app right under its name, beside the logo', 
         ->assertScript("(() => { const box = (part) => document.querySelector('.page-header ' + part).getBoundingClientRect(); const name = box('h1'); const line = box('.text-with-status'); return name.left >= box('.app-logo').right && line.left === name.left && line.top >= name.bottom && line.top - name.bottom < 12; })()")
         // Together they are as tall as the logo and stand level with it.
         ->assertScript("(() => { const box = (part) => document.querySelector('.page-header ' + part).getBoundingClientRect(); const logo = box('.app-logo'); const text = box('.page-header__name'); return Math.abs(text.top - logo.top) <= 1 && Math.abs(text.bottom - logo.bottom) <= 1; })()")
-        ->assertScript('document.documentElement.scrollWidth <= document.documentElement.clientWidth')
-        ->click('Edit app')->assertSee('Change the settings of');
+        ->assertScript('document.documentElement.scrollWidth <= document.documentElement.clientWidth');
 })->with([1280, 375]);
-
-it('keeps the button of the page heading beside the title on a phone, or on a full line', function (string $name, int $width, bool $beside): void {
-    $client = oauthClientFixture($this->owner);
-    $client->forceFill(['name' => 'A calendar with quite a long name'])->save();
-    $address = $name === 'list' ? '/developer/apps' : route('developer.apps.show', $client);
-    $layout = "(() => { const box = (part) => document.querySelector('.page-header ' + part).getBoundingClientRect(); const row = box('.page-header__row'); const title = box('h1'); const button = box('.button'); return { beside: button.left >= title.right && button.top < title.bottom, right: Math.round(row.right - button.right), full: Math.round(row.width - button.width) === 0, above: button.top < title.top - 7 }; })()";
-
-    $found = openStill($address)->resize($width, 800)->assertVisible('.page-header .button')->script($layout);
-
-    expect($found)->toEqual(['beside' => $beside, 'right' => 0, 'full' => ! $beside, 'above' => false]);
-})->with([['list', 375, true], ['list', 320, true], ['app', 375, true], ['app', 320, false]]);
 
 it('guides each application type with its own instructions and exact example code', function (OAuthAppType $type, array $present, array $absent): void {
     $machine = $type === OAuthAppType::Machine;
@@ -76,7 +81,8 @@ it('guides each application type with its own instructions and exact example cod
         'allowed_scopes' => $machine ? ['stats:read'] : ['openid'],
     ])->save();
 
-    $examples = IntegrationExamples::for($type);
+    // Only Browser applications show a code example on the page.
+    $examples = $type === OAuthAppType::Spa ? IntegrationExamples::for($type) : [];
     $page = openStill(route('developer.apps.show', $client))->assertPresent('#integration-title');
     // The example arrives after the page itself, and stays folded.
     $page->script('new Promise((resolve) => { const giveUp = Date.now() + 5000; const check = () => '
@@ -86,7 +92,9 @@ it('guides each application type with its own instructions and exact example cod
     $text = $page->script('document.querySelector("main").textContent');
     $codeBlocks = $page->script('[...document.querySelectorAll("main pre code")].map((code) => code.textContent)');
 
-    expect($text)->toContain(...$present)->toContain($client->id)
+    // The safety rules are read without opening anything, so the code example is the only folded part.
+    expect($page->script('document.querySelectorAll("#panel-setup details").length'))->toBe($type === OAuthAppType::Spa ? 1 : 0)
+        ->and($text)->toContain(...$present)->toContain($client->id)
         ->not->toContain('Waraq')->not->toContain('Pocket')->not->toContain('Pulse')->not->toContain('Prism');
     foreach ($absent as $wording) {
         expect($text)->not->toContain($wording);
@@ -98,18 +106,17 @@ it('guides each application type with its own instructions and exact example cod
 })->with([
     'Web' => [OAuthAppType::Web, [
         'Three short steps to add “Sign in with Aether”.', 'Hidden for safety. Keep it on your server only.', 'Get a new secret',
-        'Keep the client secret on your server.', 'never by email address alone', 'Using Laravel? Follow our example',
+        'Keep the client secret on your server.', 'never by email address alone',
         '/.well-known/openid-configuration', 'From your server, with the client ID and secret', 'Check the RS256 signature, iss, aud, azp, expiry and nonce.',
-        'AETHER_CLIENT_SECRET=<your private client secret>', 'composer audit', 'php artisan queue:work',
         'Encrypt any tokens you keep', 'never reuse an old refresh token',
-    ], ['Using Vue? Follow our example', 'Before you start, ask the Aether operator', '/oauth/introspect']],
+    ], ['Show Vue code', 'Show Laravel code', '<your private client secret>', 'Before you start, ask the Aether operator', '/oauth/introspect']],
     'Browser' => [OAuthAppType::Spa, [
         'This kind of app has no secret, so never add one.', 'Before you start, ask the Aether operator to allow your app’s web address',
         'Keep sign-in tokens in memory only.', 'Saving a return address or going live does not do this for you.',
         'From the browser with client_id only: no secret, no cookies.', 'It must check the access token itself.', 'never reuse an old refresh token',
-        'Using Vue? Follow our example', 'npm install --save-exact openid-client@6.8.8',
+        'Show Vue code', 'npm install --save-exact openid-client@6.8.8',
         'This profile example requires all three scopes.', 'this guide grants no new origin access', 'src/auth.js', 'src/App.vue',
-    ], ['Using Laravel? Follow our example', 'From your server, with the client ID and secret', 'Get a new secret', 'VITE_AETHER_CLIENT_SECRET', 'Encrypt any tokens you keep']],
+    ], ['Show Laravel code', 'From your server, with the client ID and secret', 'Get a new secret', 'VITE_AETHER_CLIENT_SECRET', 'Encrypt any tokens you keep']],
     'Mobile' => [OAuthAppType::Mobile, [
         'to your phone or tablet app', 'This kind of app has no secret, so never add one.', 'never in a web view inside your app',
         'secure storage', 'Aether cannot do it for you or check it.', 'Authorization code with PKCE (S256)', 'Custom schemes such as myapp:// do not work.',
@@ -118,10 +125,64 @@ it('guides each application type with its own instructions and exact example cod
     'Machine' => [OAuthAppType::Machine, [
         'Nobody signs in, so there is no button to add.', 'Approved API permissions', 'stats:read', 'Get a new secret',
         'Connect your service', 'grant_type=client_credentials', 'The API itself must also accept your service.', '/oauth/revoke',
-        'Using Laravel? Follow our example', 'php artisan aether:stats', 'This guide does not grant scopes',
-        'https://api.your-app.example/stats', '{"count": 12}', 'This is a sample response format, not an Aether endpoint.',
-    ], ['Using Vue? Follow our example', 'Go live', 'Return address', 'What your app can see']],
+        'One rule that keeps your API safe',
+    ], ['Show Vue code', 'Show Laravel code', 'Go live', 'Return address', 'Can see']],
 ]);
+
+it('splits the app page into keys, set up, AI and advanced', function (int $width): void {
+    $client = oauthClientFixture($this->owner, true);
+    $selected = 'document.querySelector("[role=tab][aria-selected=true]").textContent.trim()';
+
+    $page = openStill(route('developer.apps.show', $client))->resize($width, 800)
+        ->assertScript('[...document.querySelectorAll("[role=tab]")].map((tab) => tab.textContent.trim()).join()', 'Keys,Set up,AI,Advanced')
+        ->assertScript($selected, 'Keys')->assertSee($client->id)->assertSee($client->redirect_uris[0])
+        ->assertDontSee('Three short steps')->assertDontSee('Can see');
+
+    $page->click('#tab-setup')->assertSee('Three short steps')->assertDontSee($client->id);
+    // The arrow keys move along the tabs.
+    $page->click('#tab-keys')->keys('#tab-keys', 'ArrowRight')->assertScript($selected, 'Set up')->assertScript('document.activeElement.id', 'tab-setup');
+
+    $page->click('#tab-advanced')->assertSee('Can see')->assertSee('Discovery URL')->assertSee('/.well-known/openid-configuration')
+        // The rules for experts stay out of the way until they are asked for.
+        ->assertDontSee('A good library does all of this.')->press('Show')->assertSee('A good library does all of this.')
+        ->press('Hide')->assertDontSee('A good library does all of this.')
+        ->assertDontSee($client->id)
+        ->assertScript('document.documentElement.scrollWidth <= document.documentElement.clientWidth')->assertNoSmoke();
+})->with([1280, 375, 320]);
+
+it('gives a prompt to hand to an AI agent', function (OAuthAppType $type, array $present): void {
+    $machine = $type === OAuthAppType::Machine;
+    $client = oauthClientFixture($this->owner, in_array($type, [OAuthAppType::Web, OAuthAppType::Machine], true));
+    $client->forceFill([
+        'app_type' => $type, 'grant_types' => $machine ? ['client_credentials'] : ['authorization_code', 'refresh_token'],
+        'redirect_uris' => $machine ? [] : ['https://your-app.example/auth/callback'],
+        'allowed_scopes' => $machine ? ['stats:read'] : ['openid'],
+    ])->save();
+
+    $page = openStill(route('developer.apps.show', $client))->click('#tab-ai')->assertPresent('[aria-label="Copy prompt"]')
+        // The whole prompt shows on the card itself, with nothing to scroll inside it.
+        ->assertScript("(() => { const text = document.querySelector('.ai-prompt__text'); return text.scrollHeight <= text.clientHeight + 1 && getComputedStyle(text).backgroundColor === 'rgba(0, 0, 0, 0)'; })()")
+        ->assertNoSmoke();
+
+    expect($page->script('document.querySelector(".ai-prompt__text").textContent'))->toContain($client->id, ...$present);
+})->with([
+    'Web' => [OAuthAppType::Web, ['https://your-app.example/auth/callback', '/.well-known/openid-configuration', 'AETHER_CLIENT_SECRET', 'Never ask me for it', 'PKCE (S256)']],
+    'Browser' => [OAuthAppType::Spa, ['has no client secret', 'PKCE (S256)', 'never in the browser’s storage', 'Ask the Aether operator']],
+    'Mobile' => [OAuthAppType::Mobile, ['has no client secret', 'never in a web view', 'secure storage']],
+    'Machine' => [OAuthAppType::Machine, ['grant_type=client_credentials', '/oauth/token', '/oauth/revoke', 'stats:read', 'AETHER_CLIENT_SECRET']],
+]);
+
+it('edits and deletes an app from its card, not from its own page', function (): void {
+    $client = oauthClientFixture($this->owner, true);
+    oauthClientFixture($this->owner, true)->forceFill(['name' => 'Paused', 'status' => OAuthClientStatus::Suspended])->save();
+
+    openStill(route('developer.apps.show', $client))->assertPresent('#tab-keys')->assertDontSee('Edit app')->assertDontSee('Delete')->assertMissing('.panel--danger');
+
+    openStill('/developer/apps')->assertPresent('[aria-label="Delete Test application"]')
+        // A suspended app cannot be changed, but its owner can still delete it.
+        ->assertMissing('[aria-label="Edit Paused"]')->assertPresent('[aria-label="Delete Paused"]')
+        ->click('[aria-label="Edit Test application"]')->assertSee('Change the settings of')->assertNoSmoke();
+});
 
 it('shows one step at a time and offers to go live on the last one', function (): void {
     // Going live asks for a recent password first.
@@ -129,16 +190,15 @@ it('shows one step at a time and offers to go live on the last one', function ()
     $client = oauthClientFixture($this->owner, true);
     $client->forceFill(['status' => OAuthClientStatus::Testing])->save();
 
-    $page = openStill(route('developer.apps.show', $client))->assertSee('Your app needs these details to talk to Aether.')
-        ->assertSee($client->redirect_uris[0])->assertDontSee('Two rules that keep people safe')->assertDontSee('Go live')
-        ->assertVisible('.panel--danger button');
-    $page->press('Next')->assertSee('Two rules that keep people safe')->assertDontSee('Your app needs these details to talk to Aether.');
-    // Keyboard and screen reader users continue at the new step, not below it.
-    expect($page->script('document.activeElement.getAttribute("aria-label")'))->toBe('Add the button')
-        ->and($page->script('document.querySelector(".guide-steps [aria-current=step]").textContent.trim()'))->toBe('2Add the button');
+    $page = openStill(route('developer.apps.show', $client))->click('#tab-setup')->assertSee('Your app needs these details to talk to Aether.')
+        ->assertDontSee('Two rules that keep people safe')->assertDontSee('Go live')
+        ->assertDontSee('Next')->assertDontSee('Show my keys');
+    $page->click('Add the button')->assertSee('Two rules that keep people safe')->assertDontSee('Your app needs these details to talk to Aether.');
+    expect($page->script('document.querySelector(".timeline [aria-current=step]").textContent.trim()'))->toBe('2Add the button');
 
-    $page->press('Back')->assertSee('Your app needs these details to talk to Aether.')
-        ->click('Try it')->assertSee('Check these three things in your app:')->assertDontSee('Next')
+    // A step can be opened again by its name.
+    $page->click('Copy your keys')->assertSee('Your app needs these details to talk to Aether.')->assertDontSee('Two rules that keep people safe')
+        ->click('Try it')->assertSee('Check these three things in your app:')
         ->press('Go live')->assertSee('You cannot switch back to Testing yourself.')
         ->type('confirm', 'Test application')->click('.dialog [type=submit]')
         ->assertSee('Your app is live. Everyone with a verified Aether account can now sign in.')->assertNoSmoke();
@@ -150,7 +210,7 @@ it('marks the guide of a suspended application as reference only', function (): 
     $client->forceFill(['status' => OAuthClientStatus::Suspended])->save();
 
     openStill(route('developer.apps.show', $client))->assertSee('This app is suspended, so nobody can sign in through it.')
-        ->assertDontSee('Edit app')->assertNoSmoke();
+        ->assertNoSmoke();
 });
 
 it('registers an application and shows its secret once', function (): void {
@@ -165,37 +225,69 @@ it('registers an application and shows its secret once', function (): void {
         ->assertSee('Save your client secret now.')->assertSee('Your app has been registered.')->assertScript('window.sameDocument', true);
     $secret = $page->script('document.querySelector("#client-secret").value');
     expect($secret)->toBeString()->not->toBeEmpty();
+    $page->assertPresent('.copy-field [aria-label="Copy client secret"] .tooltip');
 
     // Leaving and coming back must not bring the secret back from the browser's memory.
-    $page->click('Edit app')->assertSee('Save settings')->back()
+    $page->click('My apps')->assertPresent('.app-grid')->back()
         ->assertSee('Hidden for safety.')->assertMissing('#client-secret');
     expect($page->script('document.documentElement.outerHTML'))->not->toContain($secret)
         ->and(savedPage($page))->toContain('"component":"developer/Show"')->not->toContain($secret);
+    // The prompt is meant to be pasted into another service, so the secret must never be in it.
+    $page->click('#tab-ai')->assertPresent('[aria-label="Copy prompt"]');
+    expect($page->script('document.querySelector(".ai-prompt__text").textContent'))->not->toContain($secret);
     $page->assertNoSmoke();
 });
+
+it('takes return addresses one field at a time', function (): void {
+    $page = openStill(route('developer.apps.create'))->assertPresent('#redirect_urls')->assertMissing('#redirect_urls_2')
+        ->assertMissing('[aria-label="Remove return address 1"]')
+        // Its title reads as a field label like the others, not as the heading of a section.
+        ->assertScript("(() => { const size = (part) => getComputedStyle(document.querySelector(part)).fontSize; return size('.address-list legend') === size('label[for=name]'); })()")
+        ->fill('name', 'Notes')->fill('redirect_urls', 'https://notes.example/callback')
+        ->press('Add another address')->assertScript('document.activeElement.id', 'redirect_urls_2')
+        ->fill('redirect_urls_2', 'http://notes.example/other')->press('Register app')
+        // The message sits under the address that is wrong.
+        ->assertPresent('#redirect_urls_2[aria-invalid="true"]')->assertPresent('#redirect_urls[aria-invalid="false"]');
+    expect(OAuthClient::count())->toBe(0);
+
+    $page->click('[aria-label="Remove return address 2"]')->assertMissing('#redirect_urls_2')
+        ->press('Add another address')->fill('redirect_urls_2', 'https://notes.example/second')
+        ->assertScript('document.documentElement.scrollWidth <= document.documentElement.clientWidth')
+        ->press('Register app')->assertSee('Your app has been registered.')->assertNoSmoke();
+    expect(OAuthClient::sole()->redirect_uris)->toBe(['https://notes.example/callback', 'https://notes.example/second']);
+});
+
+it('stands the logo level with the label and the input of its field, or above them', function (int $width, bool $beside): void {
+    $client = oauthClientFixture($this->owner);
+    $level = "(() => { const box = (part) => document.querySelector('.image-upload ' + part).getBoundingClientRect(); const logo = box('.app-logo:not([hidden])'); return Math.abs(logo.top - box('label').top) <= 3 && Math.abs(logo.bottom - box('input').bottom) <= 3; })()";
+    // On the narrowest phones the label has no room beside the picture.
+    $above = "(() => { const box = (part) => document.querySelector('.image-upload ' + part).getBoundingClientRect(); return box('.app-logo:not([hidden])').bottom <= box('label').top; })()";
+
+    openStill(route('developer.apps.edit', $client))->resize($width, 800)->assertVisible('.image-upload .app-logo--fallback')->assertScript($beside ? $level : $above);
+})->with([[1280, true], [375, true], [320, false]]);
 
 it('starts a new form when switching to a machine application', function (): void {
     openStill(route('developer.apps.create'))->fill('name', 'Typed before switching')
         ->click('Register a service instead')->assertMissing('#redirect_urls')->assertValue('name', '')
         ->fill('name', 'Reports')->press('Register service')->assertSee('Save your client secret now.')
-        ->press('Next')->assertSee('No permissions approved yet.')->assertNoSmoke();
+        ->click('#tab-setup')->click('Get approval')->assertSee('No permissions approved yet.')->assertNoSmoke();
 
     expect(OAuthClient::sole()->app_type)->toBe(OAuthAppType::Machine);
 });
 
-it('says what happens before a secret is replaced or an app is deleted', function (OAuthAppType $type, string $secretEffect, string $deleteEffect, string $deleteTitle): void {
+it('says what happens before a secret is replaced or an app is deleted', function (OAuthAppType $type, string $secretEffect, string $deleteEffect): void {
     $this->withSession(['auth.password_confirmed_at' => now()->timestamp]);
     $client = oauthClientFixture($this->owner, true);
     $client->forceFill(['app_type' => $type, 'grant_types' => $type === OAuthAppType::Machine ? ['client_credentials'] : ['authorization_code', 'refresh_token']])->save();
 
-    $page = openStill(route('developer.apps.show', $client))->press('Get a new secret')->assertSee($secretEffect)
+    openStill(route('developer.apps.show', $client))->press('Get a new secret')->assertSee($secretEffect)
         ->type('confirm', 'Test application')->click('.dialog [type=submit]')->assertSee('Your new secret is ready.')->assertPresent('#client-secret')->assertNoSmoke();
-    $page->assertSee($deleteTitle)->click('.panel--danger .button')->assertSee($deleteEffect)->assertSee('Aether keeps its record and history for administrators.')
-        ->type('confirm', 'Test application')->click('.dialog [type=submit]')->assertPathIs('/developer/apps')->assertSee('No apps yet')->assertNoSmoke();
+    openStill('/developer/apps')->click('[aria-label="Delete Test application"]')->assertSee($deleteEffect)->assertSee('Aether keeps its record and history for administrators.')
+        ->type('confirm', 'Test application')->click('.dialog [type=submit]')->assertSee('No apps yet')->assertNoSmoke();
     expect($client->fresh()->revoked)->toBeTrue();
 })->with([
-    'app' => [OAuthAppType::Web, 'nobody can sign in to your app until you give it the new one', 'Nobody can sign in through this app again.', 'Delete app'],
-    'service' => [OAuthAppType::Machine, 'Your service cannot get a new token until you give it the new secret.', 'Your service can never get a token again', 'Delete service'],
+    'app' => [OAuthAppType::Web, 'nobody can sign in to your app until you give it the new one', 'Nobody can sign in through this app again.'],
+    'service' => [OAuthAppType::Machine, 'Your service cannot get a new token until you give it the new secret.', 'Your service can never get a token again'],
 ]);
 
 it('saves changed settings', function (): void {
@@ -221,7 +313,8 @@ it('shows a chosen logo before it is saved', function (): void {
     try {
         $page = openStill(route('developer.apps.edit', $client))->assertVisible('.image-upload .app-logo--fallback')->assertMissing('.image-upload canvas');
         $page->attach('logo', $picture)->assertVisible('.image-upload canvas')->assertMissing('.image-upload .app-logo--fallback')
-            ->assertSee('This is a preview. Save the settings to use it.');
+            // The preview speaks for itself: the file field has no text under it.
+            ->assertDontSee('This is a preview.')->assertDontSee('Choose a JPG, PNG or WebP picture.');
         expect($page->script('[...document.querySelector(".image-upload canvas").getContext("2d").getImageData(5, 120, 1, 1).data]'))->toBe([0, 128, 0, 255])
             ->and($client->fresh()->logo_path)->toBeNull();
 

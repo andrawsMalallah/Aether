@@ -30,9 +30,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        // The enforced same-origin CSP uses built assets in every environment.
-        // An empty hot-file path ignores dev-server markers without deleting them.
-        Vite::useHotFile('');
+        $this->useViteDevServerOnlyThroughItsOwnAddress();
         Inertia::handleExceptionsUsing(function (ExceptionResponse $failure): ?Response {
             $visit = $failure->request->headers->has(Header::INERTIA);
             $expected = $failure->exception instanceof HttpExceptionInterface;
@@ -45,5 +43,20 @@ class AppServiceProvider extends ServiceProvider
             return ErrorPage::for($failure->request, $failure->statusCode(), $expected ? $failure->exception->getHeaders() : []);
         });
         Password::defaults(fn (): Password => Password::min(8)->uncompromised());
+    }
+
+    /**
+     * The same-origin CSP allows assets from the page's own address only. For hot reload the browser therefore
+     * opens the Vite dev server, which forwards pages to Laravel (vite.config.js). A page asked for at any
+     * other address, and every page outside local, gets the built assets.
+     */
+    private function useViteDevServerOnlyThroughItsOwnAddress(): void
+    {
+        $hotFile = public_path('hot');
+        $openedThroughDevServer = $this->app->environment('local') && is_file($hotFile)
+            && trim((string) file_get_contents($hotFile)) === $this->app['request']->getSchemeAndHttpHost();
+
+        // An empty path ignores the dev server's marker file without deleting it.
+        Vite::useHotFile($openedThroughDevServer ? $hotFile : '');
     }
 }

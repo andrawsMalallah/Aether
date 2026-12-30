@@ -18,7 +18,8 @@ class ListApplications
     {
         Gate::authorize('administerAny', OAuthClient::class);
 
-        $query = OAuthClient::query()->select(['id', 'name', 'logo_path', 'app_type', 'status', 'revoked']);
+        // The last four decide the owner's name and what can be done; none of them reaches the page.
+        $query = OAuthClient::query()->select(['id', 'name', 'logo_path', 'app_type', 'status', 'revoked', 'owner_type', 'owner_id', 'grant_types', 'secret']);
         $search = $filters['search'] ?? '';
         if ($search !== '') {
             // Treat SQL wildcard characters literally; client IDs match exactly.
@@ -41,6 +42,6 @@ class ListApplications
             $query->where('app_type', $filters['type']);
         }
 
-        return $query->orderBy('id')->paginate(12)->appends(array_filter($filters, fn (?string $value): bool => $value !== null && $value !== ''));
+        return $query->with('owner:id,name')->orderBy('id')->paginate(15)->appends(array_filter($filters, fn (?string $value): bool => $value !== null && $value !== ''));
     }
 }

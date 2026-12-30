@@ -19,7 +19,7 @@ class SessionController extends Controller
         $sessions = $action->handle($request->user(), $request->session()->getId());
         $sessions->through(fn (\stdClass $session): array => (new AccountSessionResource($session))->resolve($request));
 
-        return Inertia::render('account/Sessions', compact('sessions'));
+        return Inertia::render('security/Sessions', compact('sessions'));
     }
 
     public function revoke(RevokeSessionsRequest $request, RevokeSessions $action): RedirectResponse

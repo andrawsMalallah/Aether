@@ -29,7 +29,7 @@ it('issues thirty-day remember cookies through the real login while retaining th
     $guard = auth()->guard('web');
     expect(config('session.lifetime'))->toBe(120);
     $response = $this->post('/login', ['email' => $user->email, 'password' => 'password', 'remember' => '1'])
-        ->assertRedirect('/account');
+        ->assertRedirect('/overview');
     $cookie = $response->getCookie($guard->getRecallerName());
     expect($cookie)->not->toBeNull()
         ->and($cookie->getExpiresTime())->toBe(now()->addDays(30)->timestamp)
@@ -41,7 +41,7 @@ it('does not issue a remember cookie when remember me is unchecked', function ()
     Notification::fake();
     $user = User::factory()->create();
     $this->post('/login', ['email' => $user->email, 'password' => 'password'])
-        ->assertRedirect('/account')->assertCookieMissing(auth()->guard('web')->getRecallerName());
+        ->assertRedirect('/overview')->assertCookieMissing(auth()->guard('web')->getRecallerName());
 });
 
 it('retains recent sessions and expires idle database sessions without a remember cookie', function (int $idleMinutes, bool $authenticated): void {
@@ -56,7 +56,7 @@ it('retains recent sessions and expires idle database sessions without a remembe
     $store->start();
     app()->instance('session.store', $store);
     $freshGuard = app('auth')->createSessionDriver('web', config('auth.guards.web'));
-    $freshGuard->setRequest(Request::create('/account/profile'));
+    $freshGuard->setRequest(Request::create('/settings/profile'));
     expect($freshGuard->check())->toBe($authenticated);
     if ($authenticated) {
         expect($freshGuard->user()?->id)->toBe($user->id);
@@ -78,7 +78,7 @@ it('restores unexpired current and legacy remember cookies without rotating cred
     $this->travel($legacy ? 31 : 1)->days();
     Cookie::flushQueuedCookies();
     $freshGuard = sessionPolicyGuard();
-    $freshGuard->setRequest(Request::create('/account/profile', 'GET', [], [$cookie->getName() => $cookie->getValue()]));
+    $freshGuard->setRequest(Request::create('/settings/profile', 'GET', [], [$cookie->getName() => $cookie->getValue()]));
     expect($cookie->getExpiresTime())->toBeGreaterThan(now()->timestamp)
         ->and($freshGuard->user()?->id)->toBe($user->id)
         ->and($freshGuard->viaRemember())->toBeTrue()
@@ -99,6 +99,6 @@ it('preserves existing session revocation for thirty-day remembered sign-ins', f
     app(RevokeSessions::class)->handle($user, 'retained-current-session', null);
     expect(DB::table('sessions')->where('id', $sessionId)->exists())->toBeFalse();
     $freshGuard = sessionPolicyGuard();
-    $freshGuard->setRequest(Request::create('/account/profile', 'GET', [], [$cookie->getName() => $cookie->getValue()]));
+    $freshGuard->setRequest(Request::create('/settings/profile', 'GET', [], [$cookie->getName() => $cookie->getValue()]));
     expect($freshGuard->user())->toBeNull()->and($freshGuard->viaRemember())->toBeFalse();
 });

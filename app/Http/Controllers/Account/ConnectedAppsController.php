@@ -20,7 +20,7 @@ class ConnectedAppsController extends Controller
         $applications = $action->handle($request->user());
         $applications->through(fn (Consent $consent): array => (new ConnectedAppResource($consent))->resolve($request));
 
-        return Inertia::render('account/ConnectedApps', compact('applications'));
+        return Inertia::render('security/ConnectedApps', compact('applications'));
     }
 
     public function disconnect(DisconnectAppRequest $request, Consent $consent, DisconnectApp $action): RedirectResponse

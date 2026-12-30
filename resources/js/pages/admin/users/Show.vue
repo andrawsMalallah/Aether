@@ -18,7 +18,7 @@ defineProps({
 </script>
 
 <template>
-    <AppLayout :title="user.name" tabs="admin">
+    <AppLayout :title="user.name">
         <PagePanel title="Details">
             <FactList columns>
                 <FactItem label="User ID">{{ user.id }}</FactItem>

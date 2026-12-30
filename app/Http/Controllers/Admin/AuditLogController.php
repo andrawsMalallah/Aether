@@ -25,6 +25,6 @@ class AuditLogController extends Controller
             $events[$event->value] = $event->value;
         }
 
-        return Inertia::render('admin/Audit', compact('logs', 'filters', 'events'));
+        return Inertia::render('admin/audit/Index', compact('logs', 'filters', 'events'));
     }
 }

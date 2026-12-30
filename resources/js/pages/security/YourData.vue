@@ -7,8 +7,8 @@ import PagePanel from '../../components/PagePanel.vue';
 import PaginationNav from '../../components/PaginationNav.vue';
 import RecordItem from '../../components/RecordItem.vue';
 import StatusBadge from '../../components/StatusBadge.vue';
-import { firstMessage } from '../../composables/fieldError';
-import { friendlyDate } from '../../composables/friendlyDate';
+import { firstMessage } from '../../utils/fieldError';
+import { friendlyDate } from '../../utils/friendlyDate';
 import { route } from '../../routes';
 
 defineProps({ exports: { type: Object, required: true } });
@@ -22,7 +22,7 @@ function badgeStatus(dataExport) {
 </script>
 
 <template>
-    <AppLayout title="Your data" description="Download a copy of your Aether data, or delete your account." tabs="account">
+    <AppLayout title="Your data" description="Download a copy of your Aether data, or delete your account.">
         <PagePanel id="export-contents" title="What is included">
             <p>Your profile and settings, connected apps (also past ones), apps you registered, recent sessions and account history.</p>
             <p class="muted">Passwords, sign-in codes and pictures are left out. The file is personal, so keep it private.</p>

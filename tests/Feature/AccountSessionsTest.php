@@ -42,7 +42,7 @@ it('lists only recent owned sessions with safe metadata and protected row refere
     accountSessionFixture($this->owner, 'expired-private-session', ['last_activity' => now()->subMinutes(121)->timestamp]);
     accountSessionFixture(User::factory()->create(), 'foreign-private-session', ['ip_address' => '192.0.2.99']);
     $response = $this->get(route('account.sessions.index'))->assertOk()->assertHeader('Cache-Control', 'no-store, private')
-        ->assertInertia(fn (Assert $page) => $page->component('account/Sessions'));
+        ->assertInertia(fn (Assert $page) => $page->component('security/Sessions'));
     assertPageHas($response, 'Chrome on Windows', '192.0.2.14');
     assertPageLacks($response, '192.0.2.99', 'private-session-payload', 'other-private-session', 'expired-private-session', 'foreign-private-session', $this->currentSessionId);
     $rows = collect(inertiaProps($response)['sessions']['data']);

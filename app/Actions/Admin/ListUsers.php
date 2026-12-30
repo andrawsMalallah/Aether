@@ -16,7 +16,7 @@ class ListUsers
     public function handle(array $filters = []): LengthAwarePaginator
     {
         Gate::authorize('administerAny', User::class);
-        $query = User::query()->select(['id', 'name', 'email', 'email_verified_at', 'is_admin', 'is_developer', 'created_at']);
+        $query = User::query()->select(['id', 'name', 'email', 'email_verified_at', 'is_admin', 'is_developer', 'created_at', 'avatar_path']);
         $search = $filters['search'] ?? '';
         if ($search !== '') {
             // Search literal text, including SQL wildcard characters.
@@ -37,7 +37,7 @@ class ListUsers
             default => null,
         };
 
-        return $query->orderBy('id')->paginate(12)
+        return $query->orderBy('id')->paginate(15)
             ->appends(array_filter($filters, fn (?string $value): bool => $value !== null && $value !== ''));
     }
 }

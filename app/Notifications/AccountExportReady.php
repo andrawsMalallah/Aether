@@ -38,7 +38,7 @@ class AccountExportReady extends Notification implements ShouldBeEncrypted, Shou
         return (new MailMessage)->subject('Your Aether account export is ready')
             ->line('Your Aether data is ready. You have 24 hours to download it.')
             ->line('Sign in and confirm your password to download it.')
-            ->action('Review account exports', url('/account/export'))
+            ->action('Review account exports', url('/security/data'))
             ->line('Keep the file private. If you did not ask for it, change your password.');
     }
 }

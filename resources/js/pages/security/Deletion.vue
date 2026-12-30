@@ -10,7 +10,7 @@ defineProps({ administrator: Boolean, email: { type: String, required: true } })
 </script>
 
 <template>
-    <AppLayout title="Delete account" tabs="account">
+    <AppLayout title="Delete account">
         <AlertBox v-if="administrator" tone="warning">Administrators cannot delete their own account. Ask the Aether operator to help.</AlertBox>
         <PagePanel v-else title="What to know first" tone="danger">
             <h3>Before you delete</h3>

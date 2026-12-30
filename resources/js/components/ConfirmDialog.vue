@@ -1,9 +1,10 @@
 <script setup>
 import { computed, nextTick, ref, useId } from 'vue';
 import { useForm } from '@inertiajs/vue3';
+import AppIcon from './AppIcon.vue';
 import BaseButton from './BaseButton.vue';
 import TextField from './TextField.vue';
-import { firstMessage } from '../composables/fieldError';
+import { firstMessage } from '../utils/fieldError';
 
 /*
  * An action that asks first, in a dialog. With "phrase" that text must be typed: use it for actions
@@ -13,6 +14,8 @@ import { firstMessage } from '../composables/fieldError';
 const props = defineProps({
     title: { type: String, required: true },
     button: { type: String, required: true },
+    // A fuller name for the opening button, for screen readers, where many of them read the same.
+    label: { type: String, default: null },
     // Without an address the page sends its own form when "confirm" is emitted.
     action: { type: String, default: null },
     method: { type: String, default: 'post' },
@@ -21,6 +24,8 @@ const props = defineProps({
     phrase: { type: String, default: null },
     variant: { type: String, default: 'danger' },
     processing: Boolean,
+    // Opens from an icon button instead; "button" then names it in the tooltip, and "label" is required.
+    icon: { type: String, default: null },
 });
 const emit = defineEmits(['confirm']);
 
@@ -71,7 +76,10 @@ function submit() {
 
 <template>
     <div>
-        <BaseButton type="button" :variant="variant" :processing="processing" aria-haspopup="dialog" @click="show">{{ button }}</BaseButton>
+        <button v-if="icon" type="button" :class="['icon-button', 'tooltip-anchor', { 'icon-button--danger': variant === 'danger' }]" aria-haspopup="dialog" :aria-label="label" @click="show">
+            <AppIcon :name="icon" /><span class="tooltip" aria-hidden="true">{{ button }}</span>
+        </button>
+        <BaseButton v-else type="button" :variant="variant" :processing="processing" aria-haspopup="dialog" :aria-label="label" @click="show">{{ button }}</BaseButton>
         <!-- The browser keeps focus inside, closes on Escape and returns focus to the button. -->
         <dialog ref="dialog" class="dialog" :aria-labelledby="titleId" @close="open = false" @pointerdown.self="close">
             <form v-if="open" class="dialog__body stack" @submit.prevent="submit">

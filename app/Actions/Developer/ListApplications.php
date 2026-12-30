@@ -17,7 +17,8 @@ class ListApplications
         return OAuthClient::query()
             ->where('owner_type', $user->getMorphClass())->where('owner_id', $user->getKey())
             ->where('revoked', false)
-            ->select(['id', 'name', 'logo_path', 'app_type', 'status', 'revoked'])
+            // The owner, secret and grant columns are read by the policy that decides the card buttons.
+            ->select(['id', 'name', 'logo_path', 'app_type', 'status', 'revoked', 'owner_type', 'owner_id', 'secret', 'grant_types'])
             ->orderBy('id')->paginate(12);
     }
 }

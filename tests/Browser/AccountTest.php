@@ -18,23 +18,50 @@ beforeEach(function (): void {
 it('keeps two-factor authentication and sessions in separate cards', function (): void {
     config(['session.driver' => 'database', 'session.connection' => null, 'session.table' => 'sessions']);
 
-    openStill('/account')->assertCount('[aria-labelledby="two-factor-title"] .button', 1)
+    openStill('/overview')->assertCount('[aria-labelledby="two-factor-title"] .button', 1)
         ->assertSeeIn('[aria-labelledby="two-factor-title"]', 'Turn on')
-        ->click('[aria-labelledby="sessions-title"] .button')->assertPathIs('/account/sessions')->assertSee('Active sessions')->assertNoSmoke();
+        ->click('[aria-labelledby="sessions-title"] .button')->assertPathIs('/security/sessions')->assertSee('Devices signed in to your account')->assertNoSmoke();
 });
 
 it('saves the name and keeps showing it', function (): void {
-    openStill('/account/profile')->fill('name', 'Maya Nasser')->press('Save profile')
+    openStill('/settings/profile')->fill('name', 'Maya Nasser')->press('Save profile')
         ->assertSee('Your profile has been updated.')->assertValue('name', 'Maya Nasser')->assertNoSmoke();
 
     expect($this->user->fresh()->name)->toBe('Maya Nasser');
 });
 
-it('shows a chosen photo before it is saved', function (): void {
-    $page = openStill('/account/profile')->assertMissing('.image-upload canvas');
-    $page->attach('avatar', realpath(base_path('public/favicon.ico')))->assertVisible('.image-upload canvas.avatar')->assertNoSmoke();
+it('sets the photo to the right of the fields, and shows a chosen one before it is saved', function (int $width, bool $beside): void {
+    $place = $beside ? 'fields.right < photo.left && photo.top < fields.bottom && photo.bottom > fields.top' : 'photo.bottom <= fields.top';
+    $layout = "(() => { const photo = document.querySelector('.profile-split__photo .avatar:not([hidden])').getBoundingClientRect(); const fields = document.querySelector('.profile-split__fields').getBoundingClientRect(); return {$place}; })()";
+
+    $page = openStill('/settings/profile')->resize($width, 900)->assertMissing('.profile-split canvas')
+        // Initials stand in until there is a photo.
+        ->assertVisible('.profile-split__photo .avatar--initials')->assertPresent('.profile-split__fields input[name="avatar"]')
+        ->assertPresent('.profile-split__fields input[name="name"]')->assertPresent('.profile-split__actions button[type="submit"]')->assertScript($layout);
+    // The line between the two sides runs from the top of the name box to the bottom of the file box.
+    if ($beside) {
+        $page->assertScript("(() => { const side = document.querySelector('.profile-split__photo'); const line = getComputedStyle(side, '::before'); const start = side.getBoundingClientRect().top + parseFloat(line.top); const box = (name) => document.querySelector('.profile-split input[name=' + name + ']').getBoundingClientRect(); return Math.abs(start - box('name').top) <= 2 && Math.abs(start + parseFloat(line.height) - box('avatar').bottom) <= 2; })()");
+    }
+    $page->attach('avatar', realpath(base_path('public/favicon.ico')))->assertVisible('.profile-split__photo canvas.avatar')
+        ->assertMissing('.profile-split__photo .avatar--initials')->assertScript($layout)
+        ->assertScript('document.documentElement.scrollWidth <= document.documentElement.clientWidth')->assertNoSmoke();
 
     expect($this->user->fresh()->avatar_path)->toBeNull();
+})->with([[1280, true], [375, false]]);
+
+it('gives each connected app a card of its own', function (): void {
+    foreach (['Notes', 'Calendar'] as $name) {
+        $client = oauthClientFixture(User::factory()->create(), true);
+        $client->forceFill(['name' => $name])->save();
+        Consent::create(['user_id' => $this->user->id, 'client_id' => $client->id, 'scopes' => ['openid'], 'granted_at' => now()]);
+    }
+
+    openStill('/security/connected-apps')->assertCount('.records--cards > .panel', 2)->assertMissing('.panel .record')
+        ->assertScript("(() => { const [first, second] = [...document.querySelectorAll('.records--cards > .panel')]; return second.getBoundingClientRect().top - first.getBoundingClientRect().bottom >= 11 && [first, second].every((card) => parseFloat(getComputedStyle(card).borderBottomWidth) > 0); })()")
+        // Each is a slim row: the button stands at the far side of the name, halfway down the card.
+        ->resize(1280, 800)->assertScript("[...document.querySelectorAll('.records--cards > .panel')].every((card) => { const edge = card.getBoundingClientRect(); const middle = edge.top + edge.height / 2; const name = card.querySelector('.record__title').getBoundingClientRect(); const button = card.querySelector('button[aria-haspopup]').getBoundingClientRect(); return edge.height <= 110 && button.left >= name.right && button.top < middle && button.bottom > middle; })")
+        ->assertSee('Sign you in')->assertSee('Today at')->resize(320, 800)->assertScript('document.documentElement.scrollWidth <= document.documentElement.clientWidth')
+        ->assertNoSmoke();
 });
 
 it('describes every state of an export', function (): void {
@@ -43,7 +70,7 @@ it('describes every state of an export', function (): void {
             'expires_at' => $status === 'Expired' ? now()->subDay() : now()->addDay(), 'completed_at' => $status === 'Ready' ? now() : null]);
     }
 
-    openStill('/account/export')->assertSee('Being prepared. We will email you when it is ready.')
+    openStill('/security/data')->assertSee('Being prepared. We will email you when it is ready.')
         ->assertSee('Ready. Available until')->assertSee('You can ask again one hour after this request.')
         ->assertSee('This file is no longer available.')
         // Only the finished one can be downloaded.
@@ -57,7 +84,7 @@ it('keeps the badge beside the title and the download at the left on a phone', f
             'expires_at' => now()->addDay(), 'completed_at' => $status === 'Ready' ? now() : null]);
     }
 
-    openStill('/account/export')->resize($width, 800)->assertCount('.record', 2)
+    openStill('/security/data')->resize($width, 800)->assertCount('.record', 2)
         // The badge's middle lies within the height of the title text.
         ->assertScript("[...document.querySelectorAll('.record__title')].every((title) => { const text = title.firstElementChild.getBoundingClientRect(); const badge = title.querySelector('.badge').getBoundingClientRect(); const middle = (badge.top + badge.bottom) / 2; return badge.left >= text.right && middle > text.top && middle < text.bottom; })")
         ->assertScript("(() => { const side = document.querySelector('.record__side'); return Math.round(side.firstElementChild.getBoundingClientRect().left) === Math.round(side.closest('.record').getBoundingClientRect().left); })()")
@@ -69,16 +96,16 @@ it('disconnects an app that is no longer available', function (): void {
     $client->forceFill(['name' => 'Notes', 'revoked' => true])->save();
     $consent = Consent::create(['user_id' => $this->user->id, 'client_id' => $client->id, 'scopes' => ['openid'], 'granted_at' => now()]);
 
-    $page = openStill('/account/connected-apps')->assertSee('Notes')
+    $page = openStill('/security/connected-apps')->assertSee('Notes')
         ->assertSee('Today at')->assertDontSee('You cannot sign in with this app right now.')
         ->click('.badge-note__button')->assertSee('You cannot sign in with this app right now. You can still disconnect it.')
-        ->press('Disconnect app')->assertSee('Disconnect Notes?')->assertScript('document.activeElement.name', 'confirm')
+        ->click('[aria-label="Disconnect Notes"]')->assertSee('Disconnect Notes?')->assertScript('document.activeElement.name', 'confirm')
         // The wrong text keeps the button off, also when Enter is pressed.
         ->type('confirm', 'notes')->keys('confirm', 'Enter')->assertScript('document.querySelector(".dialog [type=submit]").disabled')
-        ->keys('confirm', 'Escape')->assertDontSee('Disconnect Notes?')->assertScript('document.activeElement.textContent.trim()', 'Disconnect app');
+        ->keys('confirm', 'Escape')->assertDontSee('Disconnect Notes?')->assertScript('document.activeElement.textContent.trim()', 'Disconnect');
     expect($consent->fresh()->revoked_at)->toBeNull();
 
-    $page->press('Disconnect app')->assertValue('confirm', '')->type('confirm', 'Notes')->click('.dialog [type=submit]')
+    $page->click('[aria-label="Disconnect Notes"]')->assertValue('confirm', '')->type('confirm', 'Notes')->click('.dialog [type=submit]')
         ->assertSee('No connected apps yet.')->assertNoSmoke();
 
     expect($consent->fresh()->revoked_at)->not->toBeNull();
@@ -90,10 +117,10 @@ it('revokes another session but offers no such button for this one', function ()
         'user_agent' => 'Mozilla/5.0 (Windows NT 10.0) Chrome/130.0', 'payload' => '', 'last_activity' => now()->timestamp]);
 
     // Sessions stored in the database start empty: the list opens, the first attempt asks for the password.
-    openStill('/account/sessions')->assertSee('192.0.2.14')->assertCount('.record button', 1)
+    openStill('/security/sessions')->assertSee('192.0.2.14')->assertCount('.record button', 1)
         ->press('Revoke session')->assertSee('Revoke this session?')->click('.dialog [type=submit]')
         ->assertSee('Confirm your password')->fill('password', 'password')->press('Continue')
-        ->assertPathIs('/account/sessions')->assertSee('Nothing has changed yet')->assertSee('192.0.2.14')
+        ->assertPathIs('/security/sessions')->assertSee('Nothing has changed yet')->assertSee('192.0.2.14')
         ->press('Revoke session')->click('.dialog [type=submit]')
         ->assertDontSee('192.0.2.14')->assertNoSmoke();
 
@@ -103,7 +130,7 @@ it('revokes another session but offers no such button for this one', function ()
 it('does not offer deletion to an administrator', function (): void {
     $this->user->forceFill(['is_admin' => true])->save();
 
-    openStill('/account/deletion')->assertSee('Administrators cannot delete their own account.')
+    openStill('/security/delete-account')->assertSee('Administrators cannot delete their own account.')
         ->assertMissing('.panel form')->assertDontSee('What happens next')->assertNoSmoke();
 });
 

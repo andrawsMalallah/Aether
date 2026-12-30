@@ -26,14 +26,14 @@ it('alerts once after successful login and issues an encrypted secure fixed-expi
     $response = $this->withHeader('User-Agent', 'Mozilla/5.0 (Windows NT 10.0) Chrome/130.0')
         ->withServerVariables(['REMOTE_ADDR' => '192.0.2.10'])
         ->post('/login', ['email' => $this->owner->email, 'password' => 'password']);
-    $response->assertRedirect('/account')->assertCookie($this->browserCookie, (string) now()->addDays(90)->timestamp);
+    $response->assertRedirect('/overview')->assertCookie($this->browserCookie, (string) now()->addDays(90)->timestamp);
     Notification::assertSentToTimes($this->owner, NewBrowserSignIn::class, 1);
     Notification::assertSentTo($this->owner, NewBrowserSignIn::class, function (NewBrowserSignIn $notification): bool {
         $mail = $notification->toMail($this->owner);
         expect($notification->browser)->toBe('Chrome on Windows')
             ->and($notification->ipAddress)->toBe('192.0.2.10')
             ->and($notification->signedInAt)->toBe(FriendlyDate::inUtc(now()))
-            ->and($mail->actionUrl)->toBe(url('/account/sessions'))
+            ->and($mail->actionUrl)->toBe(url('/security/sessions'))
             ->and($notification->afterCommit)->toBeTrue();
 
         return true;
@@ -49,7 +49,7 @@ it('does not alert for recognized browser even after an IP change or extend its 
     $expires = (string) now()->addDays(30)->timestamp;
     $this->withCookie($this->browserCookie, $expires)->withServerVariables(['REMOTE_ADDR' => '192.0.2.20'])
         ->post('/login', ['email' => $this->owner->email, 'password' => 'password'])
-        ->assertRedirect('/account')->assertCookieMissing($this->browserCookie);
+        ->assertRedirect('/overview')->assertCookieMissing($this->browserCookie);
     Notification::assertNothingSent();
 });
 
@@ -64,14 +64,14 @@ it('alerts again for expired malformed or tampered recognition', function (strin
     } else {
         $this->withCookie($this->browserCookie, $value);
     }
-    $this->post('/login', ['email' => $this->owner->email, 'password' => 'password'])->assertRedirect('/account');
+    $this->post('/login', ['email' => $this->owner->email, 'password' => 'password'])->assertRedirect('/overview');
     Notification::assertSentToTimes($this->owner, NewBrowserSignIn::class, 1);
 })->with(['expired', 'future', 'tampered', 'malformed']);
 
 it('does not recognize another account from this accounts cookie', function (): void {
     $other = User::factory()->create();
     $this->withCookie($this->browserCookie, (string) now()->addDays(30)->timestamp)
-        ->post('/login', ['email' => $other->email, 'password' => 'password'])->assertRedirect('/account');
+        ->post('/login', ['email' => $other->email, 'password' => 'password'])->assertRedirect('/overview');
     Notification::assertSentToTimes($other, NewBrowserSignIn::class, 1);
     Notification::assertNotSentTo($this->owner, NewBrowserSignIn::class);
 });
@@ -85,7 +85,7 @@ it('rejects an encrypted marker copied to another accounts cookie name', functio
     $other = User::factory()->create();
     $otherCookie = 'aether_browser_'.hash('sha256', (string) $other->id);
     $this->withUnencryptedCookie($otherCookie, $encrypted)
-        ->post('/login', ['email' => $other->email, 'password' => 'password'])->assertRedirect('/account');
+        ->post('/login', ['email' => $other->email, 'password' => 'password'])->assertRedirect('/overview');
     Notification::assertSentToTimes($other, NewBrowserSignIn::class, 1);
 });
 
@@ -97,7 +97,7 @@ it('retains recognition through logout and still requires the password', functio
     $this->withUnencryptedCookie($this->browserCookie, $encrypted);
     $this->post('/login', ['email' => $this->owner->email, 'password' => 'wrong'])->assertSessionHasErrors('email');
     $this->assertGuest();
-    $this->post('/login', ['email' => $this->owner->email, 'password' => 'password'])->assertRedirect('/account');
+    $this->post('/login', ['email' => $this->owner->email, 'password' => 'password'])->assertRedirect('/overview');
     Notification::assertSentToTimes($this->owner, NewBrowserSignIn::class, 1);
 });
 
@@ -118,7 +118,7 @@ it('waits until the second factor succeeds before sending or recognizing', funct
     Notification::assertNothingSent();
     $this->assertGuest();
     $this->post('/two-factor-challenge', ['recovery_code' => $this->owner->recoveryCodes()[0]])
-        ->assertRedirect('/account')->assertCookie($this->browserCookie);
+        ->assertRedirect('/overview')->assertCookie($this->browserCookie);
     Notification::assertSentToTimes($this->owner, NewBrowserSignIn::class, 1);
     $this->assertAuthenticatedAs($this->owner);
 });
@@ -126,7 +126,7 @@ it('waits until the second factor succeeds before sending or recognizing', funct
 it('ignores remembered-session restoration and programmatic logins', function (): void {
     event(new Login('web', $this->owner, true));
     event(new Login('other', $this->owner, false));
-    $this->actingAs($this->owner)->get('/account/profile')->assertOk();
+    $this->actingAs($this->owner)->get('/settings/profile')->assertOk();
     Notification::assertNothingSent();
 });
 
@@ -143,7 +143,7 @@ it('does not alert when a remember cookie restores the user on the login POST it
 it('queues encrypted mail instead of delivering in the login request', function (): void {
     Notification::swap(new ChannelManager(app()));
     Queue::fake();
-    $this->post('/login', ['email' => $this->owner->email, 'password' => 'password'])->assertRedirect('/account');
+    $this->post('/login', ['email' => $this->owner->email, 'password' => 'password'])->assertRedirect('/overview');
     Queue::assertPushed(SendQueuedNotifications::class, function (SendQueuedNotifications $job): bool {
         return $job->notification instanceof NewBrowserSignIn
             && $job->notification instanceof ShouldBeEncrypted && $job->shouldBeEncrypted && $job->afterCommit;
@@ -159,6 +159,6 @@ it('renders the queued mail through the real channel without exposing recognitio
     expect($messages)->toHaveCount(1);
     $mail = $messages->first()->getOriginalMessage();
     expect($mail->getSubject())->toBe('New browser sign-in to Aether')
-        ->and($mail->getHtmlBody())->toContain('Firefox on Linux', '192.0.2.40', '2026-10-18 12:00:00 UTC', '/account/sessions')
+        ->and($mail->getHtmlBody())->toContain('Firefox on Linux', '192.0.2.40', '2026-10-18 12:00:00 UTC', '/security/sessions')
         ->not->toContain('aether_browser_', 'remember_token', 'two_factor_secret');
 });

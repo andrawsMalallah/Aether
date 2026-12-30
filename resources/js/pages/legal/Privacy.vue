@@ -31,7 +31,7 @@ import { route } from '../../routes';
 
         <section class="panel stack">
             <h2>Your account controls</h2>
-            <p>After signing in, you can update your <Link :href="route('account.profile')">profile</Link>, review <Link :href="route('account.security')">security settings</Link>, request an <Link :href="route('account.export.index')">account export</Link>, and request account deletion from your profile. Some actions require email verification or a recent password confirmation.</p>
+            <p>After signing in, you can update your <Link :href="route('account.profile')">profile</Link>, manage <Link :href="route('account.security')">two-factor authentication</Link>, request an <Link :href="route('account.export.index')">account export</Link>, and request account deletion from your profile. Some actions require email verification or a recent password confirmation.</p>
             <p>Deletion follows the confirmation process and grace period shown in the account interface. It does not automatically remove records held by connected applications, messages already delivered, or backup copies. Security and audit records may remain with identifying account details removed during finalization.</p>
         </section>
 

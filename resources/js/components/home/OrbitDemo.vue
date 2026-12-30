@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import BaseButton from '../BaseButton.vue';
-import { prefersReducedMotion } from '../../composables/useReducedMotion';
+import { prefersReducedMotion } from '../../utils/prefersReducedMotion';
 
 // Example apps circling the account. Nothing here is real and nothing is sent anywhere.
 const apps = reactive([
@@ -122,7 +122,7 @@ onBeforeUnmount(() => {
     </div>
     <div class="inspector" aria-live="polite">
         <div><b>{{ selected.name }}</b><span>{{ access }}</span></div>
-        <BaseButton type="button" variant="secondary" size="small" @click="toggle">{{ selected.connected ? 'Disconnect' : 'Connect again' }}</BaseButton>
+        <BaseButton type="button" variant="secondary" @click="toggle">{{ selected.connected ? 'Disconnect' : 'Connect again' }}</BaseButton>
     </div>
     <p class="orbit__note">Try it: choose an app, then disconnect it. Apps shown are examples.</p>
 </template>

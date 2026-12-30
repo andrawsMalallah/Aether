@@ -24,7 +24,7 @@ it('lists and filters the new security and token audit events without extra stor
         AuditLog::create(['user_id' => $this->admin->id, 'event' => $event]);
     }
     $this->actingAs($this->admin)->get('/admin/audit?event=token.refreshed')->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->component('admin/Audit')
+        ->assertInertia(fn (Assert $page) => $page->component('admin/audit/Index')
             ->where('logs.total', 1)->where('logs.data.0.event', 'token.refreshed')
             ->where('events', fn ($events): bool => collect($events)->keys()->all() === array_column(OAuthAuditEvent::cases(), 'value')));
 });
@@ -87,16 +87,16 @@ it('paginates newest first with a stable id tie break and preserves only validat
     // PostgreSQL sequences survive rolled-back tests; never assume this fixture starts at ID 1.
     AuditLog::create(['event' => OAuthAuditEvent::ClientUpdated]);
     $identifiers = [];
-    for ($number = 0; $number < 13; $number++) {
+    for ($number = 0; $number < 16; $number++) {
         $log = new AuditLog(['user_id' => $this->admin->id, 'event' => OAuthAuditEvent::ClientSuspended]);
         $log->created_at = '2026-10-15 10:00:00';
         $log->save();
         $identifiers[] = $log->id;
     }
-    $newestIdentifier = $identifiers[12];
+    $newestIdentifier = $identifiers[15];
     $oldestIdentifier = $identifiers[0];
     $response = $this->actingAs($this->admin)->get('/admin/audit?event=client.suspended&actor='.$this->admin->id.'&unrelated=discard')->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->where('logs.total', 13)->has('logs.data', 12)->where('logs.data.0.id', $newestIdentifier));
+        ->assertInertia(fn (Assert $page) => $page->where('logs.total', 16)->has('logs.data', 15)->where('logs.data.0.id', $newestIdentifier));
     parse_str(parse_url(inertiaProps($response)['logs']['next_page_url'], PHP_URL_QUERY), $query);
     expect($query)->toBe(['event' => 'client.suspended', 'actor' => (string) $this->admin->id, 'page' => '2']);
     $this->get('/admin/audit?event=client.suspended&page=2')->assertOk()
@@ -124,7 +124,7 @@ it('eager loads only display fields with a bounded number of queries', function 
 it('rejects invalid audit filters without scalar input errors or redirect loops', function (array $filters, string $field): void {
     $this->actingAs($this->admin)->get('/admin/audit?'.http_build_query($filters))->assertRedirect(route('admin.audit.index'));
     $page = $this->get('/admin/audit')->assertOk();
-    expect(inertiaPage($page)['component'])->toBe('admin/Audit')->and(inertiaProps($page)['errors'])->toHaveKey($field);
+    expect(inertiaPage($page)['component'])->toBe('admin/audit/Index')->and(inertiaProps($page)['errors'])->toHaveKey($field);
 })->with([
     'event array' => [['event' => ['client.suspended']], 'event'],
     'unknown event' => [['event' => 'not-recorded'], 'event'],

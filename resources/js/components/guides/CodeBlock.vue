@@ -1,9 +1,13 @@
 <script setup>
-import { copyText } from '../../composables/useCopy';
+import CopyButton from '../CopyButton.vue';
 
 defineProps({ code: { type: String, required: true } });
 </script>
 
 <template>
-    <pre class="code code--copyable"><code>{{ code }}</code><button type="button" class="code__copy" @click="copyText(code)">Copy</button></pre>
+    <!-- The button sits beside the code, not inside it: the code box scrolls and would cut its tooltip off. -->
+    <div class="code-block">
+        <pre class="code code--copyable"><code>{{ code }}</code></pre>
+        <CopyButton class="code-block__copy" :value="code" label="Copy code" />
+    </div>
 </template>

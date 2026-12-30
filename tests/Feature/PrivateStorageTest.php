@@ -65,11 +65,11 @@ it('uses the selected private disk for export generation download duplicate deli
 
 it('stores replaces and streams avatars and retains previous logos on the private disk', function (): void {
     $this->actingAs($this->owner);
-    $this->put('/account/profile', ['name' => 'Owner', 'avatar' => UploadedFile::fake()->image('avatar.png')])->assertRedirect();
+    $this->put('/settings/profile', ['name' => 'Owner', 'avatar' => UploadedFile::fake()->image('avatar.png')])->assertRedirect();
     $old = $this->owner->fresh()->avatar_path;
-    $this->put('/account/profile', ['name' => 'Owner', 'avatar' => UploadedFile::fake()->image('replacement.png')])->assertRedirect();
+    $this->put('/settings/profile', ['name' => 'Owner', 'avatar' => UploadedFile::fake()->image('replacement.png')])->assertRedirect();
     PrivateStorage::disk()->assertMissing($old);
-    $response = $this->get('/account/avatar')->assertOk();
+    $response = $this->get('/settings/avatar')->assertOk();
     expect($response->streamedContent())->not->toBeEmpty();
     $this->owner->forceFill(['is_developer' => true])->save();
     $this->actingAs($this->owner->fresh());

@@ -29,6 +29,12 @@ class OAuthClientPolicy
         return $this->administer($user, $client) && $client->available();
     }
 
+    /** Deleting is final, so it covers only what a developer could have deleted themselves. */
+    public function deleteAsAdministrator(User $user, OAuthClient $client): bool
+    {
+        return $this->administer($user, $client) && ! $client->revoked && $client->supportsDeveloperManagement();
+    }
+
     public function restore(User $user, OAuthClient $client): bool
     {
         return $this->administer($user, $client) && ! $client->revoked && $client->status === OAuthClientStatus::Suspended;

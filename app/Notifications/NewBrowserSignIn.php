@@ -35,7 +35,7 @@ class NewBrowserSignIn extends Notification implements ShouldBeEncrypted, Should
             ->line('IP address: '.$this->ipAddress)
             ->line('Time: '.$this->signedInAt)
             ->line('Was this you? If so, no action is needed. Browser and device details are estimates.')
-            ->action('Review active sessions', url('/account/sessions'))
+            ->action('Review active sessions', url('/security/sessions'))
             ->line('If this was not you, reset your password and revoke unfamiliar sessions.');
     }
 }

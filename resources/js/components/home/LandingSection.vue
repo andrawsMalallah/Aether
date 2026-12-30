@@ -1,6 +1,6 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref } from 'vue';
-import { prefersReducedMotion } from '../../composables/useReducedMotion';
+import { prefersReducedMotion } from '../../utils/prefersReducedMotion';
 
 // A section of the home page that fades in when it is scrolled into view.
 defineProps({

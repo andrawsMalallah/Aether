@@ -16,7 +16,7 @@ defineProps({ sessions: { type: Object, required: true } });
 </script>
 
 <template>
-    <AppLayout title="Active sessions" description="Devices signed in to your account. Device names are our best guess." tabs="account">
+    <AppLayout title="Sessions" description="Devices signed in to your account. Device names are our best guess.">
         <AlertBox>Revoking a session signs that device out of Aether, but not out of your connected apps. Your other devices may be asked to sign in again sooner.</AlertBox>
 
         <EmptyState v-if="sessions.data.length === 0">No sessions to show yet. Refresh the page.</EmptyState>

@@ -1,6 +1,6 @@
 /* ---------- Landing hero ---------- */
 .sky--hero {
-    margin-top: -4.6rem;
+    margin-top: -4.85rem;
 }
 
 /*
@@ -9,12 +9,12 @@
  */
 @media (max-width: 780px) {
     .sky--hero {
-        margin-top: calc(-0.75rem - var(--header-height, 3.525rem));
+        margin-top: calc(-0.75rem - var(--header-height, 3.75rem));
     }
 
-    /* 3.525rem is the closed bar: only what the open menu adds moves the text. */
+    /* 3.75rem is the closed bar: only what the open menu adds moves the text. */
     .sky--hero .hero {
-        padding-top: calc(clamp(7.5rem, 16vh, 10rem) + var(--header-height, 3.525rem) - 3.525rem);
+        padding-top: calc(clamp(7.5rem, 16vh, 10rem) + var(--header-height, 3.75rem) - 3.75rem);
     }
 }
 
@@ -36,7 +36,7 @@
 }
 
 .hero h1 {
-    font-size: clamp(2.9rem, 8.4vw, 6rem);
+    font-size: clamp(2.5rem, 6.2vw, 4.75rem);
     letter-spacing: -0.04em;
     line-height: 1;
     animation: rise 1s var(--ease) both;
@@ -208,7 +208,7 @@
 
 .landing-section > header h2,
 .closing h2 {
-    font-size: clamp(2.1rem, 5vw, 3.6rem);
+    font-size: clamp(1.875rem, 4vw, 2.75rem);
     letter-spacing: -0.03em;
     line-height: 1.05;
 }
@@ -260,7 +260,7 @@
 
 .story__step h3 {
     margin-bottom: 0.35rem;
-    font-size: 1.35rem;
+    font-size: 1.25rem;
 }
 
 .story__step p {
@@ -489,23 +489,8 @@
     background: var(--integrate-side);
 }
 
-/* The shared copy button is drawn for dark code blocks, so here it takes the theme colours and no outline. */
-.integrate__top .code__copy {
-    position: static;
-    display: grid;
-    flex: none;
-    place-items: center;
-    width: 2.125rem;
-    height: 2.125rem;
-    margin-right: 0.75rem;
-    padding: 0;
-    border: 0;
-    border-radius: var(--radius-small);
-    color: var(--ink);
-}
-
-.integrate__top .code__copy:hover {
-    background: color-mix(in srgb, var(--ink) 7%, transparent);
+.integrate__copy {
+    margin-right: 0.5rem;
 }
 
 /* Room for the longest list, so the panel keeps its height from one kind to the next. */

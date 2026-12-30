@@ -39,6 +39,8 @@
     --radius-pill: 999px;
     --shadow: 0 1px 2px rgb(14 26 46 / 0.06), 0 18px 44px -22px rgb(14 26 46 / 0.28);
     --shadow-raised: 0 2px 4px rgb(14 26 46 / 0.08), 0 28px 60px -24px rgb(14 26 46 / 0.4);
+    /* Lifts a card off a white page. Dark cards are already lighter than their page. */
+    --shadow-card: 0 1px 3px rgb(14 26 46 / 0.08), 0 8px 20px -8px rgb(14 26 46 / 0.16);
     --ease: cubic-bezier(0.16, 1, 0.3, 1);
     /* The top bar and the content of every page, so their edges line up. */
     --width-page: min(960px, calc(100% - 2rem));
@@ -77,6 +79,7 @@
 
     --shadow: 0 24px 60px -26px rgb(0 0 0 / 0.75);
     --shadow-raised: 0 30px 70px -24px rgb(0 0 0 / 0.85);
+    --shadow-card: none;
 
     color-scheme: dark;
 }

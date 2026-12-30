@@ -83,13 +83,13 @@ class HandleInertiaRequests extends Middleware
         return true;
     }
 
-    /** @return array{name: string, canAccessAdministration: bool}|null */
+    /** @return array{name: string, avatarUrl: string|null, canAccessAdministration: bool}|null */
     private function sharedUser(Request $request): ?array
     {
         $user = $request->user();
 
         return $user instanceof User
-            ? ['name' => $user->name, 'canAccessAdministration' => $user->canAccessAdministration()] : null;
+            ? ['name' => $user->name, 'avatarUrl' => $user->avatarUrl(), 'canAccessAdministration' => $user->canAccessAdministration()] : null;
     }
 
     /** A page, its data, or the answer that sends the browser to a full page load. */

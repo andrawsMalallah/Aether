@@ -61,12 +61,12 @@ it('treats search wildcard characters and injection as literal data and escapes 
 
 it('preserves only validated filters across pages and applying filters resets the page', function (): void {
     $owner = User::factory()->create();
-    for ($number = 0; $number < 13; $number++) {
+    for ($number = 0; $number < 16; $number++) {
         $client = oauthClientFixture($owner, true);
         $client->forceFill(['name' => 'Page fixture '.$number])->save();
     }
     $response = $this->actingAs(administratorFixture())->get('/admin/apps?search=Page&status=live&type=web&unrelated=discard')->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->where('applications.total', 13)->has('applications.data', 12));
+        ->assertInertia(fn (Assert $page) => $page->where('applications.total', 16)->has('applications.data', 15));
     parse_str(parse_url(inertiaProps($response)['applications']['next_page_url'], PHP_URL_QUERY), $query);
     expect($query)->toBe(['search' => 'Page', 'status' => 'live', 'type' => 'web', 'page' => '2']);
     $this->get('/admin/apps?search=Page&status=live&type=web&page=2')->assertOk()
@@ -201,14 +201,6 @@ it('rolls back status revocations and audit if suspension cleanup fails', functi
     expect($client->fresh()->status)->toBe(OAuthClientStatus::Live)->and(AuditLog::count())->toBe(0);
 });
 
-function administratorFixture(): User
-{
-    return User::factory()->create([
-        'is_admin' => true, 'two_factor_secret' => Crypt::encryptString('test-only-totp-secret'),
-        'two_factor_confirmed_at' => now(),
-    ]);
-}
-
 it('requires verified admin access and confirmed two factor authentication on every admin route', function (): void {
     $client = oauthClientFixture(User::factory()->create(), true);
     $paths = ['/admin/apps', '/admin/apps/'.$client->id];
@@ -240,13 +232,13 @@ it('paginates all owners applications and renders safe admin details without con
     $admin = administratorFixture();
     $client = oauthClientFixture(User::factory()->create(), true);
     $client->forceFill(['name' => '<script>unsafe</script>'])->save();
-    for ($number = 0; $number < 12; $number++) {
+    for ($number = 0; $number < 15; $number++) {
         oauthClientFixture(User::factory()->create(), true);
     }
     $encrypted = Crypt::encryptString($client->plainSecret);
     $this->actingAs($admin)->withSession(['developer.credentials.'.$client->id => $encrypted])
         ->get('/admin/apps')->assertOk()->assertHeader('Cache-Control', 'no-store, private')
-        ->assertInertia(fn (Assert $page) => $page->has('applications.data', 12)->where('applications.total', 13));
+        ->assertInertia(fn (Assert $page) => $page->has('applications.data', 15)->where('applications.total', 16));
     $this->get('/admin/apps?page=2')->assertOk()->assertInertia(fn (Assert $page) => $page->has('applications.data', 1));
     $details = $this->get('/admin/apps/'.$client->id)->assertOk()->assertHeader('Cache-Control', 'no-store, private')
         ->assertDontSee('<script>unsafe</script>', false)

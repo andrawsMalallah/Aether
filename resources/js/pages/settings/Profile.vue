@@ -8,7 +8,8 @@ import FileField from '../../components/FileField.vue';
 import ImagePreview from '../../components/ImagePreview.vue';
 import PagePanel from '../../components/PagePanel.vue';
 import TextField from '../../components/TextField.vue';
-import { preparePicture } from '../../composables/preparePicture';
+import { initials } from '../../utils/initials';
+import { preparePicture } from '../../utils/preparePicture';
 import { route } from '../../routes';
 
 const props = defineProps({ user: { type: Object, required: true } });
@@ -48,17 +49,22 @@ function changePassword() {
 </script>
 
 <template>
-    <AppLayout title="Profile" description="Manage your profile and sign-in details." tabs="account">
+    <AppLayout title="Profile" description="Manage your profile and sign-in details.">
         <PagePanel id="profile" title="Profile">
-            <form class="stack" @submit.prevent="saveProfile">
-                <TextField v-model="profileForm.name" name="name" label="Name" autocomplete="name" required maxlength="255" :error="profileForm.errors.name" />
-                <div class="image-upload">
+            <form class="profile-split" @submit.prevent="saveProfile">
+                <div class="profile-split__photo">
                     <ImagePreview :file="profileForm.avatar" label="Preview of your new profile photo" picture-class="avatar">
-                        <img v-if="user.avatar_url" class="avatar" :src="user.avatar_url" alt="Your current profile photo" width="80" height="80">
+                        <img v-if="user.avatar_url" class="avatar" :src="user.avatar_url" alt="Your current profile photo" width="144" height="144">
+                        <span v-else class="avatar avatar--initials" aria-hidden="true">{{ initials(user.name) }}</span>
                     </ImagePreview>
+                </div>
+                <div class="profile-split__fields stack">
+                    <TextField v-model="profileForm.name" name="name" label="Name" autocomplete="name" required maxlength="255" :error="profileForm.errors.name" />
                     <FileField :key="fileInputKey" v-model="profileForm.avatar" name="avatar" label="Profile photo" accept="image/jpeg,image/png,image/webp" :error="profileForm.errors.avatar" />
                 </div>
-                <BaseButton :processing="profileForm.processing">Save profile</BaseButton>
+                <div class="profile-split__actions">
+                    <BaseButton :processing="profileForm.processing">Save profile</BaseButton>
+                </div>
             </form>
         </PagePanel>
 

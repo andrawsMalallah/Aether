@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue';
-import { completeDate, friendlyDate } from '../composables/friendlyDate';
+import { completeDate, friendlyDate } from '../utils/friendlyDate';
 
 const props = defineProps({
     value: { type: String, required: true },
@@ -16,5 +16,5 @@ const text = computed(() => {
 </script>
 
 <template>
-    <time :datetime="value" :title="completeDate(value)">{{ text }}</time>
+    <time :datetime="value" :data-tooltip="completeDate(value)">{{ text }}</time>
 </template>

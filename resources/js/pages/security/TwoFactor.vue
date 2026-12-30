@@ -3,14 +3,13 @@ import { computed, watch } from 'vue';
 import { useForm, usePage } from '@inertiajs/vue3';
 import AppLayout from '../../layouts/AppLayout.vue';
 import AlertBox from '../../components/AlertBox.vue';
-import AppIcon from '../../components/AppIcon.vue';
 import BaseButton from '../../components/BaseButton.vue';
 import ConfirmDialog from '../../components/ConfirmDialog.vue';
+import CopyButton from '../../components/CopyButton.vue';
 import PagePanel from '../../components/PagePanel.vue';
 import SecretUnavailable from '../../components/SecretUnavailable.vue';
 import StatusBadge from '../../components/StatusBadge.vue';
 import TextField from '../../components/TextField.vue';
-import { copyText } from '../../composables/useCopy';
 import { useOneTimeSecret } from '../../composables/useOneTimeSecret';
 import { route } from '../../routes';
 
@@ -40,7 +39,7 @@ watch(() => page.props, () => {
 </script>
 
 <template>
-    <AppLayout title="Security" description="Protect your account with an authenticator app." tabs="account">
+    <AppLayout title="2FA" description="Protect your account with an authenticator app.">
         <PagePanel id="two-factor" title="Two-factor authentication">
             <template #aside><StatusBadge :status="twoFactorEnabled ? 'On' : 'Off'" /></template>
             <template v-if="twoFactorEnabled">
@@ -75,7 +74,7 @@ watch(() => page.props, () => {
                                 <p class="setting__name"><strong>Setup key</strong>: if you cannot scan the code</p>
                                 <p class="setup-key__value">
                                     <code>{{ setup.key }}</code>
-                                    <button type="button" class="icon-button" aria-label="Copy setup key" title="Copy setup key" @click="copyText(setup.key)"><AppIcon name="copy" /></button>
+                                    <CopyButton :value="setup.key" label="Copy setup key" />
                                 </p>
                             </div>
                             <form class="stack" @submit.prevent="confirmForm.post(route('account.two-factor.confirm'), { onFinish: () => confirmForm.reset() })">

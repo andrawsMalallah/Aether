@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue';
-import { firstMessage } from '../composables/fieldError';
+import { firstMessage } from '../utils/fieldError';
 
 defineOptions({ inheritAttrs: false });
 

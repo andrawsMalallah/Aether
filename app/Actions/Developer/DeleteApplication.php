@@ -13,11 +13,12 @@ class DeleteApplication
 {
     public function __construct(private RevokeClientCredentials $revoke) {}
 
-    public function handle(OAuthClient $application): void
+    /** The ability differs: an owner deletes their own application, an administrator anyone's. */
+    public function handle(OAuthClient $application, string $ability = 'delete'): void
     {
-        DB::transaction(function () use ($application): void {
+        DB::transaction(function () use ($application, $ability): void {
             $client = OAuthClient::query()->whereKey($application->id)->lockForUpdate()->firstOrFail();
-            Gate::authorize('delete', $client);
+            Gate::authorize($ability, $client);
             // Retain the client ID and audit references; revoked clients cannot be restored.
             $client->forceFill(['revoked' => true])->save();
             $this->revoke->handle($client);

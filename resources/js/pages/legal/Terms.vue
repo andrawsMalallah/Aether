@@ -18,7 +18,7 @@ import { route } from '../../routes';
         <section class="panel stack">
             <h2>Your account</h2>
             <p>Use an email address you control, keep your password and recovery codes private, and review your account security settings. Do not share another person's account or try to access accounts without permission.</p>
-            <p>You can review your details on your <Link :href="route('account.profile')">profile</Link> and manage sign-in protection on the <Link :href="route('account.security')">security page</Link>. These pages require sign-in.</p>
+            <p>You can review your details on your <Link :href="route('account.profile')">profile</Link> and manage sign-in protection on the <Link :href="route('account.security')">2FA page</Link>. These pages require sign-in.</p>
         </section>
 
         <section class="panel stack">

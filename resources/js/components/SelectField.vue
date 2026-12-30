@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import AppIcon from './AppIcon.vue';
-import { firstMessage } from '../composables/fieldError';
+import { firstMessage } from '../utils/fieldError';
 
 const props = defineProps({
     name: { type: String, required: true },

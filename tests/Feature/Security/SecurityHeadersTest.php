@@ -1,7 +1,9 @@
 <?php
 
 use App\Models\User;
+use App\Providers\AppServiceProvider;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Testing\TestResponse;
@@ -30,12 +32,12 @@ function assertBrowserProtection(TestResponse $response): void
 
 it('protects public pages and authenticated redirects', function (string $path): void {
     assertBrowserProtection($this->get($path));
-})->with(['/', '/login', '/register', '/forgot-password', '/reset-password/test', '/terms', '/privacy', '/two-factor-challenge', '/account/profile', '/admin/apps', '/developer/apps']);
+})->with(['/', '/login', '/register', '/forgot-password', '/reset-password/test', '/terms', '/privacy', '/two-factor-challenge', '/settings/profile', '/admin/apps', '/developer/apps']);
 
 it('protects verified account pages without changing private caching', function (): void {
     config(['session.driver' => 'database', 'session.connection' => null]);
     $this->actingAs(User::factory()->create())->withSession(['auth.password_confirmed_at' => now()->timestamp]);
-    foreach (['/account/profile', '/account/security', '/account/sessions', '/account/connected-apps', '/account/export', '/account/deletion'] as $path) {
+    foreach (['/settings/profile', '/security/2fa', '/security/sessions', '/security/connected-apps', '/security/data', '/security/delete-account'] as $path) {
         $response = $this->get($path)->assertOk();
         assertBrowserProtection($response);
     }
@@ -100,6 +102,28 @@ it('uses built assets even when the default development hot file exists', functi
     $response->assertSee('/build/assets/', false)->assertDontSee('@vite/client', false);
     assertBrowserProtection($response);
 });
+
+it('uses the Vite dev server only locally and only through its own address', function (string $environment, string $address, bool $hot): void {
+    // A public folder of its own, so the marker file of a dev server that is really running stays untouched.
+    $publicPath = sys_get_temp_dir().DIRECTORY_SEPARATOR.'aether-hot-'.bin2hex(random_bytes(4));
+    mkdir($publicPath);
+    file_put_contents($publicPath.DIRECTORY_SEPARATOR.'hot', 'http://127.0.0.1:5173');
+    $this->app->usePublicPath($publicPath);
+    $this->app->instance('env', $environment);
+    $this->app->instance('request', Request::create($address.'/login'));
+
+    try {
+        (new AppServiceProvider($this->app))->boot();
+        expect(Vite::isRunningHot())->toBe($hot);
+    } finally {
+        unlink($publicPath.DIRECTORY_SEPARATOR.'hot');
+        rmdir($publicPath);
+    }
+})->with([
+    'local, through the dev server' => ['local', 'http://127.0.0.1:5173', true],
+    'local, straight to Laravel' => ['local', 'http://127.0.0.1:8000', false],
+    'production, even at that address' => ['production', 'http://127.0.0.1:5173', false],
+]);
 
 it('preserves protocol privacy cors and cross-origin consent redirects', function (): void {
     config(['cors.allowed_origins' => ['http://localhost:5173']]);

@@ -4,7 +4,7 @@ import BaseButton from '../BaseButton.vue';
 import PagePanel from '../PagePanel.vue';
 import RecordItem from '../RecordItem.vue';
 import StatusBadge from '../StatusBadge.vue';
-import { prefersReducedMotion } from '../../composables/useReducedMotion';
+import { prefersReducedMotion } from '../../utils/prefersReducedMotion';
 
 // Example protection: a changing six-digit code and a session that can be ended.
 const CODE_LIFETIME = 6000;
@@ -73,7 +73,7 @@ onBeforeUnmount(() => {
                 </RecordItem>
                 <RecordItem v-if="phone !== 'gone'" title="Safari on iPhone" :level="3" :class="{ 'record--leaving': phone === 'leaving' }">
                     <p class="record__meta">192.0.2.80 · yesterday</p>
-                    <template #side><BaseButton type="button" variant="danger" size="small" @click="revoke">Revoke</BaseButton></template>
+                    <template #side><BaseButton type="button" variant="danger" @click="revoke">Revoke</BaseButton></template>
                 </RecordItem>
             </ul>
         </PagePanel>

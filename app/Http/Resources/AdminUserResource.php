@@ -16,6 +16,8 @@ class AdminUserResource extends JsonResource
             'id' => $this->id,
             'name' => $this->name,
             'email' => $this->email,
+            // The version changes with the photo, so a replaced one is fetched again. The path itself stays private.
+            'avatar_url' => $this->avatar_path ? route('admin.users.avatar', ['user' => $this->id, 'version' => hash('xxh32', $this->avatar_path)]) : null,
             'verified' => $this->email_verified_at !== null,
             'roles' => array_values(array_filter([$this->is_admin ? 'Administrator' : null, $this->is_developer ? 'Developer' : null])) ?: ['User'],
             'joined_at' => $this->created_at?->toIso8601String(),

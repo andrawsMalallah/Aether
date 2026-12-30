@@ -58,10 +58,8 @@ class ApplicationController extends Controller
 
         return Inertia::render('developer/Show', [
             'application' => (new DeveloperApplicationDetailResource($application))->resolve($request),
-            'canUpdate' => Gate::allows('update', $application),
             'canRegenerate' => Gate::allows('regenerateSecret', $application),
             'canPublish' => Gate::allows('publish', $application),
-            'canDelete' => Gate::allows('delete', $application),
             'integration' => $managed ? array_intersect_key($metadata->discovery(), array_flip([
                 'issuer', 'token_endpoint', 'revocation_endpoint',
             ])) : null,
@@ -94,7 +92,11 @@ class ApplicationController extends Controller
         /** @var User $user */
         $user = $request->user();
         $applications = $action->handle($user);
-        $applications->through(fn (OAuthClient $client): array => (new DeveloperApplicationResource($client))->resolve($request));
+        $applications->through(fn (OAuthClient $client): array => [
+            ...(new DeveloperApplicationResource($client))->resolve($request),
+            'canUpdate' => Gate::allows('update', $client),
+            'canDelete' => Gate::allows('delete', $client),
+        ]);
 
         return Inertia::render('developer/Index', ['applications' => $applications]);
     }

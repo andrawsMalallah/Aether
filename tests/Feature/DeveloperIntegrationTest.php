@@ -102,5 +102,6 @@ it('sends no integration settings for unavailable applications beyond their refe
     $client = integrationClient($owner, OAuthAppType::Web, ['status' => OAuthClientStatus::Suspended]);
     $this->actingAs($owner)->get(route('developer.apps.show', $client))->assertOk()
         ->assertInertia(fn (Assert $page) => $page->where('application.status', 'Suspended')
-            ->where('canUpdate', false)->where('canPublish', false)->where('canRegenerate', false));
+            ->where('canPublish', false)->where('canRegenerate', false));
+    $this->get(route('developer.apps.index'))->assertInertia(fn (Assert $page) => $page->where('applications.data.0.canUpdate', false));
 });

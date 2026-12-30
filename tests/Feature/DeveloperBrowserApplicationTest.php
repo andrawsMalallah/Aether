@@ -141,7 +141,8 @@ it('blocks foreign and suspended browser management and rechecks locked publicat
     $this->get(route('developer.apps.edit', $client))->assertForbidden();
     expect(fn () => app(PublishApplication::class)->handle($client))->toThrow(AuthorizationException::class);
     $this->get(route('developer.apps.show', $client))->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->where('application.status', 'Suspended')->where('canUpdate', false));
+        ->assertInertia(fn (Assert $page) => $page->where('application.status', 'Suspended'));
+    expect(collect(inertiaProps($this->get(route('developer.apps.index')))['applications']['data'])->firstWhere('id', $client->id)['canUpdate'])->toBeFalse();
 });
 
 it('deletes public browser applications in each supported lifecycle state', function (OAuthClientStatus $status): void {

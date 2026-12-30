@@ -16,8 +16,8 @@ const startCommand = `npm run dev -- --host localhost --port 5173 --strictPort`;
 </script>
 
 <template>
-    <details>
-        <summary>Using Vue? Follow our example</summary>
+    <details class="guide-fold guide-fold--code">
+        <summary class="button button--secondary">Show Vue code</summary>
         <p>Code you can copy into your own Vue 3 / Vite app to add sign-in with <code>openid-client 6.8.8</code>. It shows the user's profile, refreshes the session and signs out locally. It needs no client secret, backend or database. A backend API would still need its own token and permission checks.</p>
         <h3>1. Prepare your browser app</h3>
         <p>Use your Vue 3 / Vite project with Node <code>^22.12.0 || &gt;=24.0.0</code>. Run these commands in that project, not in Aether:</p>

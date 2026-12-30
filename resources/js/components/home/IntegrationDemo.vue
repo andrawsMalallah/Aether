@@ -1,7 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue';
-import AppIcon from '../AppIcon.vue';
-import { copyText } from '../../composables/useCopy';
+import CopyButton from '../CopyButton.vue';
 
 // The issuer is the address of this Aether, with its scheme: https everywhere except on a developer's own computer.
 const props = defineProps({ issuer: { type: String, required: true } });
@@ -48,9 +47,7 @@ function moveBy(step) {
 }
 
 // Copied as columns, so the lines stay readable wherever they are pasted.
-function copyDetails() {
-    copyText(kind.value.details.map(([name, value]) => name.padEnd(12) + fullValue(value)).join('\n'));
-}
+const copiedDetails = computed(() => kind.value.details.map(([name, value]) => name.padEnd(12) + fullValue(value)).join('\n'));
 </script>
 
 <template>
@@ -63,7 +60,7 @@ function copyDetails() {
                     {{ label }}
                 </button>
             </div>
-            <button type="button" class="code__copy" aria-label="Copy connection details" title="Copy" @click="copyDetails"><AppIcon name="copy" /></button>
+            <CopyButton class="integrate__copy tooltip-anchor--below" :value="copiedDetails" label="Copy connection details" />
         </div>
         <div id="integrate-panel" class="integrate__panel" role="tabpanel" :aria-labelledby="`integrate-tab-${kind.id}`">
             <!-- Keyed by kind so the lines are new elements and slide in again after each choice. -->

@@ -7,7 +7,7 @@ import BaseButton from '../../components/BaseButton.vue';
 import FileField from '../../components/FileField.vue';
 import ImagePreview from '../../components/ImagePreview.vue';
 import PagePanel from '../../components/PagePanel.vue';
-import { preparePicture } from '../../composables/preparePicture';
+import { preparePicture } from '../../utils/preparePicture';
 import { route } from '../../routes';
 
 const props = defineProps({ application: { type: Object, required: true }, scopes: { type: Object, required: true } });
@@ -44,8 +44,7 @@ async function save() {
                     <ImagePreview :file="form.logo" label="Preview of the new logo">
                         <ApplicationLogo :name="application.name" :url="application.logo_url" />
                     </ImagePreview>
-                    <FileField v-model="form.logo" name="logo" label="Upload a logo (optional)" accept="image/jpeg,image/png,image/webp" :error="form.errors.logo"
-                        :help="form.logo ? 'This is a preview. Save the settings to use it.' : 'Choose a JPG, PNG or WebP picture.'" />
+                    <FileField v-model="form.logo" name="logo" label="Upload a logo (optional)" accept="image/jpeg,image/png,image/webp" :error="form.errors.logo" />
                 </div>
             </PagePanel>
             <p v-if="!application.machine" class="muted">If you remove a permission, people may have to sign in again. If you change a return address, change it in your app too, or sign-in stops working.</p>

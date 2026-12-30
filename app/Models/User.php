@@ -82,6 +82,12 @@ class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable
         ];
     }
 
+    /** The version changes with the photo; otherwise the browser would keep showing the old one. */
+    public function avatarUrl(): ?string
+    {
+        return $this->avatar_path ? route('account.avatar', ['version' => hash('xxh32', $this->avatar_path)]) : null;
+    }
+
     public function canAccessAdministration(): bool
     {
         return $this->accountAvailable() && $this->is_admin && $this->hasVerifiedEmail() && $this->hasEnabledTwoFactorAuthentication();

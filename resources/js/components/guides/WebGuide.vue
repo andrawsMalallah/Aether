@@ -1,41 +1,33 @@
 <script setup>
 import { defineAsyncComponent } from 'vue';
 import AlertBox from '../AlertBox.vue';
-import ConnectionDetails from './ConnectionDetails.vue';
 import GoLive from './GoLive.vue';
 import GuideSteps from './GuideSteps.vue';
+import KeysStep from './KeysStep.vue';
 import SignInCheck from './SignInCheck.vue';
-import SignInPath from './SignInPath.vue';
 
 // For Web applications (with a secret) and Browser applications (without one).
 defineProps({
     application: { type: Object, required: true },
     integration: { type: Object, required: true },
     examples: { type: Object, required: true },
-    canRegenerate: Boolean,
     canPublish: Boolean,
 });
 
-// The examples are long, so only the one that is shown is downloaded.
-const LaravelExample = defineAsyncComponent(() => import('./LaravelExample.vue'));
+// The example is long and only Browser applications show it.
 const VueExample = defineAsyncComponent(() => import('./VueExample.vue'));
 </script>
 
 <template>
-    <GuideSteps title="Connect your app" description="Three short steps to add “Sign in with Aether”." :steps="['Copy your details', 'Add the button', 'Try it']">
+    <GuideSteps title="Connect your app" description="Three short steps to add “Sign in with Aether”." :steps="['Copy your keys', 'Add the button', 'Try it']">
         <template #step-1>
-            <p>Your app needs these details to talk to Aether.</p>
-            <ConnectionDetails :application="application" :issuer="integration.issuer" :can-regenerate="canRegenerate" />
-            <p class="muted">Use the return address exactly as it is written here. Even one extra slash stops the sign-in.</p>
+            <KeysStep>Your app needs these details to talk to Aether.</KeysStep>
+            <p class="muted">Use the return address exactly as it is written on that tab. Even one extra slash stops the sign-in.</p>
             <AlertBox v-if="!application.confidential" tone="warning">Before you start, ask the Aether operator to allow your app’s web address, such as <code>http://localhost:5173</code>. Saving a return address or going live does not do this for you.</AlertBox>
         </template>
         <template #step-2>
-            <p>Put a “Sign in with Aether” button in your app. This is what happens when someone presses it:</p>
-            <SignInPath :stops="['Your app', 'Aether checks who they are', 'Back in your app, signed in']" />
-            <p>You do not have to build this yourself. A ready-made library does the hard part.</p>
-            <LaravelExample v-if="application.confidential" :application="application" :integration="integration" :examples="examples" />
-            <VueExample v-else :application="application" :integration="integration" :examples="examples" />
-            <p><strong>Using something else?</strong> Choose any well-kept OpenID Connect library and give it the details from step 1.</p>
+            <p>Add a “Sign in with Aether” button to your app. A ready-made OpenID Connect library does the hard part: give it the details from the Keys tab.</p>
+            <VueExample v-if="!application.confidential" :application="application" :integration="integration" :examples="examples" />
             <h3>Two rules that keep people safe</h3>
             <ul>
                 <li v-if="application.confidential">Keep the client secret on your server. Never put it in browser code or shared code.</li>

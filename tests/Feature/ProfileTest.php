@@ -17,27 +17,27 @@ uses(RefreshDatabase::class);
 
 it('returns account validation errors to the profile after an avatar request', function (string $endpoint, array $attributes, string $errorField): void {
     $user = User::factory()->create();
-    $this->actingAs($user)->withSession(['_previous' => ['url' => url('/account/avatar')]])
+    $this->actingAs($user)->withSession(['_previous' => ['url' => url('/settings/avatar')]])
         ->put($endpoint, $attributes)
-        ->assertRedirect('/account/profile')
+        ->assertRedirect('/settings/profile')
         ->assertSessionHasErrors($errorField);
 })->with([
-    'profile' => ['/account/profile', ['name' => ''], 'name'],
-    'password' => ['/account/password', ['current_password' => 'wrong'], 'current_password'],
-    'email' => ['/account/email', ['email' => 'invalid'], 'email'],
+    'profile' => ['/settings/profile', ['name' => ''], 'name'],
+    'password' => ['/settings/password', ['current_password' => 'wrong'], 'current_password'],
+    'email' => ['/settings/email', ['email' => 'invalid'], 'email'],
 ]);
 
 it('returns a successful profile update to the profile after an avatar request', function (): void {
     $user = User::factory()->create();
-    $this->actingAs($user)->withSession(['_previous' => ['url' => url('/account/avatar')]])
-        ->put('/account/profile', ['name' => 'Updated owner'])
-        ->assertRedirect('/account/profile')->assertSessionHas('status');
+    $this->actingAs($user)->withSession(['_previous' => ['url' => url('/settings/avatar')]])
+        ->put('/settings/profile', ['name' => 'Updated owner'])
+        ->assertRedirect('/settings/profile')->assertSessionHas('status');
 });
 
 it('updates the authenticated profile and keeps ownership fields protected', function (): void {
     $user = User::factory()->create();
-    $this->actingAs($user)->from('/account/profile')->put('/account/profile', ['name' => 'Updated owner', 'email' => 'attacker@example.com', 'is_admin' => true])
-        ->assertRedirect('/account/profile');
+    $this->actingAs($user)->from('/settings/profile')->put('/settings/profile', ['name' => 'Updated owner', 'email' => 'attacker@example.com', 'is_admin' => true])
+        ->assertRedirect('/settings/profile');
     expect($user->fresh()->name)->toBe('Updated owner')->and($user->fresh()->email)->toBe($user->email);
     $other = User::factory()->create();
     expect(Gate::forUser($user)->allows('update', $other))->toBeFalse()
@@ -47,30 +47,30 @@ it('updates the authenticated profile and keeps ownership fields protected', fun
 it('validates profile fields and stores avatars privately under generated names', function (): void {
     Storage::fake('local');
     $user = User::factory()->create();
-    $this->actingAs($user)->put('/account/profile', ['name' => 'Owner', 'avatar' => UploadedFile::fake()->image('untrusted-name.jpg')])->assertRedirect();
+    $this->actingAs($user)->put('/settings/profile', ['name' => 'Owner', 'avatar' => UploadedFile::fake()->image('untrusted-name.jpg')])->assertRedirect();
     $path = $user->fresh()->avatar_path;
     expect($path)->toStartWith('avatars/')->not->toContain('untrusted-name');
     Storage::disk('local')->assertExists($path);
-    $this->get('/account/avatar')->assertOk()->assertHeader('Cache-Control', 'no-store, private');
-    $this->put('/account/profile', ['name' => [], 'avatar' => UploadedFile::fake()->create('script.svg', 10, 'image/svg+xml')])
+    $this->get('/settings/avatar')->assertOk()->assertHeader('Cache-Control', 'no-store, private');
+    $this->put('/settings/profile', ['name' => [], 'avatar' => UploadedFile::fake()->create('script.svg', 10, 'image/svg+xml')])
         ->assertSessionHasErrors(['name', 'avatar']);
-    $this->put('/account/profile', ['name' => 'Owner', 'avatar' => UploadedFile::fake()->image('big.jpg')->size(2049)])
+    $this->put('/settings/profile', ['name' => 'Owner', 'avatar' => UploadedFile::fake()->image('big.jpg')->size(2049)])
         ->assertSessionHasErrors('avatar');
 });
 
 it('does not serve another account avatar', function (): void {
     Storage::fake('local');
     $user = User::factory()->create();
-    $this->actingAs($user)->get('/account/avatar')->assertNotFound();
+    $this->actingAs($user)->get('/settings/avatar')->assertNotFound();
     $this->post('/logout');
-    $this->get('/account/avatar')->assertRedirect('/login');
+    $this->get('/settings/avatar')->assertRedirect('/login');
 });
 
 it('requires the current password and rejects breached replacement passwords', function (): void {
     $user = User::factory()->create();
-    $this->actingAs($user)->put('/account/password', ['current_password' => 'wrong', 'password' => 'New-Password-42!', 'password_confirmation' => 'New-Password-42!'])
+    $this->actingAs($user)->put('/settings/password', ['current_password' => 'wrong', 'password' => 'New-Password-42!', 'password_confirmation' => 'New-Password-42!'])
         ->assertSessionHasErrors('current_password');
-    $this->put('/account/password', ['current_password' => 'password', 'password' => 'password123', 'password_confirmation' => 'password123'])
+    $this->put('/settings/password', ['current_password' => 'password', 'password' => 'password123', 'password_confirmation' => 'password123'])
         ->assertSessionHasErrors('password');
     expect(Hash::check('password', $user->fresh()->password))->toBeTrue();
 });
@@ -78,7 +78,7 @@ it('requires the current password and rejects breached replacement passwords', f
 it('changes the password and revokes other sessions and pending email changes', function (): void {
     $user = User::factory()->create(['pending_email' => 'pending@example.com', 'pending_email_requested_at' => now()]);
     DB::table('sessions')->insert(['id' => 'other-device', 'user_id' => $user->id, 'payload' => '', 'last_activity' => now()->timestamp]);
-    $this->actingAs($user)->put('/account/password', ['current_password' => 'password', 'password' => 'New-Password-42!', 'password_confirmation' => 'New-Password-42!'])->assertRedirect();
+    $this->actingAs($user)->put('/settings/password', ['current_password' => 'password', 'password' => 'New-Password-42!', 'password_confirmation' => 'New-Password-42!'])->assertRedirect();
     expect(Hash::check('New-Password-42!', $user->fresh()->password))->toBeTrue()
         ->and($user->fresh()->pending_email)->toBeNull();
     $this->assertDatabaseMissing('sessions', ['id' => 'other-device']);
@@ -88,14 +88,14 @@ it('changes the password and revokes other sessions and pending email changes', 
 it('retains the current email until the new address is verified and notifies both addresses', function (): void {
     Notification::fake();
     $user = User::factory()->create();
-    $this->actingAs($user)->put('/account/email', ['email' => ' NEW@EXAMPLE.COM ', 'current_password' => 'password'])->assertRedirect();
+    $this->actingAs($user)->put('/settings/email', ['email' => ' NEW@EXAMPLE.COM ', 'current_password' => 'password'])->assertRedirect();
     expect($user->fresh()->email)->toBe($user->email)
         ->and($user->fresh()->pending_email)->toBe('new@example.com')
         ->and($user->fresh()->hasVerifiedEmail())->toBeTrue();
     Notification::assertSentTo($user, EmailChangeRequested::class);
     Notification::assertSentOnDemand(VerifyChangedEmail::class, function (VerifyChangedEmail $notification, array $channels, object $notifiable) use ($user): bool {
         expect($notifiable->routes['mail'])->toBe('new@example.com');
-        $this->get($notification->toMail($notifiable)->actionUrl)->assertRedirect('/account/profile');
+        $this->get($notification->toMail($notifiable)->actionUrl)->assertRedirect('/settings/profile');
 
         return $notification->userId === $user->id;
     });
@@ -108,7 +108,7 @@ it('rejects email changes without reauthentication and for existing addresses', 
     Notification::fake();
     $user = User::factory()->create();
     $other = User::factory()->create();
-    $this->actingAs($user)->put('/account/email', ['email' => $other->email, 'current_password' => 'wrong'])->assertSessionHasErrors(['email', 'current_password']);
+    $this->actingAs($user)->put('/settings/email', ['email' => $other->email, 'current_password' => 'wrong'])->assertSessionHasErrors(['email', 'current_password']);
     Notification::assertNothingSent();
 });
 
@@ -137,9 +137,9 @@ it('updates the profile photo from an Inertia form and gives the new photo a new
     Storage::fake('local');
     $user = User::factory()->create();
     $upload = fn (string $name) => $this
-        ->post('/account/profile', ['_method' => 'put', 'name' => 'Owner', 'avatar' => UploadedFile::fake()->image($name)], inertiaHeaders())
-        ->assertRedirect('/account/profile');
-    $photoAddress = fn (): ?string => inertiaProps($this->get('/account/profile')->assertOk())['user']['avatar_url'];
+        ->post('/settings/profile', ['_method' => 'put', 'name' => 'Owner', 'avatar' => UploadedFile::fake()->image($name)], inertiaHeaders())
+        ->assertRedirect('/settings/profile');
+    $photoAddress = fn (): ?string => inertiaProps($this->get('/settings/profile')->assertOk())['user']['avatar_url'];
 
     $this->actingAs($user);
     expect($photoAddress())->toBeNull();
@@ -153,8 +153,8 @@ it('updates the profile photo from an Inertia form and gives the new photo a new
 
 it('sends only the allowed user fields to the profile page', function (): void {
     $user = User::factory()->create(['pending_email' => 'new@example.com']);
-    $response = $this->actingAs($user)->get('/account/profile')->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->component('account/Profile')->where('user.pending_email', 'new@example.com'));
+    $response = $this->actingAs($user)->get('/settings/profile')->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('settings/Profile')->where('user.pending_email', 'new@example.com'));
 
     expect(array_keys(inertiaProps($response)['user']))->toBe(['name', 'email', 'pending_email', 'avatar_url', 'two_factor_enabled']);
 });

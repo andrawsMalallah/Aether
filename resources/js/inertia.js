@@ -1,8 +1,7 @@
-import '../css/app.css';
 import { createApp, h, nextTick } from 'vue';
 import { createInertiaApp, router } from '@inertiajs/vue3';
 import { askServerOnBack, preferFreshPage } from './backButton';
-import { clearToasts, showErrors, showStatus, showToast } from './composables/useToasts';
+import { clearToasts, showErrors, showStatus, showToast } from './utils/toasts';
 
 // Bundles the icon so app.blade.php can find it in the Vite manifest.
 import.meta.glob(['../images/favicon.svg'], { eager: true, query: '?url', import: 'default' });

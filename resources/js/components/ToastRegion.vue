@@ -1,6 +1,6 @@
 <script setup>
 import ToastMessage from './ToastMessage.vue';
-import { toasts } from '../composables/useToasts';
+import { toasts } from '../utils/toasts';
 
 // "sticky" keeps success messages until they are closed.
 defineProps({ sticky: Boolean });

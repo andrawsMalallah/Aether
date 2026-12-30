@@ -5,7 +5,7 @@
     gap: 0.6rem;
     color: var(--ink);
     font-family: var(--font-display);
-    font-size: 1.3rem;
+    font-size: 1.375rem;
     font-weight: 700;
     letter-spacing: -0.02em;
     text-decoration: none;
@@ -13,8 +13,8 @@
 
 .mark {
     flex: none;
-    width: 1.75rem;
-    height: 1.75rem;
+    width: 1.875rem;
+    height: 1.875rem;
 }
 
 .mark__peak {
@@ -30,8 +30,9 @@
 }
 
 /* ---------- Top bar ---------- */
-/* Keeps the scroll bar's space on short pages too, so the top bar has the same width everywhere. */
-:root:has(.site-header) {
+/* Keeps the scroll bar's space on short pages too, so nothing shifts sideways between pages. */
+:root:has(.site-header),
+:root:has(.shell) {
     scrollbar-gutter: stable;
 }
 
@@ -45,9 +46,9 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem;
-    padding: 0.45rem 0.5rem 0.45rem 1.1rem;
+    padding: 0.5625rem 0.5625rem 0.5625rem 1.2rem;
     border: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
-    border-radius: 1.75rem;
+    border-radius: 1.875rem;
     background: color-mix(in srgb, var(--surface) 72%, transparent);
     backdrop-filter: blur(18px) saturate(140%);
 }
@@ -67,7 +68,7 @@
     padding: 0.45rem 0.85rem;
     border-radius: var(--radius-pill);
     color: var(--ink);
-    font-size: 0.95rem;
+    font-size: 1rem;
     font-weight: 500;
     text-decoration: none;
     transition: background-color 0.25s;
@@ -75,10 +76,6 @@
 
 .site-nav__link:hover {
     background: color-mix(in srgb, var(--ink) 8%, transparent);
-}
-
-.site-nav__link[aria-current="page"] {
-    background: color-mix(in srgb, var(--ink) 11%, transparent);
 }
 
 .icon-button {
@@ -202,6 +199,235 @@
     }
 }
 
+/* ---------- Signed-in pages: sidebar and content ---------- */
+.shell {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 15.5rem minmax(0, 1fr);
+    align-items: start;
+    /* The brand and the space around it set where the first tab starts, and the content beside it with them. */
+    --sidebar-space: 1.25rem;
+    --sidebar-brand: 2.25rem;
+}
+
+/* The public pages have no frame around their content. */
+.unframed {
+    display: contents;
+}
+
+.sidebar {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    gap: var(--sidebar-space);
+    /* The same at both ends, so the account row sits as far from the bottom as the logo does from the top. */
+    padding: var(--sidebar-space) 0.75rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-right: 1px solid var(--line);
+    background: var(--wash);
+}
+
+.sidebar > .brand {
+    flex: none;
+    min-height: var(--sidebar-brand);
+    padding-inline: 0.6rem;
+}
+
+/* The page title is centred on the line of the first tab: the tab is 2.4rem tall, the title 1.625rem. */
+@media (min-width: 781px) {
+    .shell > .page {
+        padding-top: calc(var(--sidebar-space) * 2 + var(--sidebar-brand) + (2.4rem - 1.625rem) / 2);
+    }
+}
+
+.sidebar__nav {
+    display: grid;
+    gap: 0.25rem;
+}
+
+/* One row of the sidebar: an area, a page or "Sign out". */
+.sidebar__item {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    width: 100%;
+    min-height: 2.4rem;
+    padding: 0.35rem 0.75rem;
+    border: 0;
+    border-radius: var(--radius-small);
+    background: transparent;
+    color: var(--ink-soft);
+    font-size: 0.9rem;
+    font-weight: 500;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color 0.25s, color 0.25s;
+}
+
+.sidebar__item:hover {
+    background: color-mix(in srgb, var(--ink) 7%, transparent);
+    color: var(--ink);
+}
+
+.sidebar__item[aria-current="page"] {
+    background: color-mix(in srgb, var(--ink) 11%, transparent);
+    color: var(--ink);
+    font-weight: 600;
+}
+
+.sidebar__item .icon {
+    flex: none;
+    width: 1.05rem;
+    height: 1.05rem;
+    stroke-width: 1.5;
+}
+
+/* The first level of the sidebar: Overview and the areas. */
+.sidebar__top,
+.sidebar__toggle {
+    color: var(--ink);
+    font-weight: 600;
+}
+
+/* The chevron points right while an area is closed. */
+.sidebar__toggle .icon:last-child {
+    margin-left: auto;
+    transform: rotate(-90deg);
+    transition: transform 0.25s var(--ease);
+}
+
+.sidebar__toggle[aria-expanded="true"] .icon:last-child {
+    transform: none;
+}
+
+.sidebar__links {
+    display: grid;
+    gap: 0.1rem;
+    margin: 0.15rem 0 0.35rem 1.25rem;
+    padding-left: 0.5rem;
+    border-left: 1px solid var(--line);
+    list-style: none;
+}
+
+/* One row at the foot: who is signed in, and the way out. */
+.sidebar__account {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: auto;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--line);
+}
+
+.sidebar__person {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.25rem 0.5rem;
+    font-size: 0.9rem;
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+.sidebar__face {
+    flex: none;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.sidebar__face--initials {
+    display: grid;
+    place-items: center;
+    background: var(--solid);
+    color: var(--on-solid);
+    font-family: var(--font-display);
+    font-size: 0.8rem;
+    font-weight: 700;
+}
+
+/* A very long name stops after two lines. */
+.sidebar__name {
+    display: -webkit-box;
+    min-width: 0;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+.sidebar__sign-out {
+    color: var(--ink-soft);
+}
+
+.sidebar__sign-out:hover {
+    color: var(--ink);
+}
+
+.sidebar__sign-out .icon {
+    width: 1.15rem;
+    height: 1.15rem;
+    stroke-width: 1.5;
+}
+
+.sidebar-bar {
+    display: none;
+}
+
+/* On a phone a slim bar holds the menu button, and the sidebar slides over the page. */
+@media (max-width: 780px) {
+    .shell {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .sidebar-bar {
+        position: sticky;
+        top: 0;
+        z-index: 40;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0.5625rem 0.75rem 0.5625rem 1rem;
+        border-bottom: 1px solid var(--line);
+        background: var(--page);
+    }
+
+    .sidebar {
+        position: fixed;
+        inset: 0 auto 0 0;
+        z-index: 50;
+        width: min(17rem, 85vw);
+        height: auto;
+        /* Hidden, not only moved away: the keyboard and screen readers must skip a closed menu. */
+        visibility: hidden;
+        transform: translateX(-100%);
+        transition: transform 0.3s var(--ease), visibility 0.3s;
+    }
+
+    .sidebar--open {
+        visibility: visible;
+        transform: none;
+        box-shadow: var(--shadow-raised);
+    }
+
+    .sidebar-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 45;
+        background: rgb(5 10 25 / 0.55);
+    }
+}
+
 /* ---------- Signed-in and reading pages ---------- */
 .page {
     flex: 1;
@@ -259,7 +485,7 @@
 /*
  * One set of sizes for every signed-in page, so no page chooses its own:
  * page title 1.5rem, card title 1.25rem, row title 1.1rem, text 1rem, supporting text 0.9rem.
- * The home page and the legal pages share the same components in their own, larger sizes.
+ * Card titles and buttons are the same on public pages. Only their page headings are larger.
  */
 /* The heading and the line under it are together as tall as a logo beside them (3rem). */
 .page--app h1 {
@@ -297,7 +523,7 @@
 
     /* A name beside a logo needs more room. When it wraps, logo and button stay level with its first line. */
     .page--app .page-header__title:has(.app-logo) {
-        flex-basis: 11.5rem;
+        flex-basis: 10rem;
         align-items: flex-start;
     }
 
@@ -330,40 +556,28 @@
     font-size: 0.9rem;
 }
 
-.page--app h2 {
-    font-size: 1.25rem;
-}
-
-/* The title of a group of checkboxes is a row title; alone in a card it is the title of that card. */
+/*
+ * The title of a group of checkboxes is a row title; alone in a card it is the title of that card.
+ * A group that is one field (.field) keeps an ordinary field label.
+ */
 .page--app h3,
 .page--app .record__title,
-.page--app .fieldset legend {
+.page--app .fieldset:not(.field) legend {
     font-size: 1.1rem;
 }
 
-.page--app .fieldset legend {
+.page--app .fieldset:not(.field) legend {
     font-family: var(--font-display);
     line-height: 1.15;
     letter-spacing: -0.02em;
 }
 
-.page--app .panel > .fieldset > legend {
+.page--app .panel > .fieldset:not(.field) > legend {
     font-size: 1.25rem;
 }
 
 .page--app .fieldset + .fieldset {
     margin-top: 1.75rem;
-}
-
-.page--app .button {
-    min-height: 2.4rem;
-    padding: 0.35rem 1rem;
-    font-size: 0.875rem;
-}
-
-/* Joined to a field, so it is as tall as that field. */
-.page--app .copy-field .button {
-    min-height: 3rem;
 }
 
 /* Larger digits with less padding: the field stays as tall as the others. */
@@ -398,38 +612,6 @@
 /* The same gap between cards inside a form or a column as between the cards of a page. */
 .page--app .stack > * + .panel {
     margin-top: 1.25rem;
-}
-
-.tabs {
-    position: relative;
-    display: flex;
-    gap: 0.25rem;
-    padding: 0.3rem;
-    overflow-x: auto;
-    border-radius: var(--radius-pill);
-    background: var(--wash);
-    scrollbar-width: none;
-}
-
-.tabs a {
-    padding: 0.45rem 1rem;
-    border-radius: var(--radius-pill);
-    color: var(--ink-soft);
-    font-size: 0.9rem;
-    font-weight: 600;
-    text-decoration: none;
-    white-space: nowrap;
-    transition: background-color 0.25s, color 0.25s;
-}
-
-.tabs a:hover {
-    color: var(--ink);
-}
-
-.tabs a[aria-current="page"] {
-    background: var(--surface);
-    color: var(--ink);
-    box-shadow: 0 1px 3px rgb(14 26 46 / 0.14);
 }
 
 .site-footer {

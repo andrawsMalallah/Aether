@@ -1,12 +1,13 @@
 <script setup>
 import { computed } from 'vue';
-import AppLayout from '../../layouts/AppLayout.vue';
-import ApplicationLogo from '../../components/ApplicationLogo.vue';
-import BaseButton from '../../components/BaseButton.vue';
-import PagePanel from '../../components/PagePanel.vue';
-import RecordItem from '../../components/RecordItem.vue';
-import StatusBadge from '../../components/StatusBadge.vue';
-import { route } from '../../routes';
+import AppLayout from '../layouts/AppLayout.vue';
+import ApplicationLogo from '../components/ApplicationLogo.vue';
+import BaseButton from '../components/BaseButton.vue';
+import PagePanel from '../components/PagePanel.vue';
+import RecordItem from '../components/RecordItem.vue';
+import StatusBadge from '../components/StatusBadge.vue';
+import { firstName } from '../utils/firstName';
+import { route } from '../routes';
 
 const props = defineProps({
     user: { type: Object, required: true },
@@ -14,11 +15,11 @@ const props = defineProps({
     connectedApps: { type: Object, required: true },
 });
 
-const firstName = computed(() => props.user.name.trim().split(' ')[0]);
+const greetingName = computed(() => firstName(props.user.name));
 </script>
 
 <template>
-    <AppLayout title="Your account" :heading="`Good to see you, ${firstName}.`" description="Everything that can use your account, in one place." tabs="account">
+    <AppLayout title="Overview" :heading="`Good to see you, ${greetingName}.`" description="Everything that can use your account, in one place.">
         <div class="grid grid--halves grid--even">
             <PagePanel class="grid__full" title="Connected apps">
                 <template v-if="connectedApps.total === 0">

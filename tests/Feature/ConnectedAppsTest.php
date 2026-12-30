@@ -37,7 +37,7 @@ it('paginates only owned active saved approvals without credentials and escapes 
     connectedAppConsent($user, $revokedClient, ['revoked_at' => now()]);
     $response = $this->actingAs($user)->withSession(['auth.password_confirmed_at' => now()->timestamp])
         ->get(route('account.connected-apps.index'))->assertOk()->assertHeader('Cache-Control', 'no-store, private')
-        ->assertInertia(fn (Assert $page) => $page->component('account/ConnectedApps')
+        ->assertInertia(fn (Assert $page) => $page->component('security/ConnectedApps')
             ->where('applications.data.0.name', '<script>untrusted</script>'))
         ->assertDontSee('<script>untrusted</script>', false);
     assertPageHas($response, 'See your email address');
@@ -71,7 +71,7 @@ it('lists apps without a password but requires a recent one and explicit confirm
 it('treats out of range consent route identifiers as missing', function (string $identifier): void {
     $user = User::factory()->create();
     $this->actingAs($user)->withSession(['auth.password_confirmed_at' => now()->timestamp])
-        ->post('/account/connected-apps/'.$identifier.'/disconnect', ['confirm' => true])->assertNotFound();
+        ->post('/security/connected-apps/'.$identifier.'/disconnect', ['confirm' => true])->assertNotFound();
     expect(AuditLog::count())->toBe(0);
 })->with([
     'above bigint maximum' => '9223372036854775808',
@@ -88,7 +88,7 @@ it('disconnects owned consents at the integer boundary and with leading zeroes',
     }
     $identifier = ($padded ? '000' : '').$consent->id;
     $this->actingAs($user)->withSession(['auth.password_confirmed_at' => now()->timestamp])
-        ->post('/account/connected-apps/'.$identifier.'/disconnect', ['confirm' => true])
+        ->post('/security/connected-apps/'.$identifier.'/disconnect', ['confirm' => true])
         ->assertRedirect(route('account.connected-apps.index'));
     expect($consent->fresh()->revoked_at)->not->toBeNull();
 })->with([

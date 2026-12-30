@@ -112,7 +112,7 @@ try {
             $name = config('session.cookie');
             $cookie = Crypt::encryptString(CookieValuePrefix::create($name, Crypt::getKey()).session()->getId());
             file_put_contents('/tmp/container-download.json', json_encode([
-                'path' => '/account/export/'.$export->id.'/download', 'cookie' => $name.'='.rawurlencode($cookie),
+                'path' => '/security/data/'.$export->id.'/download', 'cookie' => $name.'='.rawurlencode($cookie),
             ], JSON_THROW_ON_ERROR));
             break;
         case 'expire':

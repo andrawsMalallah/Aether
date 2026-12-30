@@ -135,7 +135,7 @@ it('requires valid registration data and accepted terms', function (): void {
 it('logs in through Fortify and logs out', function (): void {
     $user = User::factory()->create();
     $this->post('/login', ['email' => strtoupper($user->email), 'password' => 'password'])
-        ->assertRedirect('/account');
+        ->assertRedirect('/overview');
     $this->assertAuthenticatedAs($user);
     $this->post('/logout')->assertRedirect('/');
     $this->assertGuest();
@@ -144,7 +144,7 @@ it('logs in through Fortify and logs out', function (): void {
 it('supports remember me', function (): void {
     $user = User::factory()->create();
     $response = $this->post('/login', ['email' => $user->email, 'password' => 'password', 'remember' => '1']);
-    $response->assertRedirect('/account');
+    $response->assertRedirect('/overview');
     expect($user->fresh()->remember_token)->not->toBeNull();
     $response->assertCookie(auth()->guard('web')->getRecallerName());
 });
@@ -156,18 +156,18 @@ it('rejects invalid login credentials without signing in', function (): void {
 });
 
 it('requires authentication and verification for account pages', function (): void {
-    $this->get('/account/profile')->assertRedirect('/login');
+    $this->get('/settings/profile')->assertRedirect('/login');
     $user = User::factory()->unverified()->create();
-    $this->actingAs($user)->get('/account/profile')->assertRedirect('/email/verify');
+    $this->actingAs($user)->get('/settings/profile')->assertRedirect('/email/verify');
     $this->get('/email/verify')->assertOk();
 });
 
 it('verifies an account only with a signed link for its owner', function (): void {
     $user = User::factory()->unverified()->create();
     $url = URL::temporarySignedRoute('verification.verify', now()->addHour(), ['id' => $user->id, 'hash' => sha1($user->email)]);
-    $this->actingAs($user)->get($url)->assertRedirect('/account?verified=1');
+    $this->actingAs($user)->get($url)->assertRedirect('/overview?verified=1');
     expect($user->fresh()->hasVerifiedEmail())->toBeTrue();
-    $this->get('/account/profile')->assertOk();
+    $this->get('/settings/profile')->assertOk();
 });
 
 it('rejects expired and mismatched verification links', function (): void {
@@ -239,6 +239,6 @@ it('persists login sessions with the database driver', function (): void {
     config(['session.driver' => 'database']);
     app('session')->forgetDrivers();
     $user = User::factory()->create();
-    $this->post('/login', ['email' => $user->email, 'password' => 'password'])->assertRedirect('/account');
+    $this->post('/login', ['email' => $user->email, 'password' => 'password'])->assertRedirect('/overview');
     $this->assertDatabaseHas('sessions', ['user_id' => $user->id]);
 });

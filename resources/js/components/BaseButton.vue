@@ -4,7 +4,6 @@ import { Link } from '@inertiajs/vue3';
 
 const props = defineProps({
     variant: { type: String, default: 'primary' },
-    size: { type: String, default: null },
     type: { type: String, default: 'submit' },
     href: { type: String, default: null },
     // For downloads, other sites and places on the same page, which need a normal link.
@@ -12,7 +11,7 @@ const props = defineProps({
     processing: Boolean,
 });
 
-const classes = computed(() => ['button', `button--${props.variant}`, props.size && `button--${props.size}`]);
+const classes = computed(() => ['button', `button--${props.variant}`]);
 </script>
 
 <template>

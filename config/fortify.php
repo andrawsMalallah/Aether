@@ -8,7 +8,7 @@ return [
     'username' => 'email',
     'email' => 'email',
     'lowercase_usernames' => true,
-    'home' => '/account',
+    'home' => '/overview',
     'prefix' => '',
     'domain' => null,
     'middleware' => ['web'],

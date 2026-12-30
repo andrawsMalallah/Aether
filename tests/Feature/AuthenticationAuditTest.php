@@ -81,26 +81,26 @@ it('records failed second factors and their throttle without recording a success
 
 it('records confirmed 2FA activation regeneration and disable but not abandoned setup', function (): void {
     $this->actingAs($this->owner)->withSession(['auth.password_confirmed_at' => now()->timestamp]);
-    $this->post('/account/two-factor')->assertRedirect();
+    $this->post('/security/2fa')->assertRedirect();
     expect(AuditLog::count())->toBe(0);
-    $this->delete('/account/two-factor')->assertRedirect();
+    $this->delete('/security/2fa')->assertRedirect();
     expect(AuditLog::count())->toBe(0);
-    $this->post('/account/two-factor')->assertRedirect();
+    $this->post('/security/2fa')->assertRedirect();
     $secret = Fortify::currentEncrypter()->decrypt($this->owner->fresh()->two_factor_secret);
-    $this->post('/account/two-factor/confirm', ['code' => 'invalid'])->assertSessionHasErrors('code');
+    $this->post('/security/2fa/confirm', ['code' => 'invalid'])->assertSessionHasErrors('code');
     expect(AuditLog::count())->toBe(0);
-    $this->post('/account/two-factor/confirm', ['code' => app(Google2FA::class)->getCurrentOtp($secret)])->assertRedirect();
-    $this->post('/account/two-factor/recovery-codes')->assertRedirect();
-    $this->delete('/account/two-factor')->assertRedirect();
+    $this->post('/security/2fa/confirm', ['code' => app(Google2FA::class)->getCurrentOtp($secret)])->assertRedirect();
+    $this->post('/security/2fa/recovery-codes')->assertRedirect();
+    $this->delete('/security/2fa')->assertRedirect();
     expect(AuditLog::orderBy('id')->pluck('event')->all())->toBe([
         OAuthAuditEvent::TwoFactorEnabled, OAuthAuditEvent::RecoveryCodesRegenerated, OAuthAuditEvent::TwoFactorDisabled,
     ]);
 });
 
 it('records password change and reset only for successful operations', function (): void {
-    $this->actingAs($this->owner)->put('/account/password', ['current_password' => 'wrong', 'password' => 'New-Password-42!', 'password_confirmation' => 'New-Password-42!'])->assertSessionHasErrors('current_password');
+    $this->actingAs($this->owner)->put('/settings/password', ['current_password' => 'wrong', 'password' => 'New-Password-42!', 'password_confirmation' => 'New-Password-42!'])->assertSessionHasErrors('current_password');
     expect(AuditLog::count())->toBe(0);
-    $this->put('/account/password', ['current_password' => 'password', 'password' => 'New-Password-42!', 'password_confirmation' => 'New-Password-42!'])->assertRedirect();
+    $this->put('/settings/password', ['current_password' => 'password', 'password' => 'New-Password-42!', 'password_confirmation' => 'New-Password-42!'])->assertRedirect();
     expect(AuditLog::sole()->event)->toBe(OAuthAuditEvent::PasswordChanged);
     $this->post('/logout');
     $token = Password::broker()->createToken($this->owner);
@@ -118,7 +118,7 @@ it('records initial email verification once and requested email changes with ver
     $this->actingAs($user)->get($url)->assertRedirect();
     $this->get($url)->assertRedirect();
     expect(AuditLog::where('event', OAuthAuditEvent::EmailVerified)->count())->toBe(1);
-    $this->put('/account/email', ['email' => 'new@example.test', 'current_password' => 'password'])->assertRedirect();
+    $this->put('/settings/email', ['email' => 'new@example.test', 'current_password' => 'password'])->assertRedirect();
     $url = URL::temporarySignedRoute('account.email.verify', now()->addHour(), ['user' => $user->id, 'hash' => sha1('new@example.test')]);
     $this->get($url)->assertRedirect();
     $this->get($url)->assertForbidden();
@@ -139,7 +139,7 @@ it('rolls back password changes and reset link consumption if the audit cannot b
         if ($reset) {
             $this->post('/reset-password', ['email' => $this->owner->email, 'token' => $token, 'password' => 'Reset-Password-42!', 'password_confirmation' => 'Reset-Password-42!'])->assertServerError();
         } else {
-            $this->actingAs($this->owner)->put('/account/password', ['current_password' => 'password', 'password' => 'New-Password-42!', 'password_confirmation' => 'New-Password-42!'])->assertServerError();
+            $this->actingAs($this->owner)->put('/settings/password', ['current_password' => 'password', 'password' => 'New-Password-42!', 'password_confirmation' => 'New-Password-42!'])->assertServerError();
         }
         expect(hash_equals($originalHash, $this->owner->fresh()->password))->toBeTrue()->and(AuditLog::count())->toBe(0);
         if ($reset) {
@@ -173,11 +173,11 @@ it('rolls back confirmed 2FA changes when their audit fails', function (string $
     try {
         if ($operation === 'confirm') {
             $secret = Fortify::currentEncrypter()->decrypt($before->two_factor_secret);
-            $this->post('/account/two-factor/confirm', ['code' => app(Google2FA::class)->getCurrentOtp($secret)])->assertServerError();
+            $this->post('/security/2fa/confirm', ['code' => app(Google2FA::class)->getCurrentOtp($secret)])->assertServerError();
         } elseif ($operation === 'disable') {
-            $this->delete('/account/two-factor')->assertServerError();
+            $this->delete('/security/2fa')->assertServerError();
         } else {
-            $this->post('/account/two-factor/recovery-codes')->assertServerError();
+            $this->post('/security/2fa/recovery-codes')->assertServerError();
         }
         $after = $this->owner->fresh();
         expect($after->two_factor_confirmed_at?->timestamp)->toBe($before->two_factor_confirmed_at?->timestamp)
@@ -201,7 +201,7 @@ it('rolls back email request or verification when their audit fails', function (
             $url = URL::temporarySignedRoute('account.email.verify', now()->addHour(), ['user' => $this->owner->id, 'hash' => sha1('pending@example.test')]);
             $this->get($url)->assertServerError();
         } else {
-            $this->put('/account/email', ['email' => 'pending@example.test', 'current_password' => 'password'])->assertServerError();
+            $this->put('/settings/email', ['email' => 'pending@example.test', 'current_password' => 'password'])->assertServerError();
             Notification::assertNothingSent();
         }
         expect($this->owner->fresh()->email)->toBe($originalEmail)

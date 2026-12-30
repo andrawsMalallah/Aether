@@ -44,16 +44,16 @@ function pendingDeletion(User $user): User
 }
 
 it('requires verified authentication recent password and explicit deletion confirmation', function (): void {
-    $this->get('/account/deletion')->assertRedirect('/login');
-    $this->post('/account/deletion', ['confirm' => true])->assertRedirect('/login');
-    $this->actingAs(User::factory()->unverified()->create())->get('/account/deletion')->assertRedirect('/email/verify');
-    $this->actingAs($this->owner)->get('/account/deletion')->assertRedirect('/account/confirm-password');
-    $this->withSession(['auth.password_confirmed_at' => now()->timestamp])->get('/account/deletion')
-        ->assertOk()->assertInertia(fn (Assert $page) => $page->component('account/Deletion')->where('administrator', fn (?bool $administrator): bool => ! $administrator))
+    $this->get('/security/delete-account')->assertRedirect('/login');
+    $this->post('/security/delete-account', ['confirm' => true])->assertRedirect('/login');
+    $this->actingAs(User::factory()->unverified()->create())->get('/security/delete-account')->assertRedirect('/email/verify');
+    $this->actingAs($this->owner)->get('/security/delete-account')->assertRedirect('/confirm-password');
+    $this->withSession(['auth.password_confirmed_at' => now()->timestamp])->get('/security/delete-account')
+        ->assertOk()->assertInertia(fn (Assert $page) => $page->component('security/Deletion')->where('administrator', fn (?bool $administrator): bool => ! $administrator))
         ->assertHeader('Cache-Control', 'no-store, private');
-    $this->post('/account/deletion')->assertSessionHasErrors('confirm');
+    $this->post('/security/delete-account')->assertSessionHasErrors('confirm');
     expect($this->owner->fresh()->accountAvailable())->toBeTrue();
-    $this->post('/account/deletion', ['confirm' => true])->assertRedirect('/login');
+    $this->post('/security/delete-account', ['confirm' => true])->assertRedirect('/login');
     $this->assertGuest();
     $user = $this->owner->fresh();
     expect($user->deletion_due_at->timestamp - $user->deletion_requested_at->timestamp)->toBe(14 * 86400);
@@ -64,16 +64,16 @@ it('requires verified authentication recent password and explicit deletion confi
 it('blocks administrator deletion and any non-revoked owned app while respecting morph ownership', function (): void {
     $this->owner->forceFill(['is_admin' => true])->save();
     $this->actingAs($this->owner)->withSession(['auth.password_confirmed_at' => now()->timestamp]);
-    $this->get('/account/deletion')->assertInertia(fn (Assert $page) => $page->where('administrator', true));
-    $this->post('/account/deletion', ['confirm' => true])->assertForbidden();
+    $this->get('/security/delete-account')->assertInertia(fn (Assert $page) => $page->where('administrator', true));
+    $this->post('/security/delete-account', ['confirm' => true])->assertForbidden();
     $this->owner->forceFill(['is_admin' => false])->save();
     $client = oauthClientFixture($this->owner);
     $client->forceFill(['status' => 'suspended'])->save();
-    $this->post('/account/deletion', ['confirm' => true])->assertSessionHasErrors('confirm');
+    $this->post('/security/delete-account', ['confirm' => true])->assertSessionHasErrors('confirm');
     $client->forceFill(['revoked' => true])->save();
     $foreign = oauthClientFixture();
     $foreign->forceFill(['owner_id' => $this->owner->id, 'owner_type' => 'other-owner-type'])->save();
-    $this->post('/account/deletion', ['confirm' => true])->assertRedirect('/login');
+    $this->post('/security/delete-account', ['confirm' => true])->assertRedirect('/login');
     expect($client->fresh()->revoked)->toBeTrue()->and($foreign->fresh()->revoked)->toBeFalse();
 });
 
@@ -90,7 +90,7 @@ it('atomically revokes all owned credentials sessions approvals and reset links 
     }
     $remember = $this->owner->remember_token;
     $this->actingAs($this->owner)->withSession(['auth.password_confirmed_at' => now()->timestamp]);
-    $this->post('/account/deletion', ['confirm' => true])->assertRedirect('/login');
+    $this->post('/security/delete-account', ['confirm' => true])->assertRedirect('/login');
     expect(oauthBearerWorks($tokens['access_token']))->toBeFalse()->and(oauthBearerWorks($otherTokens['access_token']))->toBeTrue();
     expect(Passport::token()->newQuery()->where('user_id', $this->owner->id)->where('revoked', false)->exists())->toBeFalse();
     expect(Consent::where('user_id', $this->owner->id)->whereNull('revoked_at')->exists())->toBeFalse();
@@ -112,14 +112,14 @@ it('rejects pending authorization code exchange and authorization even if revoca
 
 it('restricts a completed password login to cancellation and requires an explicit cancellation', function (): void {
     pendingDeletion($this->owner);
-    $this->post('/login', ['email' => $this->owner->email, 'password' => 'password'])->assertRedirect('/account/deletion/pending');
-    $this->get('/account/deletion/pending')->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->component('account/DeletionPending')->has('deletion.due_at'));
-    $this->get('/account/profile')->assertRedirect('/account/deletion/pending');
-    $this->get('/account/export')->assertRedirect('/account/deletion/pending');
-    $this->post('/account/deletion/cancel')->assertSessionHasErrors('confirm');
+    $this->post('/login', ['email' => $this->owner->email, 'password' => 'password'])->assertRedirect('/security/delete-account/pending');
+    $this->get('/security/delete-account/pending')->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('security/DeletionPending')->has('deletion.due_at'));
+    $this->get('/settings/profile')->assertRedirect('/security/delete-account/pending');
+    $this->get('/security/data')->assertRedirect('/security/delete-account/pending');
+    $this->post('/security/delete-account/cancel')->assertSessionHasErrors('confirm');
     expect($this->owner->fresh()->deletion_requested_at)->not->toBeNull();
-    $this->post('/account/deletion/cancel', ['confirm' => true])->assertRedirect('/login')
+    $this->post('/security/delete-account/cancel', ['confirm' => true])->assertRedirect('/login')
         ->assertSessionHas('status', 'Account deletion cancelled. Sign in, then connect your apps again.');
     $this->assertGuest();
     expect($this->owner->fresh()->accountAvailable())->toBeTrue();
@@ -132,29 +132,29 @@ it('requires the existing second factor before granting cancellation access', fu
     $recovery = $this->owner->recoveryCodes()[0];
     pendingDeletion($this->owner);
     $this->post('/login', ['email' => $this->owner->email, 'password' => 'password'])->assertRedirect('/two-factor-challenge');
-    $this->get('/account/deletion/pending')->assertRedirect('/login');
+    $this->get('/security/delete-account/pending')->assertRedirect('/login');
     $this->post('/two-factor-challenge', ['code' => 'invalid'])->assertSessionHasErrors('code');
-    $this->post('/two-factor-challenge', ['recovery_code' => $recovery])->assertRedirect('/account/deletion/pending');
+    $this->post('/two-factor-challenge', ['recovery_code' => $recovery])->assertRedirect('/security/delete-account/pending');
     expect($this->owner->fresh()->recoveryCodes())->not->toContain($recovery);
-    $this->post('/account/deletion/cancel', ['confirm' => true])->assertRedirect('/login');
+    $this->post('/security/delete-account/cancel', ['confirm' => true])->assertRedirect('/login');
 });
 
 it('rejects stale existing sessions and expires cancellation proof after five minutes', function (): void {
     $this->actingAs($this->owner);
     pendingDeletion($this->owner);
-    $this->post('/account/deletion/cancel', ['confirm' => true])->assertRedirect('/login');
+    $this->post('/security/delete-account/cancel', ['confirm' => true])->assertRedirect('/login');
     $this->assertGuest();
-    $this->post('/login', ['email' => $this->owner->email, 'password' => 'password'])->assertRedirect('/account/deletion/pending');
+    $this->post('/login', ['email' => $this->owner->email, 'password' => 'password'])->assertRedirect('/security/delete-account/pending');
     $this->travel(301)->seconds();
-    $this->post('/account/deletion/cancel', ['confirm' => true])->assertRedirect('/login');
+    $this->post('/security/delete-account/cancel', ['confirm' => true])->assertRedirect('/login');
     expect($this->owner->fresh()->deletionCancellable())->toBeTrue();
 });
 
 it('refuses cancellation at the exact deadline even when the worker has not run', function (): void {
     pendingDeletion($this->owner);
-    $this->post('/login', ['email' => $this->owner->email, 'password' => 'password'])->assertRedirect('/account/deletion/pending');
+    $this->post('/login', ['email' => $this->owner->email, 'password' => 'password'])->assertRedirect('/security/delete-account/pending');
     $this->travelTo($this->owner->deletion_due_at);
-    $this->post('/account/deletion/cancel', ['confirm' => true])->assertRedirect('/login');
+    $this->post('/security/delete-account/cancel', ['confirm' => true])->assertRedirect('/login');
     expect($this->owner->fresh()->anonymized_at)->toBeNull();
     $this->post('/login', ['email' => $this->owner->email, 'password' => 'password'])->assertForbidden();
 });
@@ -166,7 +166,7 @@ it('blocks pending export downloads generation and ready notifications', functio
     expect($export->fresh()->status)->toBe(AccountExportStatus::Failed);
     Storage::disk('local')->assertMissing($export->relativePath());
     expect((new AccountExportReady($export->id))->shouldSend($this->owner->fresh(), 'mail'))->toBeFalse();
-    $this->actingAs($this->owner)->get('/account/export/'.$export->id.'/download')->assertRedirect('/login');
+    $this->actingAs($this->owner)->get('/security/data/'.$export->id.'/download')->assertRedirect('/login');
 });
 
 it('finalizes only after the deadline erases account data and is idempotent', function (): void {
@@ -303,7 +303,7 @@ it('retains deleted client records and blocks finalization if a live app appears
 
 it('signs out and opens the sign-in page after an Inertia deletion request', function (): void {
     $this->actingAs($this->owner)->withSession(['auth.password_confirmed_at' => now()->timestamp])
-        ->post('/account/deletion', ['confirm' => true], inertiaHeaders())
+        ->post('/security/delete-account', ['confirm' => true], inertiaHeaders())
         ->assertRedirect(route('login'))->assertHeader('Cache-Control', 'no-store, private');
     $this->assertGuest();
 });
@@ -311,6 +311,6 @@ it('signs out and opens the sign-in page after an Inertia deletion request', fun
 it('returns to the sign-in page when a deleting account makes an Inertia visit', function (): void {
     pendingDeletion($this->owner);
 
-    $this->actingAs($this->owner)->get('/account', inertiaHeaders())->assertRedirect(route('login'));
+    $this->actingAs($this->owner)->get('/overview', inertiaHeaders())->assertRedirect(route('login'));
     $this->assertGuest();
 });

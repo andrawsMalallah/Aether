@@ -20,8 +20,7 @@ class AccountUserResource extends JsonResource
             'name' => $this->name,
             'email' => $this->email,
             'pending_email' => $this->pending_email,
-            // The version changes with the photo; otherwise the browser would keep showing the old one.
-            'avatar_url' => $this->avatar_path ? route('account.avatar', ['version' => hash('xxh32', $this->avatar_path)]) : null,
+            'avatar_url' => $this->avatarUrl(),
             'two_factor_enabled' => $this->hasEnabledTwoFactorAuthentication(),
         ];
     }

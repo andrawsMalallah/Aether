@@ -1,10 +1,10 @@
 <?php
 
-namespace App\Http\Controllers\Account;
+namespace App\Http\Controllers\Developer;
 
-use App\Actions\Account\EnableDeveloper;
+use App\Actions\Developer\EnableDeveloper;
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Account\EnableDeveloperRequest;
+use App\Http\Requests\Developer\EnableDeveloperRequest;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;

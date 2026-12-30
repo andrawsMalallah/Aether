@@ -42,7 +42,7 @@ class ListAuditLogs
             $query->where('created_at', '<', CarbonImmutable::parse($filters['to'].' 00:00:00', 'UTC')->addDay());
         }
 
-        return $query->orderByDesc('created_at')->orderByDesc('id')->paginate(12)
+        return $query->orderByDesc('created_at')->orderByDesc('id')->paginate(15)
             ->appends(array_filter($filters, fn (?string $value): bool => $value !== null && $value !== ''));
     }
 }

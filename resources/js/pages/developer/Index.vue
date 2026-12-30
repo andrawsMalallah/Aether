@@ -1,36 +1,51 @@
 <script setup>
+import { Link } from '@inertiajs/vue3';
 import AppLayout from '../../layouts/AppLayout.vue';
+import AppIcon from '../../components/AppIcon.vue';
 import ApplicationLogo from '../../components/ApplicationLogo.vue';
 import BaseButton from '../../components/BaseButton.vue';
-import EmptyState from '../../components/EmptyState.vue';
-import PagePanel from '../../components/PagePanel.vue';
+import ConfirmDialog from '../../components/ConfirmDialog.vue';
 import PaginationNav from '../../components/PaginationNav.vue';
-import RecordItem from '../../components/RecordItem.vue';
 import StatusBadge from '../../components/StatusBadge.vue';
 import { route } from '../../routes';
 
 defineProps({ applications: { type: Object, required: true } });
+
+// The picture beside each type, by the words the server sends for it.
+const typeIcons = { 'Web app': 'globe', 'Browser app': 'window', 'Mobile app': 'phone', 'Machine client': 'server' };
 </script>
 
 <template>
     <AppLayout title="My apps" description="The apps you connected to Aether. Open one to see its details and how to connect it.">
-        <template #action>
-            <BaseButton :href="route('developer.apps.create')">Register an app</BaseButton>
-        </template>
+        <p v-if="applications.data.length === 0" class="muted">No apps yet. Register your first one, then follow three short steps to add “Sign in with Aether” to it.</p>
 
-        <EmptyState v-if="applications.data.length === 0" title="No apps yet">Register your first app, then follow three short steps to add “Sign in with Aether” to it.</EmptyState>
-        <template v-else>
-            <PagePanel>
-                <ul class="records" aria-label="Your apps">
-                    <RecordItem v-for="application in applications.data" :key="application.id" :title="application.name" :href="route('developer.apps.show', { application: application.id })">
-                        <template #media><ApplicationLogo :name="application.name" :url="application.logo_url" /></template>
-                        <!-- The status sits beside the name, or on a small screen beside the type, where it has more room. -->
-                        <template #badge><StatusBadge class="wide-only" :status="application.status" /></template>
-                        <p class="record__meta text-with-status">{{ application.type }} <StatusBadge class="narrow-only" :status="application.status" /></p>
-                    </RecordItem>
-                </ul>
-            </PagePanel>
-            <PaginationNav :paginator="applications" label="Apps pagination" />
-        </template>
+        <!-- One card per app. The last card is the only way to register another. -->
+        <ul class="app-grid" aria-label="Your apps">
+            <li v-for="application in applications.data" :key="application.id" class="app-card">
+                <div class="app-card__head">
+                    <ApplicationLogo :name="application.name" :url="application.logo_url" />
+                    <div class="app-card__about">
+                        <h2 class="record__title app-card__name">
+                            <Link :href="route('developer.apps.show', { application: application.id })" class="app-card__link">{{ application.name }}</Link>
+                        </h2>
+                        <p class="record__meta app-card__type"><AppIcon :name="typeIcons[application.type]" />{{ application.type }}</p>
+                    </div>
+                    <StatusBadge :status="application.status" />
+                </div>
+                <div v-if="application.canUpdate || application.canDelete" class="app-card__actions">
+                    <BaseButton v-if="application.canUpdate" variant="secondary" :href="route('developer.apps.edit', { application: application.id })" :aria-label="`Edit ${application.name}`">Edit</BaseButton>
+                    <ConfirmDialog v-if="application.canDelete" :action="route('developer.apps.delete.store', { application: application.id })" :title="`Delete ${application.name}?`" :phrase="application.name" button="Delete" :label="`Delete ${application.name}`">
+                        <p v-if="application.type === 'Machine client'">Your service can never get a token again, and all current tokens stop working.</p>
+                        <p v-else>Nobody can sign in through this app again. Sign-ins in progress stop, and all current tokens end. People already signed in to your app may stay signed in.</p>
+                        <p>Aether keeps its record and history for administrators. This cannot be undone.</p>
+                    </ConfirmDialog>
+                </div>
+            </li>
+            <li class="app-card app-card--new">
+                <AppIcon name="plus" />
+                <Link :href="route('developer.apps.create')" class="app-card__link">Register an app</Link>
+            </li>
+        </ul>
+        <PaginationNav v-if="applications.data.length > 0" :paginator="applications" label="Apps pagination" />
     </AppLayout>
 </template>

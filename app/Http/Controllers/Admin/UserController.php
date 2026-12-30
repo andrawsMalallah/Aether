@@ -9,9 +9,11 @@ use App\Http\Resources\AdminUserResource;
 use App\Http\Resources\DeveloperApplicationResource;
 use App\Models\OAuthClient;
 use App\Models\User;
+use App\Services\PrivateStorage;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class UserController extends Controller
 {
@@ -39,5 +41,13 @@ class UserController extends Controller
             'twoFactorEnabled' => $user->hasEnabledTwoFactorAuthentication(),
             'applications' => $applications,
         ]);
+    }
+
+    public function avatar(User $user): StreamedResponse
+    {
+        Gate::authorize('administer', $user);
+        abort_unless($user->avatar_path !== null && PrivateStorage::disk()->exists($user->avatar_path), 404);
+
+        return PrivateStorage::response($user->avatar_path, PrivateStorage::disk()->mimeType($user->avatar_path) ?: 'application/octet-stream', ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
     }
 }

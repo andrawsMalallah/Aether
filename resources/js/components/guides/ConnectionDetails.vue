@@ -30,14 +30,14 @@ watch(() => page.props, () => {
 
 <template>
     <div class="settings">
-        <SettingRow v-if="issuer" name="Aether address (issuer)" hint="the server your app trusts" :value="issuer" />
-        <SettingRow name="Client ID" hint="your app’s public name" :value="application.id" />
+        <SettingRow v-if="issuer" name="Aether address (issuer)" :value="issuer" />
+        <SettingRow name="Client ID" :value="application.id" />
         <div v-if="secret.clientSecret" class="settings__secret stack">
             <AlertBox tone="warning" role="status">Save your client secret now. It will not be shown again. Keep it on your server, like a password.</AlertBox>
             <CopyField id="client-secret" label="Client secret" :value="secret.clientSecret" />
         </div>
         <div v-else-if="failed" class="settings__secret stack"><SecretUnavailable @retry="reveal" /></div>
-        <SettingRow v-else-if="application.confidential" name="Client secret" hint="your app’s password">
+        <SettingRow v-else-if="application.confidential" name="Client secret">
             Hidden for safety. Keep it on your server only.
             <template #action>
                 <ConfirmDialog v-if="canRegenerate" :action="route('developer.apps.secret.store', { application: application.id })" title="Get a new secret?" :phrase="application.name" button="Get a new secret" variant="secondary">
@@ -48,9 +48,9 @@ watch(() => page.props, () => {
         </SettingRow>
         <SettingRow v-else name="Client secret">Not needed. This kind of app has no secret, so never add one.</SettingRow>
         <template v-if="!application.machine">
-            <SettingRow v-for="(address, index) in application.redirect_uris" :key="address" hint="where people land after signing in" :value="address"
+            <SettingRow v-for="(address, index) in application.redirect_uris" :key="address" :value="address"
                 :name="application.redirect_uris.length > 1 ? `Return address ${index + 1} (callback URL)` : 'Return address (callback URL)'" />
-            <SettingRow v-if="scopeNames" name="Scopes" hint="what your app may ask for" :value="scopeNames" />
+            <SettingRow v-if="scopeNames" name="Scopes" :value="scopeNames" />
         </template>
     </div>
 </template>

@@ -8,12 +8,12 @@ use Inertia\Testing\AssertableInertia as Assert;
 uses(RefreshDatabase::class);
 
 it('requires login and verified email for developer pages and activation', function (): void {
-    $this->get('/account/developer')->assertRedirect('/login');
-    $this->post('/account/developer/enable')->assertRedirect('/login');
+    $this->get('/developer')->assertRedirect('/login');
+    $this->post('/developer/enable')->assertRedirect('/login');
     $this->get('/developer/apps')->assertRedirect('/login');
     $user = User::factory()->unverified()->create();
-    $this->actingAs($user)->get('/account/developer')->assertRedirect('/email/verify');
-    $this->post('/account/developer/enable')->assertRedirect('/email/verify');
+    $this->actingAs($user)->get('/developer')->assertRedirect('/email/verify');
+    $this->post('/developer/enable')->assertRedirect('/email/verify');
     $this->get('/developer/apps')->assertRedirect('/email/verify');
     expect($user->fresh()->is_developer)->toBeFalse();
 });
@@ -21,15 +21,15 @@ it('requires login and verified email for developer pages and activation', funct
 it('enables only the authenticated user and is safe to repeat', function (): void {
     $user = User::factory()->create();
     $other = User::factory()->create();
-    $this->actingAs($user)->get('/account/developer')->assertOk()
+    $this->actingAs($user)->get('/developer')->assertOk()
         ->assertInertia(fn (Assert $page) => $page->component('developer/Start'));
-    $this->post('/account/developer/enable', ['user_id' => $other->id, 'is_developer' => false, 'is_admin' => true])
+    $this->post('/developer/enable', ['user_id' => $other->id, 'is_developer' => false, 'is_admin' => true])
         ->assertRedirect('/developer/apps')->assertSessionHas('status', 'Developer access is ready.');
     expect($user->fresh()->is_developer)->toBeTrue()->and($other->fresh()->is_developer)->toBeFalse()
         ->and($user->isFillable('is_developer'))->toBeFalse()
         ->and(Gate::forUser($user)->allows('enableDeveloper', $other))->toBeFalse();
-    $this->post('/account/developer/enable')->assertRedirect('/developer/apps');
-    $this->get('/account/developer')->assertRedirect('/developer/apps');
+    $this->post('/developer/enable')->assertRedirect('/developer/apps');
+    $this->get('/developer')->assertRedirect('/developer/apps');
     $this->get('/developer/apps')->assertOk()
         ->assertInertia(fn (Assert $page) => $page->component('developer/Index')->has('applications.data', 0));
 });
@@ -49,7 +49,7 @@ it('lists only owned applications with escaped names and no credentials', functi
     $response = $this->actingAs($user)->get('/developer/apps')->assertOk()
         ->assertDontSee('<script>alert(1)</script>', false)
         ->assertInertia(fn (Assert $page) => $page->where('applications.total', 1)
-            ->where('applications.data.0', ['id' => $own->id, 'name' => '<script>alert(1)</script>', 'logo_url' => null, 'type' => 'Web app', 'status' => 'Live']));
+            ->where('applications.data.0', ['id' => $own->id, 'name' => '<script>alert(1)</script>', 'logo_url' => null, 'type' => 'Web app', 'status' => 'Live', 'canUpdate' => true, 'canDelete' => true]));
     assertPageLacks($response, 'Other private application', 'Unowned provider application', 'Different owner type application', $own->plainSecret, $own->secret);
 });
 
@@ -69,6 +69,6 @@ it('paginates owned applications and hides permanently revoked records', functio
 
 it('does not enable developer access through profile updates', function (): void {
     $user = User::factory()->create();
-    $this->actingAs($user)->put('/account/profile', ['name' => 'Updated name', 'is_developer' => true])->assertRedirect();
+    $this->actingAs($user)->put('/settings/profile', ['name' => 'Updated name', 'is_developer' => true])->assertRedirect();
     expect($user->fresh()->is_developer)->toBeFalse();
 });

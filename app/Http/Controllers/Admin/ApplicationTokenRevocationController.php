@@ -14,6 +14,7 @@ class ApplicationTokenRevocationController extends Controller
     {
         $action->handle($application);
 
-        return to_route('admin.apps.show', $application)->with('status', 'Tokens revoked. The application can still request new ones.');
+        // The list and the application page both offer this, so return to whichever asked.
+        return redirect()->back(fallback: route('admin.apps.show', $application))->with('status', 'Tokens revoked. The application can still request new ones.');
     }
 }

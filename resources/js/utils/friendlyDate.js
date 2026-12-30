@@ -30,5 +30,5 @@ export function completeDate(value) {
 export function exactUtcDate(value) {
     const date = new Date(value);
 
-    return `${utcDayFormat.format(date)}, ${utcTimeFormat.format(date)} UTC`;
+    return { day: utcDayFormat.format(date), time: utcTimeFormat.format(date) };
 }

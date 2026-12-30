@@ -1,4 +1,4 @@
-import { showToast } from './useToasts';
+import { showToast } from './toasts';
 
 export async function copyText(text) {
     try {

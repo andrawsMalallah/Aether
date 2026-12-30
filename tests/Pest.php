@@ -1,5 +1,7 @@
 <?php
 
+use App\Models\User;
+use Illuminate\Support\Facades\Crypt;
 use Pest\Browser\Api\PendingAwaitablePage;
 use Tests\TestCase;
 
@@ -15,4 +17,13 @@ pest()->extend(TestCase::class)->in('Feature', 'Browser');
 function openStill(string $url): PendingAwaitablePage
 {
     return visit($url, ['reducedMotion' => 'reduce']);
+}
+
+/** An administrator who passes every check: verified, with two-factor confirmed. */
+function administratorFixture(): User
+{
+    return User::factory()->create([
+        'is_admin' => true, 'two_factor_secret' => Crypt::encryptString('test-only-totp-secret'),
+        'two_factor_confirmed_at' => now(),
+    ]);
 }

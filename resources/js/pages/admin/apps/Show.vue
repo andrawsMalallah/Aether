@@ -22,13 +22,13 @@ const applicationRoute = (name) => route(name, { application: props.application.
 </script>
 
 <template>
-    <AppLayout :title="application.name" tabs="admin">
+    <AppLayout :title="application.name">
         <template #media><ApplicationLogo :name="application.name" :url="application.logo_url" /></template>
         <template #subtitle>
             <p class="muted text-with-status">{{ application.type }} <StatusBadge :status="application.status" /></p>
         </template>
         <template v-if="application.machine && canApproveMachine" #action>
-            <BaseButton :href="applicationRoute('admin.apps.machine.approve.confirm')">Approve Machine application</BaseButton>
+            <BaseButton :href="applicationRoute('admin.apps.machine.approve.confirm')">Approve</BaseButton>
         </template>
 
         <AlertBox v-if="application.machine">This service can call APIs only while it is Live, after an administrator approves it. Restoring it is not an approval.</AlertBox>

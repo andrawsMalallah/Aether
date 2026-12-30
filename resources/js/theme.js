@@ -1,6 +1,7 @@
 /*
  * Loaded as a blocking script in <head> so the page is painted in the right theme from the start.
  * Follows the system setting until the person picks a theme; the pick is remembered in this browser.
+ * The top bar's button and the Preferences page both change it through here.
  */
 (function () {
     const storageKey = 'aether-theme';
@@ -22,7 +23,10 @@
         const label = root.dataset.theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
         document.querySelectorAll('[data-theme-toggle]').forEach((button) => {
             button.setAttribute('aria-label', label);
-            button.title = label;
+            const tooltip = button.querySelector('.tooltip');
+            if (tooltip) {
+                tooltip.textContent = label;
+            }
         });
     }
 
@@ -31,7 +35,25 @@
         labelToggles();
     }
 
-    const preferredTheme = () => savedTheme() ?? (systemDark.matches ? 'dark' : 'light');
+    const systemTheme = () => (systemDark.matches ? 'dark' : 'light');
+    const preferredTheme = () => savedTheme() ?? systemTheme();
+
+    // "light" and "dark" are remembered in this browser; "system" forgets the pick, so the device leads again.
+    function choose(choice) {
+        try {
+            if (choice === 'system') {
+                window.localStorage.removeItem(storageKey);
+            } else {
+                window.localStorage.setItem(storageKey, choice);
+            }
+        } catch {
+            // The choice then lasts for this page only.
+        }
+
+        apply(choice === 'system' ? systemTheme() : choice);
+    }
+
+    window.aetherTheme = { choice: () => savedTheme() ?? 'system', choose };
 
     apply(preferredTheme());
 
@@ -54,14 +76,6 @@
             return;
         }
 
-        const nextTheme = root.dataset.theme === 'dark' ? 'light' : 'dark';
-
-        try {
-            window.localStorage.setItem(storageKey, nextTheme);
-        } catch {
-            // The choice then lasts for this page only.
-        }
-
-        apply(nextTheme);
+        choose(root.dataset.theme === 'dark' ? 'light' : 'dark');
     });
 })();

@@ -3,9 +3,7 @@
 namespace App\Http\Controllers\Account;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Account\ConfirmPasswordRequest;
 use App\Http\Requests\Account\TwoFactorSettingsRequest;
-use App\Http\Responses\IntendedResponse;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -20,9 +18,8 @@ use Laravel\Fortify\Actions\DisableTwoFactorAuthentication;
 use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 use Laravel\Fortify\Actions\GenerateNewRecoveryCodes;
 use Laravel\Fortify\Fortify;
-use Symfony\Component\HttpFoundation\Response;
 
-class SecurityController extends Controller
+class TwoFactorController extends Controller
 {
     public function show(Request $request): InertiaResponse
     {
@@ -32,7 +29,7 @@ class SecurityController extends Controller
         $twoFactorEnabled = $user->hasEnabledTwoFactorAuthentication();
 
         // The page fetches the secrets itself, see reveal(): a prop would be saved in the browser's history.
-        return Inertia::render('account/Security', [
+        return Inertia::render('security/TwoFactor', [
             'twoFactorEnabled' => $twoFactorEnabled,
             'setupPending' => ! $twoFactorEnabled && $user->two_factor_secret !== null,
             'recoveryCodesReady' => $twoFactorEnabled && $request->session()->get('show_recovery_codes', false),
@@ -55,28 +52,6 @@ class SecurityController extends Controller
             ]],
             default => [],
         })->header('Cache-Control', 'no-store, private');
-    }
-
-    public function passwordForm(Request $request): InertiaResponse
-    {
-        Gate::authorize('view', $request->user());
-
-        return Inertia::render('auth/ConfirmPassword', [
-            'validMinutes' => intdiv(config()->integer('auth.password_timeout'), 60),
-        ]);
-    }
-
-    public function confirmPassword(ConfirmPasswordRequest $request): Response
-    {
-        $request->session()->put('auth.password_confirmed_at', now()->timestamp);
-
-        // A page that opens without a password means one of its actions was interrupted.
-        $intended = redirect()->getIntendedUrl();
-        if ($intended !== null && ! IntendedResponse::asksForPassword($intended)) {
-            $request->session()->flash('status', 'Password confirmed. Nothing has changed yet: choose the action again to finish.');
-        }
-
-        return IntendedResponse::to(route('account.security'));
     }
 
     public function enable(TwoFactorSettingsRequest $request, EnableTwoFactorAuthentication $enable): RedirectResponse

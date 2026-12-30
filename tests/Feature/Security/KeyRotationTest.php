@@ -254,7 +254,7 @@ it('recovers Fortify secrets and real encrypted queue commands using previous fr
     $command = $decode->invoke(app(CallQueuedHandler::class), $payload['data']);
     expect($command instanceof GenerateAccountExport && $command->exportId === $exportId)->toBeTrue();
     $this->post('/login', ['email' => $user->email, 'password' => 'password'])->assertRedirect('/two-factor-challenge');
-    $this->post('/two-factor-challenge', ['code' => app(Google2FA::class)->getCurrentOtp(Fortify::currentEncrypter()->decrypt($user->two_factor_secret))])->assertRedirect('/account');
+    $this->post('/two-factor-challenge', ['code' => app(Google2FA::class)->getCurrentOtp(Fortify::currentEncrypter()->decrypt($user->two_factor_secret))])->assertRedirect('/overview');
     $this->assertAuthenticatedAs($user);
     rotationFrameworkKey($newKey);
     expect(fn () => $user->fresh()->recoveryCodes())->toThrow(DecryptException::class);

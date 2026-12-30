@@ -53,7 +53,7 @@ class LoginLockoutAlert extends Notification implements ShouldBeEncrypted, Shoul
             ->line('Someone tried to sign in to your account too many times, so we paused sign-in for a short while.')
             ->line('Time: '.FriendlyDate::inUtc($this->occurredAt))
             ->line('If this was you, wait a little and try again.')
-            ->action('Review account security', url('/account/security'))
+            ->action('Review account security', url('/security/2fa'))
             ->line('If this was not you, reset your password.')
             ->line('We usually send this alert at most once a day.');
     }

@@ -4,7 +4,7 @@ import AppLayout from '../../layouts/AppLayout.vue';
 import BaseButton from '../../components/BaseButton.vue';
 import FriendlyDate from '../../components/FriendlyDate.vue';
 import PagePanel from '../../components/PagePanel.vue';
-import { firstMessage } from '../../composables/fieldError';
+import { firstMessage } from '../../utils/fieldError';
 import { useSignOut } from '../../composables/useSignOut';
 import { route } from '../../routes';
 

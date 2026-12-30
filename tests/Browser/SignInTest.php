@@ -41,7 +41,7 @@ it('signs in from an app and returns to it after Allow', function (): void {
 it('explains a refused app sign-in', function (): void {
     $this->actingAs($this->user);
 
-    openStill('/oauth/authorize?client_id=unknown')->assertSee('Cannot continue')->click('Go to your Aether account')->assertPathIs('/account');
+    openStill('/oauth/authorize?client_id=unknown')->assertSee('Cannot continue')->click('Go to your Aether account')->assertPathIs('/overview');
 });
 
 it('signs in with a second step and returns to the app after Deny', function (): void {
@@ -61,9 +61,9 @@ it('signs in with a second step and returns to the app after Deny', function ():
 it('shows nothing from the account after signing out and pressing Back', function (): void {
     $this->actingAs($this->user);
 
-    $page = openStill('/account')->assertSee('Good to see you, Maya.')->click('Profile')->assertSee('Send confirmation link');
+    $page = openStill('/overview')->assertSee('Good to see you, Maya.')->click('.sidebar__toggle[aria-controls="sidebar-settings"]')->click('Profile')->assertSee('Send confirmation link');
     $page->script('window.sameDocument = true');
-    $page->press('Sign out')->assertPathIs('/')->assertSee('Sign in once.')->assertScript('window.sameDocument', true);
+    $page->click('.sidebar__sign-out')->assertPathIs('/')->assertSee('Sign in once.')->assertScript('window.sameDocument', true);
     foreach (range(1, 2) as $step) {
         $page->back()->assertPathIs('/login')->assertDontSee('Maya')->assertDontSee($this->user->email);
     }
@@ -72,8 +72,8 @@ it('shows nothing from the account after signing out and pressing Back', functio
 
 it('asks the server again on Back, so a session that ended elsewhere shows nothing', function (): void {
     $this->actingAs($this->user);
-    $page = openStill('/account/profile')->assertSee('Send confirmation link')
-        ->click('Overview')->assertPathIs('/account');
+    $page = openStill('/settings/profile')->assertSee('Send confirmation link')
+        ->click('Overview')->assertPathIs('/overview');
 
     // The session expired, was revoked, or was signed out in another tab.
     auth()->forgetGuards();
@@ -84,23 +84,23 @@ it('asks the server again on Back, so a session that ended elsewhere shows nothi
 
 it('shows the person who is signed in now after Back', function (string $away, string $path): void {
     $this->actingAs($this->user);
-    $page = openStill('/account/profile')->assertSee($this->user->email)->click($away)->assertPathIs($path);
+    $page = openStill('/settings/profile')->assertSee($this->user->email)->click($away)->assertPathIs($path);
 
     // Somebody else signed in from another tab of this browser.
     $this->actingAs($other = User::factory()->create(['name' => 'Omar Aziz']));
 
-    $page->back()->assertPathIs('/account/profile')->assertSee($other->email)->assertDontSee($this->user->email)->assertNoSmoke();
-})->with(['overview' => ['Overview', '/account'], 'home page' => ['.site-header .brand', '/']]);
+    $page->back()->assertPathIs('/settings/profile')->assertSee($other->email)->assertDontSee($this->user->email)->assertNoSmoke();
+})->with(['overview' => ['Overview', '/overview'], 'home page' => ['.sidebar .brand', '/']]);
 
 it('continues at the heading and the old position after Back', function (): void {
     $this->actingAs($this->user);
-    $page = openStill('/account/profile')->resize(375, 500)->assertSee('Send confirmation link');
+    $page = openStill('/settings/profile')->resize(375, 500)->assertSee('Send confirmation link');
     // A font that arrives later moves the text a little, and the position with it.
     $page->script('document.fonts.ready.then(() => window.scrollTo(0, 200))');
     // Clicked by script, because a click by the test browser would scroll to the link first.
     $page->wait(0.5)->script('[...document.querySelectorAll("nav a")].find((link) => link.textContent.trim() === "Overview").click()');
 
-    $page->assertPathIs('/account')->back()->assertPathIs('/account/profile')
+    $page->assertPathIs('/overview')->back()->assertPathIs('/settings/profile')
         ->assertScript('document.activeElement.textContent', 'Profile')->assertScript('Math.round(window.scrollY)', 200)->assertNoSmoke();
 });
 
@@ -120,10 +120,10 @@ it('shows a refused field only under the field, without a toast', function (): v
 });
 
 it('explains in a toast what has no field on the page', function (): void {
-    Route::middleware('web')->get('/_test/no-field', fn () => redirect('/account')->withErrors(['elsewhere' => 'Has no field.']));
+    Route::middleware('web')->get('/_test/no-field', fn () => redirect('/overview')->withErrors(['elsewhere' => 'Has no field.']));
     $this->actingAs($this->user);
 
-    openStill('/_test/no-field')->assertPathIs('/account')->assertSeeIn('.toast', 'There is a problem.')
+    openStill('/_test/no-field')->assertPathIs('/overview')->assertSeeIn('.toast', 'There is a problem.')
         ->assertSeeIn('.toast li', 'Has no field.')->assertNoSmoke();
 });
 
@@ -132,7 +132,7 @@ it('keeps the form and explains when something in between refuses it', function 
     Route::middleware('web')->put('/_test/refused', fn () => response('<h1>Refused by the web server</h1>', 413));
     $this->actingAs($this->user);
 
-    $page = openStill('/account/profile')->fill('name', 'Typed name');
+    $page = openStill('/settings/profile')->fill('name', 'Typed name');
     $page->script("(() => { const send = XMLHttpRequest.prototype.open; XMLHttpRequest.prototype.open = function (method, url, ...rest) { return send.call(this, method === 'GET' ? method : 'PUT', method === 'GET' ? url : '/_test/refused', ...rest); }; })()");
     $page->keys('name', 'Enter')->assertSee('Aether could not accept this request. Check it and try again.')
         ->assertValue('name', 'Typed name')->assertDontSee('Refused by the web server');
@@ -142,7 +142,7 @@ it('shows nothing from the account after asking for its deletion and pressing Ba
     config(['session.driver' => 'database', 'session.connection' => null]);
     $this->actingAs($this->user)->withSession(['auth.password_confirmed_at' => now()->timestamp]);
 
-    openStill('/account/profile')->assertSee('Send confirmation link')->navigate('/account/deletion')
+    openStill('/settings/profile')->assertSee('Send confirmation link')->navigate('/security/delete-account')
         ->click('.panel--danger .button')->type('confirm', $this->user->email)->click('.dialog [type=submit]')->assertPathIs('/login')
         ->back()->assertPathIs('/login')->assertDontSee('Maya')->assertDontSee($this->user->email)->assertNoSmoke();
     expect($this->user->fresh()->deletion_requested_at)->not->toBeNull();

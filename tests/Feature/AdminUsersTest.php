@@ -5,8 +5,10 @@ use App\Http\Resources\AdminUserResource;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 
 uses(RefreshDatabase::class);
@@ -49,9 +51,9 @@ it('combines literal name or email search with overlapping roles and verificatio
 });
 
 it('paginates with preserved filters and selects safe list fields', function (): void {
-    User::factory()->count(13)->create(['is_developer' => true]);
+    User::factory()->count(16)->create(['is_developer' => true]);
     $response = $this->actingAs($this->admin)->get('/admin/users?role=developer')->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->where('users.total', 13)->has('users.data', 12));
+        ->assertInertia(fn (Assert $page) => $page->where('users.total', 16)->has('users.data', 15));
     parse_str(parse_url(inertiaProps($response)['users']['next_page_url'], PHP_URL_QUERY), $query);
     expect($query)->toBe(['role' => 'developer', 'page' => '2']);
     $record = app(ListUsers::class)->handle()->first();
@@ -70,7 +72,7 @@ it('escapes identity and app text and exposes only safe detail metadata', functi
             ->where('user.name', '<script>identity</script>')->where('twoFactorEnabled', true)
             ->has('applications.data', 1)->where('applications.data.0.id', $client->id)->where('applications.data.0.name', '<script>owned</script>'));
     assertPageLacks($response, 'unrelated-app-marker', $target->password, $target->two_factor_secret, 'private-marker');
-    expect(array_keys((new AdminUserResource($target))->resolve()))->toBe(['id', 'name', 'email', 'verified', 'roles', 'joined_at']);
+    expect(array_keys((new AdminUserResource($target))->resolve()))->toBe(['id', 'name', 'email', 'avatar_url', 'verified', 'roles', 'joined_at']);
     expect(Gate::forUser($this->admin)->allows('update', $target))->toBeFalse();
 });
 
@@ -116,3 +118,18 @@ it('enforces policies when actions are called directly', function (): void {
     expect(Gate::allows('administer', $this->admin))->toBeFalse();
     app(ListUsers::class)->handle();
 })->throws(AuthorizationException::class);
+
+it('shows a person’s photo to administrators only, without letting it be stored', function (): void {
+    Storage::fake('local');
+    Storage::disk('local')->put('avatars/someone.png', UploadedFile::fake()->image('someone.png')->getContent());
+    $person = User::factory()->create();
+    $person->forceFill(['avatar_path' => 'avatars/someone.png'])->save();
+    $url = route('admin.users.avatar', $person);
+
+    auth()->logout();
+    $this->get($url)->assertRedirect('/login');
+    $this->actingAs(User::factory()->create(['is_developer' => true]))->get($url)->assertForbidden();
+    $this->actingAs($this->admin)->get($url)->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff')
+        ->assertHeader('Cache-Control', 'no-store, private');
+    $this->get(route('admin.users.avatar', User::factory()->create()))->assertNotFound();
+});

@@ -24,7 +24,7 @@ class OverviewController extends Controller
         $applications = $listConnectedApps->handle($user);
         $applications->through(fn (Consent $consent): array => (new ConnectedAppResource($consent))->resolve($request));
 
-        return Inertia::render('account/Overview', [
+        return Inertia::render('Overview', [
             'user' => (new AccountUserResource($user))->resolve($request),
             'connectedApps' => [
                 'items' => array_slice($applications->items(), 0, 5),

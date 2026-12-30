@@ -21,7 +21,7 @@ class AccountDeletionController extends Controller
     {
         Gate::authorize('view', $request->user());
 
-        return Inertia::render('account/Deletion', [
+        return Inertia::render('security/Deletion', [
             'administrator' => $request->user()->is_admin,
             'email' => $request->user()->email,
         ]);
@@ -38,7 +38,7 @@ class AccountDeletionController extends Controller
     {
         Gate::authorize('cancelDeletion', $request->user());
 
-        return Inertia::render('account/DeletionPending', ['deletion' => (new AccountDeletionResource($request->user()))->resolve($request)]);
+        return Inertia::render('security/DeletionPending', ['deletion' => (new AccountDeletionResource($request->user()))->resolve($request)]);
     }
 
     public function cancel(CancelAccountDeletionRequest $request, CancelAccountDeletion $action): RedirectResponse

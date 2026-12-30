@@ -1,6 +1,5 @@
 <script setup>
-import BaseButton from './BaseButton.vue';
-import { copyText } from '../composables/useCopy';
+import CopyButton from './CopyButton.vue';
 
 // A read-only value with a copy button.
 defineProps({ id: { type: String, required: true }, label: { type: String, required: true }, value: { type: String, required: true } });
@@ -12,6 +11,6 @@ defineProps({ id: { type: String, required: true }, label: { type: String, requi
             <label :for="id">{{ label }}</label>
             <input :id="id" type="text" :value="value" readonly autocomplete="off" spellcheck="false">
         </div>
-        <BaseButton type="button" variant="secondary" :aria-label="`Copy ${label.toLowerCase()}`" @click="copyText(value)">Copy</BaseButton>
+        <CopyButton :value="value" :label="`Copy ${label.toLowerCase()}`" />
     </div>
 </template>

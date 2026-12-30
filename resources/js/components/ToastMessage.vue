@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue';
 import AppIcon from './AppIcon.vue';
-import { removeToast } from '../composables/useToasts';
+import { removeToast } from '../utils/toasts';
 
 const props = defineProps({ toast: { type: Object, required: true }, sticky: Boolean });
 

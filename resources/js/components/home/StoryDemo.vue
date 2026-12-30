@@ -2,7 +2,7 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import AppMark from '../AppMark.vue';
 import BaseButton from '../BaseButton.vue';
-import { prefersReducedMotion } from '../../composables/useReducedMotion';
+import { prefersReducedMotion } from '../../utils/prefersReducedMotion';
 
 // The three moments of a sign-in. They play by themselves until the visitor takes over.
 const steps = [

@@ -42,13 +42,13 @@ function accountExportFixture(User $owner, AccountExportStatus $status = Account
 }
 
 it('requires verified ownership recent password and explicit confirmation on export requests', function (): void {
-    $this->get('/account/export')->assertRedirect('/login');
-    $this->post('/account/export', ['confirm' => true])->assertRedirect('/login');
-    $this->actingAs(User::factory()->unverified()->create())->get('/account/export')->assertRedirect('/email/verify');
-    $this->actingAs($this->owner)->get('/account/export')->assertRedirect('/account/confirm-password');
-    $this->withSession(['auth.password_confirmed_at' => now()->timestamp])->post('/account/export')->assertSessionHasErrors('confirm');
+    $this->get('/security/data')->assertRedirect('/login');
+    $this->post('/security/data', ['confirm' => true])->assertRedirect('/login');
+    $this->actingAs(User::factory()->unverified()->create())->get('/security/data')->assertRedirect('/email/verify');
+    $this->actingAs($this->owner)->get('/security/data')->assertRedirect('/confirm-password');
+    $this->withSession(['auth.password_confirmed_at' => now()->timestamp])->post('/security/data')->assertSessionHasErrors('confirm');
     expect(AccountExport::count())->toBe(0);
-    $this->post('/account/export', ['confirm' => true])->assertRedirect('/account/export')->assertHeader('Cache-Control', 'no-store, private');
+    $this->post('/security/data', ['confirm' => true])->assertRedirect('/security/data')->assertHeader('Cache-Control', 'no-store, private');
     $export = AccountExport::sole();
     expect($export->user_id)->toBe($this->owner->id)->and($export->status)->toBe(AccountExportStatus::Pending);
     Queue::assertPushed(GenerateAccountExport::class, fn (GenerateAccountExport $job): bool => $job->exportId === $export->id
@@ -63,13 +63,13 @@ it('prevents requests for other users and enforces cooldown and pending-job dedu
     expect(fn () => app(RequestAccountExport::class)->handle($other))->toThrow(AuthorizationException::class);
     expect(fn () => app(ListAccountExports::class)->handle($other))->toThrow(AuthorizationException::class);
     $this->withSession(['auth.password_confirmed_at' => now()->timestamp]);
-    $this->post('/account/export', ['confirm' => true])->assertRedirect();
-    $this->post('/account/export', ['confirm' => true])->assertSessionHasErrors('confirm');
+    $this->post('/security/data', ['confirm' => true])->assertRedirect();
+    $this->post('/security/data', ['confirm' => true])->assertSessionHasErrors('confirm');
     $this->travel(61)->minutes();
     $this->withSession(['auth.password_confirmed_at' => now()->timestamp]);
-    $this->post('/account/export', ['confirm' => true])->assertSessionHasErrors('confirm');
+    $this->post('/security/data', ['confirm' => true])->assertSessionHasErrors('confirm');
     AccountExport::sole()->update(['status' => AccountExportStatus::Failed]);
-    $this->post('/account/export', ['confirm' => true])->assertRedirect('/account/export');
+    $this->post('/security/data', ['confirm' => true])->assertRedirect('/security/data');
     expect(AccountExport::count())->toBe(2);
 });
 
@@ -79,12 +79,12 @@ it('lists only owned requests twelve per page with safe metadata and handles mal
         accountExportFixture($this->owner, AccountExportStatus::Failed);
     }
     $response = $this->actingAs($this->owner)->withSession(['auth.password_confirmed_at' => now()->timestamp])
-        ->get('/account/export')->assertOk()->assertHeader('Cache-Control', 'no-store, private')
-        ->assertInertia(fn (Assert $page) => $page->component('account/Export')->where('exports.total', 13)->has('exports.data', 12));
+        ->get('/security/data')->assertOk()->assertHeader('Cache-Control', 'no-store, private')
+        ->assertInertia(fn (Assert $page) => $page->component('security/YourData')->where('exports.total', 13)->has('exports.data', 12));
     assertPageLacks($response, 'account-exports/');
-    $this->get('/account/export?page=2')->assertOk()->assertInertia(fn (Assert $page) => $page->has('exports.data', 1));
-    $this->get('/account/export?page[]=invalid')->assertRedirect('/account/export')->assertSessionHasErrors('page');
-    $this->get('/account/export')->assertOk();
+    $this->get('/security/data?page=2')->assertOk()->assertInertia(fn (Assert $page) => $page->has('exports.data', 1));
+    $this->get('/security/data?page[]=invalid')->assertRedirect('/security/data')->assertSessionHasErrors('page');
+    $this->get('/security/data')->assertOk();
 });
 
 it('generates a private scoped JSON file with no credentials raw sessions or other users data', function (): void {
@@ -146,7 +146,7 @@ it('protects download with owner verification password state and expiry independ
     Storage::disk('local')->put($export->relativePath(), '{"safe":"export"}');
     $url = route('account.export.download', $export);
     $this->get($url)->assertRedirect('/login');
-    $this->actingAs($this->owner)->get($url)->assertRedirect('/account/confirm-password');
+    $this->actingAs($this->owner)->get($url)->assertRedirect('/confirm-password');
     $this->withSession(['auth.password_confirmed_at' => now()->timestamp])->get($url)->assertOk()
         ->assertDownload('aether-account-export.json')->assertHeader('Content-Type', 'application/json')
         ->assertHeader('Cache-Control', 'no-store, private')->assertHeader('X-Content-Type-Options', 'nosniff')
@@ -157,7 +157,7 @@ it('protects download with owner verification password state and expiry independ
     $export->update(['expires_at' => now()->subSecond()]);
     $this->get($url)->assertNotFound();
     Storage::disk('local')->assertExists($export->relativePath());
-    $this->get('/account/export')->assertOk()->assertInertia(fn (Assert $page) => $page
+    $this->get('/security/data')->assertOk()->assertInertia(fn (Assert $page) => $page
         ->where('exports.data.0.status', 'expired')->where('exports.data.0.available', false));
 });
 
@@ -167,7 +167,7 @@ it('does not serve pending failed missing or malformed exports', function (): vo
         $export = accountExportFixture($this->owner, $status);
         $this->get(route('account.export.download', $export))->assertNotFound();
     }
-    $this->get('/account/export/not-a-uuid/download')->assertNotFound();
+    $this->get('/security/data/not-a-uuid/download')->assertNotFound();
 });
 
 it('does not generate or notify after the owner becomes unverified or the request expires', function (bool $expired): void {
@@ -233,7 +233,7 @@ it('suppresses stale ready emails and uses an encrypted queued notification with
     $notification = new AccountExportReady($export->id);
     expect($notification->shouldSend($this->owner, 'mail'))->toBeTrue()
         ->and($notification->shouldSend(User::factory()->create(), 'mail'))->toBeFalse()
-        ->and($notification->toMail($this->owner)->actionUrl)->toBe(url('/account/export'));
+        ->and($notification->toMail($this->owner)->actionUrl)->toBe(url('/security/data'));
     $this->owner->notify($notification);
     Queue::assertPushed(SendQueuedNotifications::class, fn (SendQueuedNotifications $job): bool => $job->notification instanceof AccountExportReady
         && $job->shouldBeEncrypted && $job->afterCommit);
@@ -259,7 +259,7 @@ it('processes encrypted generation and ready mail through the real database queu
     Queue::swap($this->realQueue);
     Notification::swap(new ChannelManager(app()));
     $this->actingAs($this->owner)->withSession(['auth.password_confirmed_at' => now()->timestamp])
-        ->post('/account/export', ['confirm' => true])->assertRedirect('/account/export');
+        ->post('/security/data', ['confirm' => true])->assertRedirect('/security/data');
     $export = AccountExport::sole();
     expect(DB::table('jobs')->count())->toBe(1)
         ->and(DB::table('jobs')->sole()->payload)->not->toContain($export->id, $this->owner->email);
@@ -269,7 +269,7 @@ it('processes encrypted generation and ready mail through the real database queu
     expect(DB::table('failed_jobs')->count())->toBe(0)->and(DB::table('jobs')->count())->toBe(0);
     $mail = app('mailer')->getSymfonyTransport()->messages()->sole()->getOriginalMessage();
     expect($mail->getSubject())->toBe('Your Aether account export is ready')
-        ->and($mail->getHtmlBody())->toContain('/account/export', 'confirm your password')
+        ->and($mail->getHtmlBody())->toContain('/security/data', 'confirm your password')
         ->not->toContain('account-exports/', $export->relativePath(), $this->owner->password);
 });
 
@@ -298,6 +298,6 @@ it('honors the exact expiry boundary without waiting for cleanup', function (): 
     Storage::disk('local')->put($export->relativePath(), 'expired-data');
     $this->actingAs($this->owner)->withSession(['auth.password_confirmed_at' => now()->timestamp])
         ->get(route('account.export.download', $export))->assertNotFound();
-    $this->get('/account/export')->assertInertia(fn (Assert $page) => $page
+    $this->get('/security/data')->assertInertia(fn (Assert $page) => $page
         ->where('exports.data.0.status', 'expired')->where('exports.data.0.available', false));
 });

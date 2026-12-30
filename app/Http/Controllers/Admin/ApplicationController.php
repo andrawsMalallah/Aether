@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Admin;
 use App\Actions\Admin\ListApplications;
 use App\Actions\Admin\RestoreApplication;
 use App\Actions\Admin\SuspendApplication;
+use App\Actions\Developer\DeleteApplication;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\DeleteApplicationRequest;
 use App\Http\Requests\Admin\ListApplicationsRequest;
 use App\Http\Requests\Admin\RestoreApplicationRequest;
 use App\Http\Requests\Admin\SuspendApplicationRequest;
@@ -24,7 +26,12 @@ class ApplicationController extends Controller
         Gate::authorize('administerAny', OAuthClient::class);
         $filters = $request->safe()->only(['search', 'status', 'type']);
         $applications = $action->handle($filters);
-        $applications->through(fn (OAuthClient $client): array => (new DeveloperApplicationResource($client))->resolve($request));
+        $applications->through(fn (OAuthClient $client): array => [
+            ...(new DeveloperApplicationResource($client))->resolve($request),
+            'owner' => $client->owner?->name,
+            'canRevokeTokens' => Gate::allows('revokeTokens', $client),
+            'canDelete' => Gate::allows('deleteAsAdministrator', $client),
+        ]);
 
         return Inertia::render('admin/apps/Index', compact('applications', 'filters'));
     }
@@ -40,6 +47,14 @@ class ApplicationController extends Controller
             'canRestore' => Gate::allows('restore', $application),
             'canApproveMachine' => Gate::allows('approveMachine', $application),
         ]);
+    }
+
+    public function destroy(DeleteApplicationRequest $request, OAuthClient $application, DeleteApplication $action): RedirectResponse
+    {
+        $action->handle($application, 'deleteAsAdministrator');
+
+        // Back to the list as it was, with its page and filters.
+        return redirect()->back(fallback: route('admin.apps.index'))->with('status', 'Application deleted. Its keys no longer work.');
     }
 
     public function suspend(SuspendApplicationRequest $request, OAuthClient $application, SuspendApplication $action): RedirectResponse

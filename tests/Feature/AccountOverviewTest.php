@@ -32,7 +32,7 @@ it('greets the owner without caching the page', function (): void {
     $response = $this->actingAs($this->owner)->get(route('account.overview'));
 
     $response->assertOk()->assertHeader('Cache-Control', 'no-store, private')
-        ->assertInertia(fn (Assert $page) => $page->component('account/Overview')
+        ->assertInertia(fn (Assert $page) => $page->component('Overview')
             ->where('user.name', 'Maya Haddad')
             ->where('user.email', $this->owner->email)
             ->where('user.two_factor_enabled', false));

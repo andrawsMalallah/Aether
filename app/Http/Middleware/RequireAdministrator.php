@@ -19,6 +19,10 @@ class RequireAdministrator
                 ->header('Cache-Control', 'private, no-store');
         }
 
-        return $next($request)->header('Cache-Control', 'private, no-store');
+        $response = $next($request);
+        // Set on the header bag: a streamed file, such as a person's photo, has no header() method.
+        $response->headers->set('Cache-Control', 'private, no-store');
+
+        return $response;
     }
 }

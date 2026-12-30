@@ -1,10 +1,10 @@
 <script setup>
 import { computed } from 'vue';
+import AddressList from './AddressList.vue';
 import AlertBox from './AlertBox.vue';
 import CheckboxField from './CheckboxField.vue';
 import PagePanel from './PagePanel.vue';
 import SelectField from './SelectField.vue';
-import TextareaField from './TextareaField.vue';
 import TextField from './TextField.vue';
 
 // The settings shared by the "register" and "edit" forms.
@@ -30,17 +30,9 @@ const typeHelp = {
 const chosenTypeHelp = computed(() => `${typeHelp[props.form.app_type] ?? 'Choose the one that fits your app.'} You cannot change this later.`);
 
 const forMobile = computed(() => props.application ? props.application.mobile : props.form.app_type === 'mobile');
-const callbackHelp = computed(() => `Where people land after signing in. One full address per line, up to 10, without wildcards. ${forMobile.value
+const callbackHelp = computed(() => `Where people land after signing in. Up to 10 full addresses, without wildcards. ${forMobile.value
     ? 'Each must be an https:// link that opens your app.'
     : 'Use https://. While you build, http://localhost also works.'}`);
-
-// The server checks each line separately and names it by position, such as "redirect_uris.0".
-const callbackError = computed(() => {
-    const { errors } = props.form;
-    const lineWithError = Object.keys(errors).find((field) => field.startsWith('redirect_uris.'));
-
-    return errors.redirect_uris ?? errors[lineWithError] ?? errors.redirect_urls;
-});
 </script>
 
 <template>
@@ -49,7 +41,7 @@ const callbackError = computed(() => {
         <SelectField v-else-if="!machine" v-model="form.app_type" name="app_type" label="What kind of app is it?" placeholder="Choose a type" :options="applicationTypes" :help="chosenTypeHelp" :error="form.errors.app_type" />
         <TextField v-model="form.name" name="name" label="App name" required maxlength="255" :help="machine ? null : 'People see this name when they sign in.'" :error="form.errors.name" />
         <TextField v-model="form.homepage_url" name="homepage_url" label="Homepage (optional)" type="url" maxlength="255" help="Starts with https://" :error="form.errors.homepage_url" />
-        <TextareaField v-if="!machine" v-model="form.redirect_urls" name="redirect_urls" label="Return addresses (callback URLs)" rows="3" required maxlength="22000" :help="callbackHelp" :error="callbackError" />
+        <AddressList v-if="!machine" v-model="form.redirect_urls" :errors="form.errors" :help="callbackHelp" />
     </PagePanel>
     <AlertBox v-if="machine">An administrator decides which APIs this app may call. Send the Aether operator your client ID and say which API you need.</AlertBox>
     <PagePanel v-else>

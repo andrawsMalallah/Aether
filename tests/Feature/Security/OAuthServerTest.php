@@ -33,7 +33,8 @@ it('completes public PKCE consent code token and rotating refresh with correct l
     $response = $this->postJson('/oauth/token', oauthExchange($client, $callback['code']));
     expect($response->getStatusCode())->toBe(200);
     expect($response->json('token_type'))->toBe('Bearer');
-    expect($response->json('expires_in'))->toBe(3600);
+    // Counted from the clock, so a second may pass between issuing the token and answering.
+    expect($response->json('expires_in'))->toBeBetween(3598, 3600);
     expect(oauthBearerWorks($response->json('access_token')))->toBeTrue();
     $oldRefresh = $response->json('refresh_token');
     $oldAccess = $response->json('access_token');

@@ -10,7 +10,8 @@ onMounted(() => {
 </script>
 
 <template>
-    <button type="button" class="icon-button theme-toggle" data-theme-toggle :aria-label="label" :title="label">
+    <button type="button" class="icon-button theme-toggle tooltip-anchor tooltip-anchor--below" data-theme-toggle :aria-label="label">
         <span class="theme-toggle__orb" aria-hidden="true" />
+        <span class="tooltip" aria-hidden="true">{{ label }}</span>
     </button>
 </template>

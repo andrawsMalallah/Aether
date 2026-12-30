@@ -4,19 +4,15 @@ import { Link, usePage } from '@inertiajs/vue3';
 import AppMark from './AppMark.vue';
 import BaseButton from './BaseButton.vue';
 import ThemeToggle from './ThemeToggle.vue';
-import { useSignOut } from '../composables/useSignOut';
 import { route } from '../routes';
 
-// "minimal" keeps only the brand and theme switch.
+// The bar of the public pages. "minimal" keeps only the brand and theme switch.
 defineProps({ minimal: Boolean });
 
 const page = usePage();
-const { form: signOutForm, signOut } = useSignOut();
-const section = computed(() => page.component.split('/')[0]);
 const user = computed(() => page.props.auth?.user);
 // Sections of the page that is already open need no visit to the server.
 const onHomePage = computed(() => page.component === 'Home');
-const current = (name) => (section.value === name ? 'page' : undefined);
 
 const menuOpen = ref(false);
 const menuButton = ref(null);
@@ -69,20 +65,13 @@ onBeforeUnmount(() => {
         </Link>
         <nav v-if="!minimal" id="site-nav" class="site-nav" aria-label="Main" @click="closeAfterLink">
             <div class="site-nav__list">
-                <template v-if="user">
-                    <Link class="site-nav__link" :href="route('account.overview')" :aria-current="current('account')">Account</Link>
-                    <Link class="site-nav__link" :href="route('account.developer')" :aria-current="current('developer')">Developer</Link>
-                    <Link v-if="user.canAccessAdministration" class="site-nav__link" :href="route('admin.apps.index')" :aria-current="current('admin')">Administration</Link>
-                    <form @submit.prevent="signOut">
-                        <BaseButton variant="secondary" size="small" :processing="signOutForm.processing">Sign out</BaseButton>
-                    </form>
-                </template>
+                <component :is="onHomePage ? 'a' : Link" class="site-nav__link" :href="`${route('home')}#how`">How it works</component>
+                <!-- Its section is hidden on small screens too. -->
+                <component :is="onHomePage ? 'a' : Link" class="site-nav__link wide-only" :href="`${route('home')}#developers`">Developers</component>
+                <BaseButton v-if="user" :href="route('account.overview')">My account</BaseButton>
                 <template v-else>
-                    <component :is="onHomePage ? 'a' : Link" class="site-nav__link" :href="`${route('home')}#how`">How it works</component>
-                    <!-- Its section is hidden on small screens too. -->
-                    <component :is="onHomePage ? 'a' : Link" class="site-nav__link wide-only" :href="`${route('home')}#developers`">Developers</component>
                     <Link class="site-nav__link" :href="route('register')">Create an account</Link>
-                    <BaseButton :href="route('login')" size="small">Sign in</BaseButton>
+                    <BaseButton :href="route('login')">Sign in</BaseButton>
                 </template>
             </div>
         </nav>

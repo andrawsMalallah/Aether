@@ -26,7 +26,7 @@ class ProfileController extends Controller
     {
         Gate::authorize('view', $request->user());
 
-        return Inertia::render('account/Profile', ['user' => (new AccountUserResource($request->user()))->resolve($request)]);
+        return Inertia::render('settings/Profile', ['user' => (new AccountUserResource($request->user()))->resolve($request)]);
     }
 
     public function update(UpdateProfileRequest $request, UpdateProfile $action): RedirectResponse

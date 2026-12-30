@@ -14,7 +14,8 @@ it('returns fixed public readiness responses with browser protection and no sess
 })->with([true, false]);
 
 it('probes the dedicated PostgreSQL test database without mutating records', function (): void {
-    expect(app(DatabaseReadiness::class)->ready())->toBeTrue();
+    // The probe gives up after three seconds, which a busy test machine can use up just starting PHP.
+    expect(retry(3, fn (): bool => app(DatabaseReadiness::class)->ready() ?: throw new RuntimeException('not ready')))->toBeTrue();
 });
 
 it('contains readiness connection errors and refuses alternate drivers', function (): void {

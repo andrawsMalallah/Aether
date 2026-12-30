@@ -3,7 +3,7 @@ import { computed } from 'vue';
 import { Link, useForm, usePage } from '@inertiajs/vue3';
 import BaseButton from './BaseButton.vue';
 import PagePanel from './PagePanel.vue';
-import { firstMessage } from '../composables/fieldError';
+import { firstMessage } from '../utils/fieldError';
 
 /*
  * The filter form above an administration list. The filters live in the address, so a filtered

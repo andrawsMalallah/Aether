@@ -1,9 +1,8 @@
 <script setup>
-import ConnectionDetails from './ConnectionDetails.vue';
 import GoLive from './GoLive.vue';
 import GuideSteps from './GuideSteps.vue';
+import KeysStep from './KeysStep.vue';
 import SignInCheck from './SignInCheck.vue';
-import SignInPath from './SignInPath.vue';
 
 defineProps({
     application: { type: Object, required: true },
@@ -13,16 +12,13 @@ defineProps({
 </script>
 
 <template>
-    <GuideSteps title="Connect your app" description="Three short steps to add “Sign in with Aether” to your phone or tablet app." :steps="['Copy your details', 'Add the button', 'Try it']">
+    <GuideSteps title="Connect your app" description="Three short steps to add “Sign in with Aether” to your phone or tablet app." :steps="['Copy your keys', 'Add the button', 'Try it']">
         <template #step-1>
-            <p>Your app needs these details to talk to Aether.</p>
-            <ConnectionDetails :application="application" :issuer="integration.issuer" />
+            <KeysStep>Your app needs these details to talk to Aether.</KeysStep>
             <p class="muted">The return address must be a link that opens your app: a universal link on iPhone, an app link on Android. You set that link up with your own web domain. Aether cannot do it for you or check it.</p>
         </template>
         <template #step-2>
-            <p>Put a “Sign in with Aether” button in your app. This is what happens when someone presses it:</p>
-            <SignInPath :stops="['Your app', 'Aether opens in the phone’s browser', 'Back in your app, signed in']" />
-            <p>You do not have to build this yourself. Choose a well-kept OpenID Connect library for your platform and give it the details from step 1.</p>
+            <p>Add a “Sign in with Aether” button to your app. A ready-made OpenID Connect library for your platform does the hard part: give it the details from the Keys tab.</p>
             <h3>Three rules that keep people safe</h3>
             <ul>
                 <li>Open Aether in the phone’s own browser, never in a web view inside your app.</li>

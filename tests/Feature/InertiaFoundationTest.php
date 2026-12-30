@@ -17,8 +17,8 @@ beforeEach(function (): void {
 it('renders the overview through Inertia with only the allowed user fields', function (): void {
     $response = $this->actingAs($this->owner)->get(route('account.overview'));
 
-    $response->assertOk()->assertInertia(fn (Assert $page) => $page->component('account/Overview')
-        ->where('auth.user', ['name' => 'Maya Haddad', 'canAccessAdministration' => false]));
+    $response->assertOk()->assertInertia(fn (Assert $page) => $page->component('Overview')
+        ->where('auth.user', ['name' => 'Maya Haddad', 'avatarUrl' => null, 'canAccessAdministration' => false]));
     expect(array_keys(inertiaProps($response)['user']))
         ->toBe(['name', 'email', 'pending_email', 'avatar_url', 'two_factor_enabled']);
     assertPageLacks($response, $this->owner->password, $this->owner->remember_token, $this->owner->two_factor_secret, 'private-two-factor-secret');
@@ -86,7 +86,7 @@ it('gives a refused form the address of the page with the form', function (?stri
     // The address of the form itself accepts no reload.
     $response->assertForbidden()->assertJsonPath('component', 'Error')->assertJsonPath('url', $address);
 })->with([
-    'the page' => ['/account/sessions?page=2', '/account/sessions?page=2'],
+    'the page' => ['/security/sessions?page=2', '/security/sessions?page=2'],
     'another site' => ['//evil.example/login', '/_test/refused'],
     'another site with a backslash' => ['/\\evil.example', '/_test/refused'],
     'a complete address' => ['https://evil.example', '/_test/refused'],
@@ -164,4 +164,21 @@ it('finds values that JSON would escape', function (): void {
     expect($response->getContent())->not->toContain('https://client.example/callback');
     assertPageHas($response, 'https://client.example/callback');
     expect(fn () => assertPageLacks($response, 'https://client.example/callback'))->toThrow(AssertionFailedError::class);
+});
+
+it('shows the preferences page to a signed-in, verified person only', function (): void {
+    $this->get(route('account.preferences'))->assertRedirect(route('login'));
+    $this->actingAs(User::factory()->unverified()->create())->get(route('account.preferences'))->assertRedirect(route('verification.notice'));
+    $this->actingAs($this->owner)->get(route('account.preferences'))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('settings/Preferences'));
+});
+
+it('shares the address of the profile photo, not where it is stored', function (): void {
+    $this->owner->forceFill(['avatar_path' => 'avatars/private-file-name.png'])->save();
+
+    $response = $this->actingAs($this->owner)->get(route('account.preferences'));
+
+    $response->assertInertia(fn (Assert $page) => $page->where('auth.user.avatarUrl', $this->owner->avatarUrl()));
+    expect($this->owner->avatarUrl())->toStartWith(route('account.avatar').'?version=');
+    assertPageLacks($response, 'private-file-name');
 });

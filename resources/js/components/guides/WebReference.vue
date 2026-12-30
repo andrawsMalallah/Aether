@@ -1,17 +1,14 @@
 <script setup>
 import FactItem from '../FactItem.vue';
-import SettingRow from '../SettingRow.vue';
 
 // What an OpenID Connect library for a Web or Browser application must do, one sentence per rule.
 defineProps({
     application: { type: Object, required: true },
-    integration: { type: Object, required: true },
 });
 </script>
 
 <template>
     <p class="muted">A good library does all of this. Use the list to check its settings.</p>
-    <SettingRow name="Discovery URL" hint="your library reads every other address from here" :value="`${integration.issuer}/.well-known/openid-configuration`" />
     <dl class="rules">
         <FactItem label="Sign-in">Authorization code with PKCE (<code>S256</code>). Use a new <code>state</code>, <code>nonce</code> and <code>code_verifier</code> each time, once only.</FactItem>
         <FactItem v-if="application.confidential" label="Code exchange">From your server, with the client ID and secret in the header or form, never in the URL.</FactItem>

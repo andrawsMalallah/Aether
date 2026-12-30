@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Actions\Account;
+namespace App\Actions\Developer;
 
 use App\Models\User;
 use Illuminate\Support\Facades\Gate;
