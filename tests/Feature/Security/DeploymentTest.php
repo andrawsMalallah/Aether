@@ -1,6 +1,7 @@
 <?php
 
 use App\Services\Deployment\DatabaseReadiness;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 
 it('returns fixed public readiness responses with browser protection and no session', function (bool $ready): void {
@@ -36,4 +37,14 @@ it('renders a fixed readiness response when routing or dependency resolution fai
 it('refuses deployment checks outside the approved production posture without printing configuration', function (): void {
     config(['app.key' => 'sensitive-marker']);
     $this->artisan('deployment:check')->expectsOutput('Deployment configuration is invalid.')->assertFailed();
+});
+
+it('names every failed deployment check and never its value', function (): void {
+    $this->app->instance('env', 'production');
+    config(['app.key' => 'sensitive-marker', 'app.url' => 'http://sensitive-marker.example', 'session.driver' => 'sensitive-marker',
+        'mail.default' => 'smtp', 'mail.mailers.smtp.host' => 'sensitive-marker', 'trustedproxy.proxies' => null]);
+
+    expect(Artisan::call('deployment:check'))->toBe(1);
+    expect(Artisan::output())->toContain('APP_KEY', 'APP_URL', 'SESSION_DRIVER', 'TRUSTED_PROXIES')
+        ->not->toContain('sensitive-marker', 'APP_ENV', 'MAIL_HOST');
 });

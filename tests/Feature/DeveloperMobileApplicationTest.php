@@ -107,7 +107,7 @@ it('completes mobile pkce identity refresh and revocation with exact callbacks a
     unset($missingVerifier['code_verifier']);
     $this->postJson('/oauth/token', $missingVerifier)->assertStatus(400);
     $tokens = $this->postJson('/oauth/token', $exchange)->assertOk()->assertJsonStructure(['access_token', 'refresh_token', 'id_token'])->json();
-    $this->getJson('/oauth/userinfo', ['Authorization' => 'Bearer '.$tokens['access_token']])->assertOk()->assertJsonPath('sub', (string) $owner->id);
+    $this->getJson('/oauth/userinfo', ['Authorization' => 'Bearer '.$tokens['access_token']])->assertOk()->assertJsonPath('sub', $owner->public_id);
     $refresh = ['grant_type' => 'refresh_token', 'client_id' => $client->id, 'refresh_token' => $tokens['refresh_token']];
     $replacement = $this->postJson('/oauth/token', $refresh)->assertOk()->json();
     expect($replacement['refresh_token'])->not->toBe($tokens['refresh_token']);

@@ -86,7 +86,7 @@ $iniMount = "type=bind,source=$(Join-Path $fixtureDirectory 'fixture.ini'),targe
 $common = @('--network', $runName, '--env-file', $runtimeEnvironment, '--mount', $fixtureReadMount, '--mount', $filesystemMount, '--mount', $iniMount)
 Invoke-Docker run --name "$runName-release" @common aether:packaging release
 # The same production configuration must fail closed on unsafe overrides.
-foreach ($setting in @('APP_DEBUG=true', 'SESSION_DRIVER=file', 'QUEUE_CONNECTION=sync', 'LOG_CHANNEL=single', 'AETHER_RETENTION_ENABLED=true', 'PASSPORT_PUBLIC_KEY=invalid')) {
+foreach ($setting in @('APP_DEBUG=true', 'SESSION_DRIVER=file', 'QUEUE_CONNECTION=sync', 'LOG_CHANNEL=single', 'TRUSTED_PROXIES=', 'PASSPORT_PUBLIC_KEY=invalid')) {
     $failureName = "$runName-rejected-" + ($setting.Split('=')[0]).ToLower().Replace('_', '-')
     $failureOutput = Get-DockerOutput run --name $failureName @common -e $setting aether:packaging web
     if ($script:dockerExitCode -eq 0 -or $failureOutput.Trim() -ne 'Aether startup failed.') { throw "Unsafe startup configuration was not safely rejected: $($setting.Split('=')[0])." }

@@ -15,17 +15,18 @@ function assertBrowserProtection(TestResponse $response): void
     $response->assertHeader('X-Frame-Options', 'DENY')
         ->assertHeader('X-Content-Type-Options', 'nosniff')
         ->assertHeader('Referrer-Policy', 'no-referrer')
+        ->assertHeader('Permissions-Policy', 'camera=(), display-capture=(), geolocation=(), microphone=(), payment=(), usb=()')
         ->assertHeaderMissing('Strict-Transport-Security');
     $policies = $response->headers->all('Content-Security-Policy');
     expect($policies)->toHaveCount(1);
     $policy = $policies[0];
-    foreach (['default-src', 'script-src', 'style-src', 'img-src', 'font-src', 'connect-src'] as $directive) {
+    foreach (['default-src', 'script-src', 'style-src', 'img-src', 'font-src', 'connect-src', 'form-action'] as $directive) {
         expect(explode('; ', $policy))->toContain($directive." 'self'");
     }
     foreach (['frame-ancestors', 'base-uri', 'object-src', 'frame-src', 'script-src-attr', 'style-src-attr'] as $directive) {
         expect(explode('; ', $policy))->toContain($directive." 'none'");
     }
-    foreach (['unsafe-inline', 'unsafe-eval', 'localhost', '127.0.0.1', 'ws:', 'data:', '*', 'form-action', 'upgrade-insecure-requests'] as $source) {
+    foreach (['unsafe-inline', 'unsafe-eval', 'localhost', '127.0.0.1', 'ws:', 'data:', '*', 'upgrade-insecure-requests'] as $source) {
         expect($policy)->not->toContain($source);
     }
 }

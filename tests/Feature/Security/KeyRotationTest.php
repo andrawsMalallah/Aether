@@ -119,7 +119,7 @@ it('supports prepublication promotion rollback and public retirement without cha
         $segments = explode('.', $pair['id_token']);
         expect($verificationKey->withPadding(RSA::SIGNATURE_PKCS1)->withHash('sha256')
             ->verify($segments[0].'.'.$segments[1], base64_decode(strtr($segments[2], '-_', '+/'))))->toBeTrue();
-        $this->withToken($pair['access_token'])->getJson('/oauth/userinfo')->assertOk()->assertJsonPath('sub', (string) $user->id);
+        $this->withToken($pair['access_token'])->getJson('/oauth/userinfo')->assertOk()->assertJsonPath('sub', $user->public_id);
     }
     rotationConfigure($old, [$next['public']]);
     expect(oauthBearerWorks($original['access_token']))->toBeTrue()->and(oauthBearerWorks($new['access_token']))->toBeTrue();

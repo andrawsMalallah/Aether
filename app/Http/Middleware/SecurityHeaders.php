@@ -14,7 +14,6 @@ class SecurityHeaders
         $response = $next($request);
 
         // Keep one policy for browser, protocol and rendered error responses.
-        // Form destinations and persistent transport policy require separate rollout decisions.
         $response->headers->set('Content-Security-Policy', implode('; ', [
             "default-src 'self'",
             "script-src 'self'",
@@ -22,6 +21,8 @@ class SecurityHeaders
             "img-src 'self'",
             "font-src 'self'",
             "connect-src 'self'",
+            // Every form is sent by the page's own script, so this cannot stop the redirect back to an app.
+            "form-action 'self'",
             "frame-ancestors 'none'",
             "base-uri 'none'",
             "object-src 'none'",
@@ -32,6 +33,11 @@ class SecurityHeaders
         $response->headers->set('X-Frame-Options', 'DENY');
         $response->headers->set('X-Content-Type-Options', 'nosniff');
         $response->headers->set('Referrer-Policy', 'no-referrer');
+        $response->headers->set('Permissions-Policy', 'camera=(), display-capture=(), geolocation=(), microphone=(), payment=(), usb=()');
+        // Browsers remember this one, so it never leaves a local site and says nothing about subdomains.
+        if ($request->isSecure() && app()->environment('production')) {
+            $response->headers->set('Strict-Transport-Security', 'max-age='.(int) config('app.hsts_max_age'));
+        }
 
         return $response;
     }

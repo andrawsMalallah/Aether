@@ -11,6 +11,9 @@ use Illuminate\Validation\Rule;
 
 class RegisterApplicationRequest extends FormRequest
 {
+    // App names appear in emails and on the consent screen, so they must stay plain text on one line.
+    private const ONE_LINE_NAME = 'not_regex:/[\p{Cc}\p{Zl}\p{Zp}]/u';
+
     protected $redirectRoute = 'developer.apps.create';
 
     public function authorize(): bool
@@ -33,7 +36,7 @@ class RegisterApplicationRequest extends FormRequest
         if ($this->isMachineApplication()) {
             return [
                 'app_type' => ['required', 'string', Rule::in([OAuthAppType::Machine->value])],
-                'name' => ['required', 'string', 'max:255'],
+                'name' => ['required', 'string', 'max:255', self::ONE_LINE_NAME],
                 'homepage_url' => ['nullable', 'string', 'max:255', new WebApplicationUrl],
                 'redirect_urls' => ['prohibited'],
                 'scopes' => ['prohibited'],
@@ -42,7 +45,7 @@ class RegisterApplicationRequest extends FormRequest
 
         return [
             'app_type' => ['required', 'string', Rule::in([OAuthAppType::Web->value, OAuthAppType::Spa->value, OAuthAppType::Mobile->value])],
-            'name' => ['required', 'string', 'max:255'],
+            'name' => ['required', 'string', 'max:255', self::ONE_LINE_NAME],
             'homepage_url' => ['nullable', 'string', 'max:255', new WebApplicationUrl],
             'redirect_urls' => ['required', 'string', 'max:22000'],
             'redirect_uris' => ['required', 'array', 'min:1', 'max:10'],
@@ -87,6 +90,7 @@ class RegisterApplicationRequest extends FormRequest
         return [
             'app_type.required' => 'Choose what kind of app it is.',
             'app_type.in' => 'Choose what kind of app it is.',
+            'name.not_regex' => 'Use one line for the app name, without tabs or other control characters.',
             'redirect_urls.required' => 'Add at least one return address.',
             'redirect_uris.required' => 'Add at least one return address.',
             'redirect_urls.max' => 'The return addresses are too long.',

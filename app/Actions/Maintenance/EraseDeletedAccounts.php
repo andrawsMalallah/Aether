@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Jobs;
+namespace App\Actions\Maintenance;
 
 use App\Enums\OAuthAuditEvent;
 use App\Models\AccountExport;
@@ -10,46 +10,53 @@ use App\Models\OAuthClient;
 use App\Models\User;
 use App\Services\PrivateStorage;
 use App\Services\RevokeAccountAccess;
-use Illuminate\Contracts\Queue\ShouldBeEncrypted;
-use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Foundation\Queue\Queueable;
-use Illuminate\Queue\Middleware\WithoutOverlapping;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Laravel\Passport\Passport;
 use RuntimeException;
+use Throwable;
 
-class FinalizeAccountDeletion implements ShouldBeEncrypted, ShouldQueue
+/** Erases accounts whose owner asked for deletion and did not change their mind in time. */
+class EraseDeletedAccounts
 {
-    use Queueable;
+    public function __construct(private RevokeAccountAccess $revoke) {}
 
-    public int $tries = 3;
-
-    public int $timeout = 60;
-
-    public int $backoff = 60;
-
-    public function __construct(public readonly int $userId) {}
-
-    /** @return list<WithoutOverlapping> */
-    public function middleware(): array
+    public function handle(): int
     {
-        return [(new WithoutOverlapping('account-deletion:'.$this->userId))->releaseAfter(60)->expireAfter(180)];
+        $erased = 0;
+        $failed = 0;
+        User::whereNotNull('deletion_requested_at')->where('deletion_due_at', '<=', now())->whereNull('anonymized_at')
+            ->select('id')->chunkById(250, function (Collection $users) use (&$erased, &$failed): void {
+                foreach ($users as $user) {
+                    try {
+                        $erased += $this->erase($user->id);
+                    } catch (Throwable $exception) {
+                        // One account that cannot be erased yet must not keep the others.
+                        report($exception);
+                        $failed++;
+                    }
+                }
+            });
+        if ($failed > 0) {
+            throw new RuntimeException('Some deleted accounts could not be erased.');
+        }
+
+        return $erased;
     }
 
-    public function handle(RevokeAccountAccess $revoke): void
+    private function erase(int $userId): int
     {
-        DB::transaction(function () use ($revoke): void {
-            $user = User::whereKey($this->userId)->lockForUpdate()->first();
+        return DB::transaction(function () use ($userId): int {
+            $user = User::whereKey($userId)->lockForUpdate()->first();
             if (! $user || $user->anonymized_at !== null || $user->deletion_requested_at === null || $user->deletion_due_at === null || $user->deletion_due_at->isFuture()) {
-                return;
+                return 0;
             }
             // Privileged changes during the grace period require operator resolution.
             if ($user->is_admin || OAuthClient::where('owner_type', $user->getMorphClass())->where('owner_id', $user->id)->where('revoked', false)->exists()) {
                 throw new RuntimeException('Account deletion requires operator review.');
             }
-            $revoke->handle($user);
+            $this->revoke->handle($user);
             AccountExport::where('user_id', $user->id)->orderBy('id')->chunkById(250, function (Collection $exports): void {
                 foreach ($exports as $export) {
                     $locked = AccountExport::whereKey($export->id)->lockForUpdate()->firstOrFail();
@@ -77,6 +84,8 @@ class FinalizeAccountDeletion implements ShouldBeEncrypted, ShouldQueue
                 'is_developer' => false, 'is_admin' => false, 'anonymized_at' => now(), 'deletion_due_at' => null,
             ])->save();
             AuditLog::create(['user_id' => $user->id, 'event' => OAuthAuditEvent::AccountDeleted]);
+
+            return 1;
         });
     }
 }

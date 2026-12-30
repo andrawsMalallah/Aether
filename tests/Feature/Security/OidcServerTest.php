@@ -7,6 +7,8 @@ use App\Models\User;
 use App\Services\OAuth\OidcKeys;
 use App\Services\OAuth\OidcMetadata;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Laravel\Passport\ClientRepository;
 use Laravel\Passport\Passport;
 use Lcobucci\JWT\Configuration;
@@ -58,7 +60,7 @@ it('issues signed audience-bound identity with original nonce authentication tim
     $code = Passport::authCode()->newQuery()->first();
     expect($token->claims()->get('iss'))->toBe('https://aether.example');
     expect($token->claims()->get('aud'))->toBe([$code->client_id]);
-    expect($token->claims()->get('sub'))->toBe((string) $user->getKey());
+    expect($token->claims()->get('sub'))->toBe($user->public_id);
     expect($token->claims()->get('nonce'))->toBe('original-nonce');
     expect($token->claims()->get('auth_time'))->toBe((int) $code->oidc_auth_time);
     expect($token->claims()->get('exp')->getTimestamp() - $token->claims()->get('iat')->getTimestamp())->toBe(3600);
@@ -86,7 +88,7 @@ it('filters both identity token and userinfo claims by granted scope', function 
     expect($token->claims()->has('email'))->toBe($email);
     expect($token->claims()->has('email_verified'))->toBe($email);
     $claims = $this->getJson('/oauth/userinfo', ['Authorization' => 'Bearer '.$tokens['access_token']])->assertOk()->assertHeader('Cache-Control', 'no-store, private')->json();
-    expect($claims['sub'])->toBe((string) $user->getKey());
+    expect($claims['sub'])->toBe($user->public_id);
     expect(array_key_exists('name', $claims))->toBe($profile);
     expect(array_key_exists('email', $claims))->toBe($email);
     expect(array_key_exists('email_verified', $claims))->toBe($email);
@@ -219,4 +221,30 @@ it('rate limits userinfo per bearer fingerprint without retaining credentials', 
     }
     $this->postJson('/oauth/userinfo', [], ['Authorization' => 'Bearer invalid-fixture'])->assertStatus(429);
     $this->getJson('/oauth/userinfo', ['Authorization' => 'Bearer different-fixture'])->assertUnauthorized();
+});
+
+it('gives apps a random user ID in the access token too, never the database number', function (): void {
+    $user = User::factory()->create();
+    $tokens = oidcAuthorize($this, $user, oauthClientFixture());
+    // Apps can read this token, so a number here would show how many people use Aether.
+    $claims = json_decode(base64_decode(strtr(explode('.', $tokens['access_token'])[1], '-_', '+/')), true);
+    expect($claims['sub'])->toBe($user->public_id)
+        ->and(Str::isUuid($claims['sub'], 4))->toBeTrue();
+});
+
+it('keeps the client ID as the subject of a machine token', function (): void {
+    $machine = app(ClientRepository::class)->createClientCredentialsGrantClient('Machine');
+    $machine->forceFill(['status' => OAuthClientStatus::Live, 'app_type' => OAuthAppType::Machine, 'allowed_scopes' => ['stats:read']])->save();
+    $token = $this->postJson('/oauth/token', ['grant_type' => 'client_credentials', 'client_id' => $machine->getKey(), 'client_secret' => $machine->plainSecret, 'scope' => 'stats:read'])->assertOk()->json('access_token');
+    expect(json_decode(base64_decode(strtr(explode('.', $token)[1], '-_', '+/')), true)['sub'])->toBe($machine->getKey());
+});
+
+it('gives accounts that already exist their own random user ID', function (): void {
+    $users = User::factory()->count(3)->create();
+    $migration = require database_path('migrations/2026_12_30_000001_add_public_id_to_users_table.php');
+    $migration->down();
+    $migration->up();
+    $identifiers = DB::table('users')->whereIn('id', $users->modelKeys())->pluck('public_id');
+    expect($identifiers->unique())->toHaveCount(3)
+        ->and($identifiers->every(fn (string $identifier): bool => Str::isUuid($identifier, 4)))->toBeTrue();
 });

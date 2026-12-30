@@ -30,7 +30,7 @@ class OidcTokenResponse extends BearerTokenResponse
         $configuration = Configuration::forAsymmetricSigner(new Sha256, $keys->privateKey(), $keys->publicKey());
         $issuedAt = now()->toDateTimeImmutable();
         $builder = $configuration->builder()->issuedBy(app(OidcMetadata::class)->issuer())
-            ->permittedFor($issuedToken->client_id)->relatedTo((string) $user->getKey())
+            ->permittedFor($issuedToken->client_id)->relatedTo($user->public_id)
             ->issuedAt($issuedAt)->expiresAt($issuedAt->modify('+'.(int) config('oidc.id_token_lifetime').' seconds'))
             ->withHeader('kid', $keys->jwk()['kid'])->withClaim('auth_time', (int) $issuedToken->oidc_auth_time);
         // On refresh, preserve the original nonce/auth_time, never take them from the token request.

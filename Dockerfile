@@ -6,7 +6,7 @@ COPY resources/ resources/
 COPY vite.config.js ./
 RUN npm run build
 
-FROM php:8.3.35-apache-trixie@sha256:c59c808172ee3672cd334f8f2a5d7b1480a9d7273a368f412b8ee9b4ef418184 AS platform
+FROM php:8.3.38-apache-trixie@sha256:358bdcd2649e07dd0a5f77e0e2790d55665685c313c138e9d3e9cd8183e3ebdc AS platform
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libpq5 libonig5 libxml2 libcurl4t64 libsodium23 libpng16-16t64 libjpeg62-turbo libwebp7 libzip5 \
     apache2 apache2-bin libssl3t64 openssl libexpat1 \

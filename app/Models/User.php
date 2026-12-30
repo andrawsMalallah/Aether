@@ -12,11 +12,13 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 use Laravel\Passport\Contracts\OAuthenticatable;
 use Laravel\Passport\HasApiTokens;
 
 /**
+ * @property string $public_id
  * @property CarbonImmutable|null $pending_email_requested_at
  * @property Carbon|null $email_verified_at
  * @property bool $is_developer
@@ -35,6 +37,15 @@ class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable
 
     /** @var list<string> */
     protected $hidden = ['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'];
+
+    protected static function booted(): void
+    {
+        // Apps know the person by this ID, so it never changes. Fully random: an ordered UUID would show
+        // when the account was made. The column has its own default; this makes the ID known right away.
+        static::creating(function (User $user): void {
+            $user->public_id ??= (string) Str::uuid();
+        });
+    }
 
     public function resolveRouteBinding(mixed $value, mixed $field = null): ?Model
     {

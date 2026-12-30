@@ -196,3 +196,25 @@ it('returns callback errors with their position', function (): void {
 
     expect(inertiaProps($this->get('/developer/apps/create', inertiaHeaders()))['errors'])->toHaveKey('redirect_uris.0');
 });
+
+it('refuses line breaks and control characters in an app name', function (string $name): void {
+    $this->actingAs(User::factory()->create(['is_developer' => true]))
+        ->post('/developer/apps', webRegistrationData(['name' => $name]))
+        ->assertSessionHasErrors(['name' => 'Use one line for the app name, without tabs or other control characters.']);
+    expect(OAuthClient::count())->toBe(0);
+})->with([
+    'blank line' => ["My app\n\n[Click here](https://untrusted.example)"],
+    'carriage return' => ["My\rapp"],
+    'tab' => ["My\tapp"],
+    'escape' => ["My\x1bapp"],
+    'next line' => ["My\u{0085}app"],
+    'line separator' => ["My\u{2028}app"],
+    'paragraph separator' => ["My\u{2029}app"],
+]);
+
+it('accepts accents, symbols and emoji in an app name', function (): void {
+    $name = 'Café & Zoë’s “Shop” 👩‍💻';
+    $this->actingAs(User::factory()->create(['is_developer' => true]))
+        ->post('/developer/apps', webRegistrationData(['name' => $name]))->assertSessionHasNoErrors();
+    expect(OAuthClient::sole()->name)->toBe($name);
+});

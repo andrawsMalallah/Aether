@@ -11,7 +11,7 @@ class IdentityClaims
      */
     public function forUser(User $user, array $scopes): array
     {
-        $claims = ['sub' => (string) $user->getKey()];
+        $claims = ['sub' => $user->public_id];
         if (in_array('profile', $scopes, true)) {
             $claims['name'] = $user->name;
             // Private avatars have no relying-party-readable URL; omit the optional picture claim.

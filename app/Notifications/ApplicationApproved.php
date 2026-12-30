@@ -8,6 +8,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\HtmlString;
+use Illuminate\Support\Str;
 
 class ApplicationApproved extends Notification implements ShouldBeEncrypted, ShouldQueue
 {
@@ -34,8 +35,9 @@ class ApplicationApproved extends Notification implements ShouldBeEncrypted, Sho
             ->subject('You approved an application in Aether')
             ->line('You allowed an application to use your Aether account.')
             // A raw HTML block with escaped text prevents developer-controlled names
-            // becoming Markdown links, images or headings inside a security email.
-            ->line(new HtmlString('<p>Application: '.e($this->applicationName).'</p>'))
+            // becoming Markdown links, images or headings inside a security email. A blank line would
+            // end that block and turn the rest back into Markdown, so the name is put on one line.
+            ->line(new HtmlString('<p>Application: '.e(Str::squish($this->applicationName)).'</p>'))
             ->line('Permissions approved:');
 
         foreach ($this->permissions as $permission) {

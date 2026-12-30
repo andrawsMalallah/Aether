@@ -12,7 +12,7 @@ class RegisterRequest extends EmailRequest
         return [
             'name' => ['required', 'string', 'max:255'],
             // Existence is handled after validation so it never leaks through an error.
-            'email' => ['required', 'string', 'email', 'max:255'],
+            'email' => ['required', 'string', 'email:strict', 'max:255'],
             'password' => ['required', 'string', 'confirmed', Password::defaults()],
             'terms' => ['accepted'],
         ];

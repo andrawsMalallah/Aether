@@ -2,9 +2,9 @@
 
 use App\Actions\Account\RequestAccountDeletion;
 use App\Actions\Developer\RegisterApplication;
+use App\Actions\Maintenance\EraseDeletedAccounts;
 use App\Enums\AccountExportStatus;
 use App\Enums\OAuthAuditEvent;
-use App\Jobs\FinalizeAccountDeletion;
 use App\Jobs\GenerateAccountExport;
 use App\Models\AccountExport;
 use App\Models\AuditLog;
@@ -13,7 +13,6 @@ use App\Models\User;
 use App\Notifications\AccountDeletionRequested;
 use App\Notifications\AccountExportReady;
 use App\Services\AccountExportWriter;
-use App\Services\RevokeAccountAccess;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -182,12 +181,11 @@ it('finalizes only after the deadline erases account data and is idempotent', fu
     Storage::disk('local')->put($export->relativePath(), 'private data');
     Storage::disk('local')->put($export->relativePath().'.partial', 'partial');
     pendingDeletion($this->owner);
-    $job = new FinalizeAccountDeletion($this->owner->id);
-    $job->handle(app(RevokeAccountAccess::class));
+    $erase = app(EraseDeletedAccounts::class);
+    $erase->handle();
     expect($this->owner->fresh()->anonymized_at)->toBeNull();
     $this->travelTo($this->owner->deletion_due_at);
-    $job->handle(app(RevokeAccountAccess::class));
-    $job->handle(app(RevokeAccountAccess::class));
+    expect($erase->handle())->toBe(1)->and($erase->handle())->toBe(0);
     $user = $this->owner->fresh();
     expect($user->name)->toBe('Deleted account')->and($user->email)->not->toBe($originalEmail)
         ->and($user->anonymized_at)->not->toBeNull()->and($user->avatar_path)->toBeNull()->and($user->two_factor_secret)->toBeNull()
@@ -202,16 +200,13 @@ it('finalizes only after the deadline erases account data and is idempotent', fu
     Storage::disk('local')->assertExists('unrelated.txt');
 });
 
-it('does not finalize a cancelled request and schedules only due accounts in encrypted jobs', function (): void {
+it('erases a due account but not one whose request was cancelled', function (): void {
     pendingDeletion($this->owner);
     $due = pendingDeletion(User::factory()->create());
     $due->forceFill(['deletion_due_at' => now()->subSecond()])->save();
-    $this->artisan('accounts:finalize-deletions')->assertSuccessful();
-    Queue::assertPushed(FinalizeAccountDeletion::class, 1);
-    Queue::assertPushed(FinalizeAccountDeletion::class, fn ($job): bool => $job->userId === $due->id && $job instanceof ShouldBeEncrypted);
     $this->owner->forceFill(['deletion_requested_at' => null, 'deletion_due_at' => null])->save();
-    (new FinalizeAccountDeletion($this->owner->id))->handle(app(RevokeAccountAccess::class));
-    expect($this->owner->fresh()->anonymized_at)->toBeNull();
+    app(EraseDeletedAccounts::class)->handle();
+    expect($due->fresh()->anonymized_at)->not->toBeNull()->and($this->owner->fresh()->anonymized_at)->toBeNull();
 });
 
 it('rolls back deletion state and revocation when audit persistence fails', function (): void {
@@ -282,7 +277,7 @@ it('keeps finalization retryable if storage cleanup fails', function (): void {
     $failingDisk = Mockery::mock($disk)->makePartial();
     $failingDisk->shouldReceive('delete')->once()->andReturn(false);
     Storage::shouldReceive('disk')->with('local')->once()->andReturn($failingDisk);
-    expect(fn () => (new FinalizeAccountDeletion($this->owner->id))->handle(app(RevokeAccountAccess::class)))->toThrow(RuntimeException::class);
+    expect(fn () => app(EraseDeletedAccounts::class)->handle())->toThrow(RuntimeException::class);
     expect($this->owner->fresh()->anonymized_at)->toBeNull()->and($export->fresh())->not->toBeNull();
     expect(AuditLog::where('event', OAuthAuditEvent::AccountDeleted)->exists())->toBeFalse();
 });
@@ -293,11 +288,13 @@ it('retains deleted client records and blocks finalization if a live app appears
     pendingDeletion($this->owner);
     $this->travelTo($this->owner->deletion_due_at);
     $active = oauthClientFixture($this->owner);
-    $job = new FinalizeAccountDeletion($this->owner->id);
-    expect(fn () => $job->handle(app(RevokeAccountAccess::class)))->toThrow(RuntimeException::class);
-    expect($this->owner->fresh()->anonymized_at)->toBeNull();
+    $other = User::factory()->create();
+    $other->forceFill(['deletion_requested_at' => now()->subDays(14), 'deletion_due_at' => now()])->save();
+    expect(fn () => app(EraseDeletedAccounts::class)->handle())->toThrow(RuntimeException::class);
+    // One blocked account does not hold up the others.
+    expect($this->owner->fresh()->anonymized_at)->toBeNull()->and($other->fresh()->anonymized_at)->not->toBeNull();
     $active->forceFill(['revoked' => true])->save();
-    $job->handle(app(RevokeAccountAccess::class));
+    app(EraseDeletedAccounts::class)->handle();
     expect($retained->fresh())->not->toBeNull()->and($retained->fresh()->owner_id)->toBe($this->owner->id);
 });
 

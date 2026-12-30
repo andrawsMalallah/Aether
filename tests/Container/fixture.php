@@ -37,7 +37,7 @@ try {
             'AETHER_PRIVATE_DISK=private_s3', 'AWS_ACCESS_KEY_ID=fixture', 'AWS_SECRET_ACCESS_KEY=fixture',
             'AWS_DEFAULT_REGION=us-east-1', 'AWS_BUCKET=fixture', 'AETHER_STORAGE_PREFIX=isolated',
             'AWS_ENDPOINT=https://'.getenv('FIXTURE_STORAGE_HOST').':9191', 'AWS_USE_PATH_STYLE_ENDPOINT=true',
-            'LOG_CHANNEL=stderr', 'AETHER_RETENTION_ENABLED=false',
+            'LOG_CHANNEL=stderr', 'TRUSTED_PROXIES=*',
         ];
         file_put_contents('/fixture/runtime.env', implode("\n", $lines)."\n");
         file_put_contents('/fixture/database.env', "POSTGRES_USER=fixture\nPOSTGRES_DB=aether_container\nPOSTGRES_PASSWORD=".$password."\n");

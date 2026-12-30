@@ -2,6 +2,7 @@
 
 use App\Exceptions\Handler;
 use App\Http\Controllers\ReadinessController;
+use App\Http\Middleware\AssignRequestId;
 use App\Http\Middleware\HandleBrowserAppCors;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\RestrictDeletingAccount;
@@ -30,7 +31,10 @@ $application = Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         // Wrap early responses as well as routed pages, including CORS preflights.
-        $middleware->prepend(SecurityHeaders::class);
+        $middleware->prepend([AssignRequestId::class, SecurityHeaders::class]);
+        // Which proxy to trust is in config/trustedproxy.php. Believe it only about the visitor's address and
+        // HTTPS: a forged host or path prefix would end up in the links Aether builds.
+        $middleware->trustProxies(headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_PROTO);
         // Registered Browser applications may also call the protocol endpoints from their own web address.
         $middleware->replace(HandleCors::class, HandleBrowserAppCors::class);
         $middleware->appendToGroup('web', [

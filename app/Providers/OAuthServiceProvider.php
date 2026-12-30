@@ -84,6 +84,7 @@ class OAuthServiceProvider extends ServiceProvider
             Limit::perMinute(240)->by('oidc-userinfo:ip:'.$request->ip()),
         ]);
         Passport::useClientModel(OAuthClient::class);
+        Passport::useAccessTokenEntity(OAuth\AccessToken::class);
         Passport::authorizationView(fn (array $parameters): Response => Inertia::render('oauth/Consent', [
             'application' => [
                 'name' => $parameters['client']->name,

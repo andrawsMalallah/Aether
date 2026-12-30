@@ -13,6 +13,10 @@ class AdminSeeder extends Seeder
     public function run(): void
     {
         $data = config('admin');
+        if (is_string($data['email'] ?? null)) {
+            // Sign-in lowercases what is typed, so an address stored with capitals could never sign in.
+            $data['email'] = strtolower(trim($data['email']));
+        }
         $validator = Validator::make($data, [
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255'],

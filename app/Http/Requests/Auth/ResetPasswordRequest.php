@@ -11,7 +11,7 @@ class ResetPasswordRequest extends EmailRequest
     {
         return [
             'token' => ['required', 'string'],
-            'email' => ['required', 'string', 'email', 'max:255'],
+            'email' => ['required', 'string', 'email:strict', 'max:255'],
             'password' => ['required', 'string', 'confirmed', Password::defaults()],
         ];
     }

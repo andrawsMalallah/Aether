@@ -35,7 +35,7 @@ it('never caches Inertia pages', function (): void {
 it('keeps the exact content security policy without inline styles', function (): void {
     $response = $this->actingAs($this->owner)->get(route('account.overview'));
 
-    $response->assertHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; script-src-attr 'none'; style-src-attr 'none'")
+    $response->assertHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; script-src-attr 'none'; style-src-attr 'none'")
         ->assertDontSee('<style', false)->assertDontSee(' style=', false)->assertSee('/build/assets/', false);
 });
 

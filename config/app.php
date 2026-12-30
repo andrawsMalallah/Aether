@@ -126,4 +126,8 @@ return [
     // Shown to developers wherever they are told to contact whoever runs this Aether. Empty shows no address.
     'contact_email' => env('AETHER_CONTACT_EMAIL'),
 
+    // Seconds that browsers insist on HTTPS after a visit. One day to begin with, because it cannot be taken
+    // back early; raise it to a year (31536000) after a week without trouble.
+    'hsts_max_age' => (int) env('HSTS_MAX_AGE', 86400),
+
 ];

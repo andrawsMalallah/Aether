@@ -17,11 +17,15 @@ class SafeLogger extends Logger
     protected function writeLog(mixed $level, mixed $message, mixed $context): void
     {
         $exception = $context['exception'] ?? null;
-        $diagnostic = $exception instanceof Throwable ? SafeDiagnostic::describe($exception) : [];
+        $exception = $exception instanceof Throwable ? $exception : null;
+        $diagnostic = [
+            ...($exception === null ? [] : SafeDiagnostic::describe($exception)),
+            ...SafeRequestContext::describe($exception),
+        ];
 
         // Arbitrary text cannot be reliably scrubbed: even driver messages can contain credentials.
         // Clear shared context before both Monolog handlers and Laravel MessageLogged listeners.
         $this->context = [];
-        parent::writeLog($level, $exception instanceof Throwable ? 'Application exception.' : 'Application diagnostic.', $diagnostic);
+        parent::writeLog($level, $exception === null ? 'Application diagnostic.' : 'Application exception.', $diagnostic);
     }
 }

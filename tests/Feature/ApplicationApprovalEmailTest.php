@@ -131,3 +131,13 @@ it('renders untrusted app names as text without injecting links or exposing cred
     expect($mail->getHtmlBody())->toContain('Sign you in', 'See your name', '2026-10-18 12:00:00 UTC', '/security/connected-apps')
         ->not->toContain('href="https://untrusted.example', '<script>', 'client_secret', 'auth_token', 'code_verifier');
 });
+
+it('keeps an app name with line breaks from adding links or images to the email', function (): void {
+    // New names cannot contain line breaks, but names saved before that rule still reach this email.
+    Notification::swap(new ChannelManager(app()));
+    $name = "My app\n\n[Click here](https://untrusted.example)\n\n![Logo](https://untrusted.example/logo.png)";
+    Notification::sendNow($this->owner, new ApplicationApproved($name, ['Sign you in'], '2026-12-30 12:00:00 UTC'));
+    $html = app('mailer')->getSymfonyTransport()->messages()->sole()->getOriginalMessage()->getHtmlBody();
+    expect($html)->toContain('My app [Click here](https://untrusted.example)')
+        ->not->toContain('href="https://untrusted.example', 'src="https://untrusted.example');
+});

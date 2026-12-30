@@ -23,7 +23,7 @@ class UpdateApplication
             if (isset($data['logo'])) {
                 $logoPath = $data['logo']->store('oauth-client-logos', PrivateStorage::name());
                 abort_if($logoPath === false, 500, 'The logo could not be stored. Please try again.');
-                // Retain previous private files; only the current database reference is served.
+                // The weekly cleanup removes the previous logo; until then only the current one is served.
                 $client->logo_path = $logoPath;
             }
             $client->forceFill([

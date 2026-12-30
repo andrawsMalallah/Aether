@@ -21,6 +21,8 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
 use League\OAuth2\Server\Exception\OAuthServerException;
 use Monolog\Handler\TestHandler;
 use Symfony\Component\Console\Output\BufferedOutput;
@@ -80,6 +82,40 @@ it('preserves exception severity and suppression while keeping HTTP errors safe'
     expect($capture->getRecords())->toHaveCount(1)
         ->and($capture->getRecords()[0]->level->getName())->toBe('CRITICAL');
     $this->get('/missing-diagnostic-route')->assertNotFound()->assertDontSee('diagnostic-sentinel');
+});
+
+it('says which request failed using only safe fields', function (): void {
+    $capture = diagnosticCapture();
+    config(['logging.default' => 'diagnostic-test']);
+    Route::post('/diagnostic-probe/{secret}', fn () => throw new RuntimeException('diagnostic-sentinel'))->middleware('web')->name('diagnostic.probe');
+    $user = User::factory()->create();
+    $clientId = (string) Str::uuid();
+
+    $response = $this->actingAs($user)->withHeader('X-Request-Id', 'diagnostic-sentinel')
+        ->post('/diagnostic-probe/diagnostic-sentinel?token=diagnostic-sentinel', ['client_id' => $clientId, 'password' => 'diagnostic-sentinel'])
+        ->assertInternalServerError();
+
+    $context = $capture->getRecords()[0]->context;
+    expect($context)->toMatchArray(['route' => 'diagnostic.probe', 'method' => 'POST', 'user_id' => $user->id, 'client_id' => $clientId, 'status' => 500])
+        ->and(Str::isUuid($context['request_id']))->toBeTrue()
+        ->and($response->headers->get('X-Request-Id'))->toBe($context['request_id'])
+        ->and(json_encode($capture->getRecords()))->not->toContain('diagnostic-sentinel', $user->email);
+});
+
+it('leaves out a client ID that is not one of ours and never looks up the user to write a log', function (): void {
+    $capture = diagnosticCapture();
+    config(['logging.default' => 'diagnostic-test']);
+    Route::get('/diagnostic-probe', function (): void {
+        DB::enableQueryLog();
+        Log::warning('diagnostic-sentinel');
+        expect(DB::getQueryLog())->toBe([]);
+    });
+    $this->get('/diagnostic-probe?client_id=diagnostic-sentinel')->assertOk();
+    $this->get('/diagnostic-probe?client_id[]=diagnostic-sentinel')->assertOk();
+
+    expect($capture->getRecords())->toHaveCount(2)
+        ->and($capture->getRecords()[0]->context)->toHaveKeys(['request_id', 'route'])->not->toHaveKeys(['client_id', 'user_id'])
+        ->and(json_encode($capture->getRecords()))->not->toContain('diagnostic-sentinel');
 });
 
 it('uses native database exception binding masking on actual query failures', function (): void {

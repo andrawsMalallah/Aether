@@ -1,16 +1,16 @@
 <?php
 
-use App\Actions\Account\PruneAccountExports;
+use App\Actions\Maintenance\DeleteExpiredExports;
+use App\Actions\Maintenance\DeleteUnusedFiles;
+use App\Actions\Maintenance\EraseDeletedAccounts;
 use App\Enums\AccountExportStatus;
 use App\Enums\OAuthAuditEvent;
-use App\Jobs\FinalizeAccountDeletion;
 use App\Jobs\GenerateAccountExport;
 use App\Models\AccountExport;
 use App\Models\AuditLog;
 use App\Models\User;
 use App\Services\AccountExportWriter;
 use App\Services\PrivateStorage;
-use App\Services\RevokeAccountAccess;
 use Aws\MockHandler;
 use Aws\Result;
 use GuzzleHttp\Psr7\Utils;
@@ -18,6 +18,7 @@ use Illuminate\Filesystem\AwsS3V3Adapter;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
@@ -58,12 +59,12 @@ it('uses the selected private disk for export generation download duplicate deli
     expect(json_decode($response->streamedContent(), true, 512, JSON_THROW_ON_ERROR)['profile']['id'])->toBe($this->owner->id);
     $this->actingAs(User::factory()->create())->get(route('account.export.download', $export))->assertForbidden();
     $this->travelTo($export->fresh()->expires_at);
-    app(PruneAccountExports::class)->handle();
-    expect($export->fresh()->status)->toBe(AccountExportStatus::Expired);
+    app(DeleteExpiredExports::class)->handle();
+    expect($export->fresh())->toBeNull();
     PrivateStorage::disk()->assertMissing($export->relativePath());
 });
 
-it('stores replaces and streams avatars and retains previous logos on the private disk', function (): void {
+it('stores replaces and streams avatars and leaves the previous logo to the cleanup', function (): void {
     $this->actingAs($this->owner);
     $this->put('/settings/profile', ['name' => 'Owner', 'avatar' => UploadedFile::fake()->image('avatar.png')])->assertRedirect();
     $old = $this->owner->fresh()->avatar_path;
@@ -80,6 +81,10 @@ it('stores replaces and streams avatars and retains previous logos on the privat
     expect($oldLogo)->toBeString();
     $this->put(route('developer.apps.update', $client), $settings + ['logo' => UploadedFile::fake()->image('new.png')])->assertSessionHasNoErrors();
     PrivateStorage::disk()->assertExists($oldLogo);
+    $this->travel(2)->days();
+    expect(app(DeleteUnusedFiles::class)->handle())->toBe(1);
+    PrivateStorage::disk()->assertMissing($oldLogo);
+    $this->actingAs($this->owner->fresh());
     $response = $this->get(route('passport.client.logo', $client))->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
     expect($response->streamedContent())->not->toBeEmpty();
 });
@@ -91,9 +96,8 @@ it('cleans private account artifacts while preserving other owners files', funct
     PrivateStorage::disk()->put('avatars/test.png', 'avatar');
     PrivateStorage::disk()->put('avatars/other.png', 'other');
     $this->owner->forceFill(['avatar_path' => 'avatars/test.png', 'deletion_requested_at' => now()->subDays(15), 'deletion_due_at' => now()->subDay()])->save();
-    $job = new FinalizeAccountDeletion($this->owner->id);
-    $job->handle(app(RevokeAccountAccess::class));
-    $job->handle(app(RevokeAccountAccess::class));
+    app(EraseDeletedAccounts::class)->handle();
+    app(EraseDeletedAccounts::class)->handle();
     PrivateStorage::disk()->assertMissing([$export->relativePath(), 'avatars/test.png']);
     PrivateStorage::disk()->assertExists('avatars/other.png');
     expect($this->owner->fresh()->anonymized_at)->not->toBeNull();
@@ -122,6 +126,54 @@ it('never marks a failed stream upload ready and closes its temporary stream', f
     expect(is_resource($captured))->toBeFalse()->and($export->fresh()->status)->toBe(AccountExportStatus::Pending)->and(AuditLog::count())->toBe(0);
     Notification::assertNothingSent();
 })->with([false, true]);
+
+it('uploads without holding a database lock on the account', function (): void {
+    $export = privateExport($this->owner);
+    $levelOutsideTheJob = DB::transactionLevel();
+    $levelDuringUpload = null;
+    $disk = Mockery::mock(FilesystemAdapter::class);
+    $disk->shouldReceive('put')->once()->andReturnUsing(function () use (&$levelDuringUpload): bool {
+        $levelDuringUpload = DB::transactionLevel();
+
+        return true;
+    });
+    Storage::set('private_s3', $disk);
+    (new GenerateAccountExport($export->id))->handle(app(AccountExportWriter::class));
+    expect($levelDuringUpload)->toBe($levelOutsideTheJob)->and($export->fresh()->status)->toBe(AccountExportStatus::Ready);
+});
+
+it('discards the upload when the account asks for deletion or the export disappears meanwhile', function (string $change): void {
+    $export = privateExport($this->owner);
+    $disk = Mockery::mock(FilesystemAdapter::class);
+    $disk->shouldReceive('put')->once()->andReturnUsing(function () use ($change, $export): bool {
+        $change === 'deletion requested'
+            ? $this->owner->forceFill(['deletion_requested_at' => now(), 'deletion_due_at' => now()->addDays(14)])->save()
+            : $export->delete();
+
+        return true;
+    });
+    $disk->shouldReceive('delete')->once()->with([$export->relativePath(), $export->relativePath().'.partial'])->andReturn(true);
+    Storage::set('private_s3', $disk);
+    (new GenerateAccountExport($export->id))->handle(app(AccountExportWriter::class));
+    expect(AccountExport::find($export->id)?->status)->toBe($change === 'deletion requested' ? AccountExportStatus::Failed : null)
+        ->and(AuditLog::count())->toBe(0);
+    Notification::assertNothingSent();
+})->with(['deletion requested', 'export removed']);
+
+it('keeps the file when another run finished the same export meanwhile', function (): void {
+    $export = privateExport($this->owner);
+    $disk = Mockery::mock(FilesystemAdapter::class);
+    $disk->shouldReceive('put')->once()->andReturnUsing(function () use ($export): bool {
+        $export->update(['status' => AccountExportStatus::Ready]);
+
+        return true;
+    });
+    $disk->shouldNotReceive('delete');
+    Storage::set('private_s3', $disk);
+    (new GenerateAccountExport($export->id))->handle(app(AccountExportWriter::class));
+    expect($export->fresh()->status)->toBe(AccountExportStatus::Ready)->and(AuditLog::count())->toBe(0);
+    Notification::assertNothingSent();
+});
 
 it('removes a private upload on audit rollback and safely retries', function (): void {
     $export = privateExport($this->owner);
@@ -180,7 +232,7 @@ it('does not finalize accounts or exhausted jobs when private artifact cleanup f
     $disk = Mockery::mock(FilesystemAdapter::class);
     $disk->shouldReceive('delete')->twice()->with([$export->relativePath(), $export->relativePath().'.partial'])->andReturn(false);
     Storage::set('private_s3', $disk);
-    expect(fn () => (new FinalizeAccountDeletion($this->owner->id))->handle(app(RevokeAccountAccess::class)))->toThrow(RuntimeException::class);
+    expect(fn () => app(EraseDeletedAccounts::class)->handle())->toThrow(RuntimeException::class);
     expect(fn () => (new GenerateAccountExport($export->id))->failed(null))->toThrow(RuntimeException::class);
     expect($this->owner->fresh()->anonymized_at)->toBeNull()->and($export->fresh()->status)->toBe(AccountExportStatus::Pending)
         ->and(AuditLog::where('event', OAuthAuditEvent::AccountDeleted)->count())->toBe(0);
@@ -193,11 +245,7 @@ it('keeps failed cleanup retryable without claiming expiry or anonymization', fu
     $expectation = $disk->shouldReceive('delete')->once()->with([$export->relativePath(), $export->relativePath().'.partial']);
     $throws ? $expectation->andThrow(new RuntimeException('Synthetic delete failure')) : $expectation->andReturn(false);
     Storage::set('private_s3', $disk);
-    if ($throws) {
-        expect(fn () => app(PruneAccountExports::class)->handle())->toThrow(RuntimeException::class);
-    } else {
-        expect(app(PruneAccountExports::class)->handle())->toBe(0);
-    }
+    expect(fn () => app(DeleteExpiredExports::class)->handle())->toThrow(RuntimeException::class);
     expect($export->fresh()->status)->toBe(AccountExportStatus::Pending);
 })->with([false, true]);
 

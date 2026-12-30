@@ -152,3 +152,12 @@ it('cancels pending authorization codes when callback URLs are changed', functio
     $this->postJson('/oauth/token', oauthExchange($client, $code))->assertStatus(400);
     $this->get(oauthAuthorizeUrl(oauthParameters($client)))->assertStatus(401)->assertHeaderMissing('Location');
 });
+
+it('refuses line breaks in a changed app name', function (): void {
+    $owner = User::factory()->create(['is_developer' => true]);
+    $client = oauthClientFixture($owner);
+    $name = $client->name;
+    $this->actingAs($owner)->put(route('developer.apps.update', $client), webApplicationSettings(['name' => "My app\n\n[Click here](https://untrusted.example)"]))
+        ->assertSessionHasErrors(['name' => 'Use one line for the app name, without tabs or other control characters.']);
+    expect($client->fresh()->name)->toBe($name);
+});

@@ -24,6 +24,15 @@ it('bootstraps only an explicit admin and skips it without resetting credentials
     expect(User::count())->toBe(1)->and($admin->fresh()->password)->toBe($hash);
 });
 
+it('stores the email in lower case, because sign-in looks it up that way', function (): void {
+    config(['admin.email' => ' Admin@Example.TEST ']);
+    $this->seed(AdminSeeder::class);
+    $this->seed(AdminSeeder::class);
+    expect(User::sole()->email)->toBe('admin@example.test');
+    $this->post('/login', ['email' => 'Admin@Example.TEST', 'password' => 'Test-only-Admin-583!']);
+    $this->assertAuthenticatedAs(User::sole());
+});
+
 it('does not promote overwrite or verify an existing ordinary account', function (): void {
     $user = User::factory()->unverified()->create(['email' => 'admin@example.test']);
     $original = $user->fresh()->getRawOriginal();

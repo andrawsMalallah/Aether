@@ -1,12 +1,12 @@
 <?php
 
+// How many days the weekly cleanup (cleanup:run) keeps things. Sessions, reset links and data exports
+// are not here: they go once they have expired.
 return [
-    // Enable only after reviewing a named environment's preview and recovery plan.
-    'scheduled_enabled' => env('AETHER_RETENTION_ENABLED', false),
     'audit_days' => 365,
+    // Counted from the day a sign-in code or token expired.
     'credential_days' => 30,
     'failed_job_days' => 30,
-    'scan_limit' => 1000,
-    'delete_limit' => 1000,
-    'family_limit' => 20,
+    // Counted from registration. The address can be used again afterwards.
+    'unverified_account_days' => 30,
 ];

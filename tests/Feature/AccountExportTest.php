@@ -1,8 +1,8 @@
 <?php
 
 use App\Actions\Account\ListAccountExports;
-use App\Actions\Account\PruneAccountExports;
 use App\Actions\Account\RequestAccountExport;
+use App\Actions\Maintenance\DeleteExpiredExports;
 use App\Enums\AccountExportStatus;
 use App\Enums\OAuthAuditEvent;
 use App\Jobs\GenerateAccountExport;
@@ -219,12 +219,12 @@ it('prunes only expired generated artifacts and retains active exports and unrel
     foreach ([$expired->relativePath(), $expired->relativePath().'.partial', $active->relativePath(), 'other-private-file.txt'] as $path) {
         Storage::disk('local')->put($path, 'private-data');
     }
-    $this->artisan('account-exports:prune')->expectsOutput('Expired account exports removed: 1')->assertSuccessful();
+    expect(app(DeleteExpiredExports::class)->handle())->toBe(1);
     Storage::disk('local')->assertMissing($expired->relativePath());
     Storage::disk('local')->assertMissing($expired->relativePath().'.partial');
     Storage::disk('local')->assertExists($active->relativePath());
     Storage::disk('local')->assertExists('other-private-file.txt');
-    expect($expired->fresh()->status)->toBe(AccountExportStatus::Expired)->and(app(PruneAccountExports::class)->handle())->toBe(0);
+    expect($expired->fresh())->toBeNull()->and($active->fresh())->not->toBeNull()->and(app(DeleteExpiredExports::class)->handle())->toBe(0);
 });
 
 it('suppresses stale ready emails and uses an encrypted queued notification with a protected account link', function (): void {
