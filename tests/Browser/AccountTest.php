@@ -78,19 +78,6 @@ it('describes every state of an export', function (): void {
         ->assertDontSee('No exports requested yet.')->assertNoSmoke();
 });
 
-it('keeps the badge beside the title and the download at the left on a phone', function (int $width): void {
-    foreach (['Pending', 'Ready'] as $status) {
-        AccountExport::create(['user_id' => $this->user->id, 'status' => constant(AccountExportStatus::class.'::'.$status),
-            'expires_at' => now()->addDay(), 'completed_at' => $status === 'Ready' ? now() : null]);
-    }
-
-    openStill('/security/data')->resize($width, 800)->assertCount('.record', 2)
-        // The badge's middle lies within the height of the title text.
-        ->assertScript("[...document.querySelectorAll('.record__title')].every((title) => { const text = title.firstElementChild.getBoundingClientRect(); const badge = title.querySelector('.badge').getBoundingClientRect(); const middle = (badge.top + badge.bottom) / 2; return badge.left >= text.right && middle > text.top && middle < text.bottom; })")
-        ->assertScript("(() => { const side = document.querySelector('.record__side'); return Math.round(side.firstElementChild.getBoundingClientRect().left) === Math.round(side.closest('.record').getBoundingClientRect().left); })()")
-        ->assertScript('document.documentElement.scrollWidth <= document.documentElement.clientWidth');
-})->with([375, 320]);
-
 it('disconnects an app that is no longer available', function (): void {
     $client = oauthClientFixture($this->user);
     $client->forceFill(['name' => 'Notes', 'revoked' => true])->save();

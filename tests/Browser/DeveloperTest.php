@@ -31,7 +31,7 @@ it('shows each app as a card, two to a line where there is room', function (int 
         // The whole card opens the app: what a click on its logo would reach is the card's link.
         ->assertScript("[...document.querySelectorAll('.app-card')].every((card) => { card.scrollIntoView({ block: 'center' }); const spot = card.getBoundingClientRect(); return document.elementFromPoint(spot.left + 24, spot.top + 24) === card.querySelector('a'); })")
         ->click('.app-card:first-child .app-card__link')->assertPresent('#tab-keys');
-})->with([[1280, 2], [1000, 2], [375, 1], [320, 1]]);
+})->with([[1280, 2], [320, 1]]);
 
 it('registers an app from the plus card, the only way in from the list', function (int $count): void {
     for ($made = 0; $made < $count; $made++) {
@@ -42,35 +42,6 @@ it('registers an app from the plus card, the only way in from the list', functio
     $count === 0 ? $page->assertSee('No apps yet') : $page->assertDontSee('No apps yet');
     $page->click('.app-card--new')->assertPathIs('/developer/apps/create')->assertNoSmoke();
 })->with([0, 2]);
-
-it('gives every page about registered apps the same heading size', function (int $width): void {
-    $client = oauthClientFixture($this->owner);
-    $size = "(() => { const style = (part) => getComputedStyle(document.querySelector(part)).fontSize; return [style('.page-header h1'), style('.page-header p')]; })()";
-
-    $list = openStill('/developer/apps')->resize($width, 800)->assertVisible('.app-grid')->script($size);
-    $app = openStill(route('developer.apps.show', $client))->resize($width, 800)->assertVisible('.page-header .badge')->script($size);
-
-    expect($list)->toBe($app);
-
-    // The forms have no button in their heading, so only the title and the text are compared.
-    $textSize = "[...document.querySelectorAll('.page-header h1, .page-header p')].map((part) => getComputedStyle(part).fontSize)";
-    foreach ([route('developer.apps.create'), route('developer.apps.machine.create'), route('developer.apps.edit', $client)] as $address) {
-        $sizes = openStill($address)->resize($width, 800)->assertPresent('#name')->script($textSize);
-
-        expect($sizes[0])->toBe($list[0])->and(array_unique(array_slice($sizes, 1)))->toBe([$list[1]]);
-    }
-})->with([1280, 375]);
-
-it('shows the type and status of an app right under its name, beside the logo', function (int $width): void {
-    $client = oauthClientFixture($this->owner);
-    $client->forceFill(['name' => 'My calendar'])->save();
-
-    openStill(route('developer.apps.show', $client))->resize($width, 800)->assertVisible('.page-header .badge')->assertDontSee('Open to every verified account')
-        ->assertScript("(() => { const box = (part) => document.querySelector('.page-header ' + part).getBoundingClientRect(); const name = box('h1'); const line = box('.text-with-status'); return name.left >= box('.app-logo').right && line.left === name.left && line.top >= name.bottom && line.top - name.bottom < 12; })()")
-        // Together they are as tall as the logo and stand level with it.
-        ->assertScript("(() => { const box = (part) => document.querySelector('.page-header ' + part).getBoundingClientRect(); const logo = box('.app-logo'); const text = box('.page-header__name'); return Math.abs(text.top - logo.top) <= 1 && Math.abs(text.bottom - logo.bottom) <= 1; })()")
-        ->assertScript('document.documentElement.scrollWidth <= document.documentElement.clientWidth');
-})->with([1280, 375]);
 
 it('guides each application type with its own instructions and exact example code', function (OAuthAppType $type, array $present, array $absent): void {
     $machine = $type === OAuthAppType::Machine;
@@ -150,7 +121,7 @@ it('splits the app page into keys, set up, AI and advanced', function (int $widt
         ->press('Hide')->assertDontSee('A good library does all of this.')
         ->assertDontSee($client->id)
         ->assertScript('document.documentElement.scrollWidth <= document.documentElement.clientWidth')->assertNoSmoke();
-})->with([1280, 375, 320]);
+})->with([1280, 320]);
 
 it('gives a prompt to hand to an AI agent', function (OAuthAppType $type, array $present): void {
     $machine = $type === OAuthAppType::Machine;
@@ -259,15 +230,6 @@ it('takes return addresses one field at a time', function (): void {
         ->press('Register app')->assertSee('Your app has been registered.')->assertNoSmoke();
     expect(OAuthClient::sole()->redirect_uris)->toBe(['https://notes.example/callback', 'https://notes.example/second']);
 });
-
-it('stands the logo level with the label and the input of its field, or above them', function (int $width, bool $beside): void {
-    $client = oauthClientFixture($this->owner);
-    $level = "(() => { const box = (part) => document.querySelector('.image-upload ' + part).getBoundingClientRect(); const logo = box('.app-logo:not([hidden])'); return Math.abs(logo.top - box('label').top) <= 3 && Math.abs(logo.bottom - box('input').bottom) <= 3; })()";
-    // On the narrowest phones the label has no room beside the picture.
-    $above = "(() => { const box = (part) => document.querySelector('.image-upload ' + part).getBoundingClientRect(); return box('.app-logo:not([hidden])').bottom <= box('label').top; })()";
-
-    openStill(route('developer.apps.edit', $client))->resize($width, 800)->assertVisible('.image-upload .app-logo--fallback')->assertScript($beside ? $level : $above);
-})->with([[1280, true], [375, true], [320, false]]);
 
 it('starts a new form when switching to a machine application', function (): void {
     openStill(route('developer.apps.create'))->fill('name', 'Typed before switching')

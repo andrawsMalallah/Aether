@@ -8,6 +8,7 @@ use Illuminate\Encryption\Encrypter;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Support\Facades\Http;
+use PDO;
 use phpseclib4\Crypt\RSA;
 
 abstract class TestCase extends BaseTestCase
@@ -31,6 +32,10 @@ abstract class TestCase extends BaseTestCase
         $application->loadEnvironmentFrom('.env.example');
         $this->traitsUsedByTest = class_uses_recursive(static::class);
         $application->make(Kernel::class)->bootstrap();
+
+        // Every test starts a new application, and on Windows a new database connection costs about 150 ms.
+        // Keeping it open between tests leaks nothing: each test's writes are rolled back.
+        $application['config']->set('database.connections.pgsql.options', [PDO::ATTR_PERSISTENT => true]);
 
         return $application;
     }

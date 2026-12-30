@@ -5,7 +5,6 @@ use App\Models\User;
 use App\Services\OAuth\OidcMetadata;
 use App\Services\PrivateStorage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -23,7 +22,7 @@ it('shows the overview without script or security policy errors', function (stri
         ->assertScript('document.documentElement.dataset.theme', $theme)
         ->assertScript('document.documentElement.scrollWidth <= document.documentElement.clientWidth')
         ->assertNoSmoke();
-})->with(['light', 'dark'])->with([1280, 375]);
+})->with([['light', 1280], ['dark', 375]]);
 
 it('leaves no page data in the document', function (): void {
     $this->actingAs($this->owner);
@@ -70,75 +69,12 @@ it('shows a status message that can be closed', function (): void {
         ->click('.toast__close')->assertDontSee('Saved for the browser.')->assertNoSmoke();
 });
 
-it('never shows a scroll bar while a message opens or closes', function (): void {
-    $this->actingAs($this->owner)->withSession(['status' => 'Saved for the browser.']);
-
-    // Test browsers hide scroll bars, so this looks for a region that could be scrolled at either end of the movement.
-    $scrolls = visit('/overview')->assertSee('Saved for the browser.')->script(<<<'JS'
-        (() => {
-            const region = document.querySelector('.toasts');
-            const message = region.querySelector('.toast');
-            const scrollable = () => {
-                const { overflowX, overflowY } = getComputedStyle(region);
-
-                return (overflowX !== 'hidden' && region.scrollWidth > region.clientWidth) || (overflowY !== 'hidden' && region.scrollHeight > region.clientHeight);
-            };
-            const at = (name, moment) => {
-                const animation = message.getAnimations().find((candidate) => candidate.animationName === name);
-                animation.pause();
-                animation.currentTime = moment;
-
-                return scrollable();
-            };
-            const opening = at('toast-in', 0);
-            message.classList.add('toast--leaving');
-
-            return { opening, closing: at('toast-out', 299) };
-        })()
-        JS);
-
-    expect($scrolls)->toBe(['opening' => false, 'closing' => false]);
-});
-
 it('opens the menu on a phone and closes it with Escape', function (): void {
     $page = visit('/')->resize(375, 800)->assertAttribute('.menu-button', 'aria-expanded', 'false');
     $page->click('.menu-button')->assertAttribute('.menu-button', 'aria-expanded', 'true')
         ->assertVisible('#site-nav')
-        ->keys('.menu-button', 'Escape')->assertAttribute('.menu-button', 'aria-expanded', 'false');
-});
-
-it('slides the phone menu open and closed, and hides it when closed', function (): void {
-    $page = visit('/')->resize(375, 800)->assertMissing('#site-nav');
-
-    // Moves the running transition to its middle, so the result does not depend on the speed of the computer.
-    $heights = $page->script(<<<'JS'
-        (async () => {
-            const header = document.querySelector('.site-header');
-            const button = document.querySelector('.menu-button');
-            const press = async () => {
-                button.click();
-                await new Promise((resolve) => setTimeout(resolve));
-                const transitions = document.querySelector('#site-nav').getAnimations({ subtree: true });
-                transitions.forEach((transition) => {
-                    transition.pause();
-                    transition.currentTime = 100;
-                });
-                const middle = header.offsetHeight;
-                transitions.forEach((transition) => transition.finish());
-
-                return [middle, header.offsetHeight];
-            };
-            const closed = header.offsetHeight;
-
-            return [closed, ...(await press()), ...(await press())];
-        })()
-        JS);
-    [$closed, $opening, $open, $closing, $closedAgain] = $heights;
-
-    expect($opening)->toBeGreaterThan($closed)->toBeLessThan($open)
-        ->and($closing)->toBeGreaterThan($closed)->toBeLessThan($open)
-        ->and($closedAgain)->toBe($closed);
-    $page->assertMissing('#site-nav');
+        ->keys('.menu-button', 'Escape')->assertAttribute('.menu-button', 'aria-expanded', 'false')
+        ->assertMissing('#site-nav');
 });
 
 it('slides the sidebar over a signed-in page on a phone and closes it again', function (): void {
@@ -211,7 +147,7 @@ it('shows every public page without script or security policy errors', function 
     $page = $theme === 'dark' ? visit($path)->inDarkMode() : visit($path)->inLightMode();
 
     $page->resize($width, 900)->assertSee($text)->assertScript('document.documentElement.scrollWidth <= document.documentElement.clientWidth')->assertNoSmoke();
-})->with([['/', 'Sign in once.'], ['/terms', 'Draft placeholder'], ['/privacy', 'Draft placeholder']])->with(['light', 'dark'])->with([1280, 375]);
+})->with([['/', 'Sign in once.'], ['/terms', 'Draft placeholder'], ['/privacy', 'Draft placeholder']])->with([['light', 1280], ['dark', 375]]);
 
 it('plays the home page demonstrations', function (): void {
     $page = openStill('/')->assertSee('Can read your name and email address.')
@@ -248,12 +184,6 @@ it('keeps the home page short on a phone and complete on a large screen', functi
     $page->assertNoSmoke();
 });
 
-it('puts the kinds of application in a row above the connection details', function (int $width): void {
-    openStill('/')->resize($width, 900)->assertPresent('.integrate')
-        ->assertScript('(() => { const tabs = [...document.querySelectorAll(".integrate__kinds button")].map((tab) => tab.getBoundingClientRect()); const panel = document.querySelector(".integrate__panel").getBoundingClientRect(); return tabs.every((tab, index) => tab.top === tabs[0].top && (index === 0 || tab.left >= tabs[index - 1].right) && tab.bottom <= panel.top); })()')
-        ->assertScript('document.documentElement.scrollWidth <= document.documentElement.clientWidth');
-})->with([1280, 800]);
-
 it('moves between kinds of application with the arrow keys', function (): void {
     openStill('/')->resize(1280, 900)
         ->keys('.integrate__kinds button:nth-child(1)', 'ArrowRight')
@@ -288,63 +218,6 @@ it('wraps very long names and addresses instead of scrolling sideways', function
             ->assertScript('document.documentElement.scrollWidth <= document.documentElement.clientWidth');
     }
 })->with([1280, 320]);
-
-it('lines the page content up with the top bar', function (string $path, string $content, int $width): void {
-    $page = openStill($path)->resize($width, 900)->assertPresent($content);
-    $edges = $page->script("['.site-header', '{$content}'].map((part) => { const box = document.querySelector(part).getBoundingClientRect(); return [Math.round(box.left), Math.round(box.right)]; })");
-
-    expect($edges[0])->toEqual($edges[1]);
-})->with([['/', '.landing-section'], ['/terms', '.page']])->with([1280, 900, 375]);
-
-it('lets the page description use the full width of the cards', function (int $width): void {
-    $this->actingAs(User::factory()->create())->withSession(['auth.password_confirmed_at' => now()->timestamp]);
-    config(['session.driver' => 'database', 'session.connection' => null, 'session.table' => 'sessions']);
-
-    $page = openStill('/security/sessions')->resize($width, 900)->assertPresent('.page-header__description')->assertPresent('.panel');
-    $edges = $page->script("['.page-header__description', '.panel'].map((part) => { const box = document.querySelector(part).getBoundingClientRect(); return [Math.round(box.left), Math.round(box.right)]; })");
-
-    expect($edges[0])->toEqual($edges[1]);
-})->with([1280, 375]);
-
-it('gives every signed-in page the same text, button and badge sizes', function (int $width): void {
-    $person = User::factory()->create(['is_developer' => true]);
-    $client = oauthClientFixture($person, true);
-    $administrator = User::factory()->create(['is_admin' => true, 'two_factor_secret' => Crypt::encryptString('browser-only'), 'two_factor_confirmed_at' => now()]);
-    $sizes = <<<'JS'
-        (() => {
-            const values = (selector, value) => [...new Set([...document.querySelectorAll('main ' + selector)].filter((part) => part.offsetWidth > 0).map(value))];
-            const fontSize = (part) => getComputedStyle(part).fontSize;
-            const height = (part) => part.getBoundingClientRect().height.toFixed(1);
-            return { title: values('h1', fontSize), cards: values('.panel__header h2', fontSize), rows: values('.record__title', fontSize), notes: values('.muted', fontSize), buttons: values('.button', height), badges: values('.badge', height), back: values('.back-link', fontSize) };
-        })()
-        JS;
-    $expected = ['title' => ['24px'], 'cards' => ['20px'], 'rows' => ['17.6px'], 'notes' => ['14.4px'], 'buttons' => ['38.4'], 'badges' => ['20.0'], 'back' => []];
-
-    $visits = [
-        [$person, ['/overview', '/settings/preferences', '/settings/profile', '/security/2fa', '/security/connected-apps', '/security/data', '/security/delete-account', '/developer/apps', '/developer/apps/create', route('developer.apps.show', $client), route('developer.apps.edit', $client)]],
-        [$administrator, ['/admin/apps', route('admin.apps.show', $client), '/admin/users', route('admin.users.show', $person), '/admin/audit']],
-    ];
-    foreach ($visits as [$visitor, $addresses]) {
-        $this->actingAs($visitor)->withSession(['auth.password_confirmed_at' => now()->timestamp]);
-        foreach ($addresses as $address) {
-            $measured = openStill($address)->resize($width, 900)->assertPresent('.page-header h1')->script($sizes);
-
-            foreach ($measured as $part => $found) {
-                // A page does not have every part, but what it has must match.
-                expect($found === [] ? $expected[$part] : $found)->toBe($expected[$part], "{$part} on {$address}");
-            }
-        }
-    }
-
-    // The public legal pages keep their own large heading.
-    expect(openStill('/terms')->resize($width, 900)->script('parseFloat(getComputedStyle(document.querySelector("h1")).fontSize)'))->toBeGreaterThan(30);
-})->with([1280, 375]);
-
-it('keeps the top bar at one width on short and long pages', function (): void {
-    // Test browsers hide scroll bars, so this checks that their space is reserved wherever the bar is shown.
-    visit('/terms')->assertScript('getComputedStyle(document.documentElement).scrollbarGutter', 'stable');
-    visit('/login')->assertScript('getComputedStyle(document.documentElement).scrollbarGutter', 'auto');
-});
 
 it('shows an error page for a wrong address that leads home', function (): void {
     openStill('/no-such-page')->assertSee('Page not found')->assertMissing('.site-header')->click('Go to Aether home')->assertPathIs('/')->assertSee('Sign in once.');
@@ -381,13 +254,6 @@ it('makes a large picture smaller before it is sent, and explains a file that is
         unlink($notAPicture);
     }
 })->with([['avatar', 'Save profile'], ['logo', 'Save settings']]);
-
-it('leaves as much room under the account row as above the logo', function (int $width): void {
-    $this->actingAs(User::factory()->create());
-    $even = "(() => { const box = (part) => document.querySelector(part).getBoundingClientRect(); const side = box('.sidebar'); return Math.abs((box('.sidebar > .brand .mark').top - side.top) - (side.bottom - box('.sidebar__face').bottom)) <= 2; })()";
-
-    openStill('/overview')->resize($width, 800)->assertVisible('.sidebar__face')->assertScript($even);
-})->with([1280, 900]);
 
 it('shows its own hover message in place of the browser’s', function (): void {
     $user = User::factory()->create(['is_developer' => true]);

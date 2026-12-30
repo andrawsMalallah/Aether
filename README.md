@@ -21,17 +21,11 @@ A full run first checks the original 46-scenario issuance/lifecycle/rollback mat
 
 `--run-existing --run-id=<same-id>` accepts only that exact ownership-marked fixture. `--case=R01-prune-first` or another manifest case creates explicitly partial evidence; `--case=plans` measures plans only. `--setup-only` prepares the fixture without claiming test success. No credentials belong in arguments or reports. Generated safe reports under ignored `storage/app/pgsql-retention-*` and the fixture database remain for review; cleanup is never automatic. This test runner does not activate production retention or authorize cleanup of existing application data.
 
-### Fixture-only index experiment
-
-For the specifically approved retained fixture `a701b92e031f`, `tests/Concurrency/PostgresRetentionIndexTest.php --run-existing --run-id=a701b92e031f` measures existing queries without bulk seeding or pruning. Adding `--execute` creates at most two named experimental indexes and requires fixture-DDL approval. It refuses another run identity or replacing existing candidate names, preserves application-row snapshots, and retains indexes/reports. This research runner is not a production migration or deployment tool.
-
 ### Application retention index
 
 The development baseline has11migration files. User/overview additions are folded into users creation; OAuth additions and the nonunique `(auth_code_id, client_id, user_id, expires_at) INCLUDE (id)` covering index are folded into their create-table files. Existing column/default/constraint/index definitions are preserved. Access-token creation uses ordinary transactional DDL with five-second lock and30-second statement bounds. No refresh index or retention activation is included.
 
 This is a development baseline rewrite, not an upgrade migration for previously migrated databases. On 2026-11-02 the existing local database history was reconciled to all 11 source files in baseline batch 1 after a verified encrypted backup; application rows/schema were preserved and no migrations are pending. Other databases require their own reviewed reconciliation plan. Baseline rollback drops tables; the old standalone-index rollback no longer applies. Do not rerun the one-time local reconciliation helper or use rollback/reset as routine cleanup.
-
-The opt-in `tests/Concurrency/PostgresRetentionMigrationTest.php --provision-local --run-id=<fresh-12-hex-id>` now compares a fresh owned schema against the locally captured pre-consolidation catalog and verifies rollback/reapply only while all application tables are empty. It requires that ignored original snapshot, refuses an existing database and retains fixture/report. Normal Unit/Feature tests do not need the snapshot. No application-database reset, remote rollout or automatic cleanup is authorized by this verifier.
 
 ## Requirements
 
@@ -202,8 +196,8 @@ The separate Waraq/Pocket resource apps and Pulse console client demonstrate sco
 
 ## Quality commands
 
-- `composer test`: Pest unit, feature and browser tests. Browser tests need Node 24 on `PATH`, `npm run build` and, once, `npx playwright install chromium`.
-- `php vendor/bin/pest --parallel --processes=8`: the same tests side by side; the test database user must be allowed to create databases.
+- `composer test`: every test, side by side: unit and feature tests first, then the browser tests on four processes. The test database user must be allowed to create databases. Browser tests need Node 24 on `PATH`, `npm run build` and, once, `npx playwright install chromium`.
+- `php vendor/bin/pest tests/Feature/ProfileTest.php`: one file. Add `--filter='part of the name'` for one test.
 - `composer lint` / `composer format`: check or apply Pint formatting.
 - `composer analyse`: Larastan, minimum level 6.
 - `composer check`: formatting check, static analysis, and tests.

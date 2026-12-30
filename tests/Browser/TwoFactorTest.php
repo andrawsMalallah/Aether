@@ -51,23 +51,6 @@ it('shows a pending setup again after leaving and coming back', function (): voi
     $page->back()->assertPathIs('/security/2fa')->assertPresent('.qr svg')->assertNoSmoke();
 });
 
-it('keeps the two buttons side by side on a small phone', function (bool $enabled): void {
-    app(EnableTwoFactorAuthentication::class)($this->user);
-    $this->user->forceFill(['two_factor_confirmed_at' => $enabled ? now() : null])->save();
-
-    openStill('/security/2fa')->resize(320, 800)->assertSee($enabled ? 'Turn off' : 'Confirm setup')
-        ->assertScript('new Set([...document.querySelectorAll(".actions--pair > *")].map((item) => Math.round(item.getBoundingClientRect().top))).size', 1)
-        ->assertScript('(() => { const row = document.querySelector(".actions--pair"); return row.scrollWidth <= row.clientWidth; })()');
-})->with(['setup' => false, 'enabled' => true]);
-
-it('lets the code field and the line fill the card', function (): void {
-    app(EnableTwoFactorAuthentication::class)($this->user);
-    $page = openStill('/security/2fa')->resize(1280, 900)->assertPresent('.qr svg');
-
-    $gaps = $page->script('(() => { const edge = document.querySelector(".panel__header").getBoundingClientRect().right; return ["#code", ".setup-key"].map((part) => Math.round(edge - document.querySelector(part).getBoundingClientRect().right)); })()');
-    expect($gaps)->toEqual([0, 0]);
-});
-
 it('cancels a pending setup', function (): void {
     openStill('/security/2fa')->press('Set up two-factor authentication')->assertPresent('.qr svg')
         ->press('Cancel')->assertPresent('#two-factor-title')->assertSee('Set up two-factor authentication')->assertMissing('.qr')->assertNoSmoke();

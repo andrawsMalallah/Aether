@@ -38,7 +38,11 @@
     },
     "scripts": {
         "dev": "@php artisan serve",
-        "test": "@php vendor/bin/pest --fail-on-warning --fail-on-risky",
+        "test": [
+            "Composer\\Config::disableProcessTimeout",
+            "@php vendor/bin/pest --testsuite=Unit,Feature --parallel --processes=6 --fail-on-warning --fail-on-risky",
+            "@php vendor/bin/pest --testsuite=Browser --parallel --processes=4 --fail-on-warning --fail-on-risky"
+        ],
         "lint": "@php vendor/bin/pint --test",
         "format": "@php vendor/bin/pint",
         "analyse": "@php vendor/bin/phpstan analyse --memory-limit=1G",

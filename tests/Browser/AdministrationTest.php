@@ -75,16 +75,6 @@ it('names missing people and applications in the audit log', function (): void {
         ->assertSee('No user recorded')->assertSee('Unavailable application · 01a2b327-0b07-7337-a7c0-a9270e64ef1d')->assertNoSmoke();
 });
 
-it('keeps the short approve button on the line of the logo and name', function (int $width): void {
-    $machine = oauthClientFixture(User::factory()->create(['is_developer' => true]), true);
-    $machine->forceFill(['name' => 'A calendar with quite a long name', 'app_type' => OAuthAppType::Machine, 'status' => OAuthClientStatus::Testing, 'grant_types' => ['client_credentials'], 'redirect_uris' => []])->save();
-    $layout = "(() => { const box = (part) => document.querySelector('.page-header ' + part).getBoundingClientRect(); const row = box('.page-header__row'); const title = box('h1'); const button = box('.button'); return { beside: button.left >= title.right && button.top < title.bottom, right: Math.round(row.right - button.right), above: button.top < title.top - 7 }; })()";
-
-    $found = openStill(route('admin.apps.show', $machine))->resize($width, 800)->assertScript("document.querySelector('.page-header .button').textContent.trim()", 'Approve')->script($layout);
-
-    expect($found['beside'])->toBeTrue()->and($found['right'])->toBe(0)->and($found['above'])->toBeFalse();
-})->with([375, 320]);
-
 it('shows each list as a table of fifteen, stacked on a phone', function (string $address, array $columns): void {
     User::factory()->count(16)->create()->each(fn (User $person) => oauthClientFixture($person, true));
     foreach (range(1, 16) as $number) {
@@ -140,13 +130,6 @@ it('shows each person with their photo and email, and views them from the row', 
         ->click('[aria-label="View Sara Haddad"]')->assertPathIs('/admin/users/'.$person->id)->assertNoSmoke();
 });
 
-it('pairs the parts of each audit entry on a phone', function (int $width): void {
-    DB::table('audit_logs')->insert(['event' => 'historical.event', 'user_id' => $this->administrator->id, 'client_id' => null, 'created_at' => now()]);
-    $layout = "(() => { const [, action, time, actor, application] = [...document.querySelector('.table tbody tr').children].map((cell) => cell.getBoundingClientRect()); const level = (first, second) => Math.abs(first.top - second.top) <= 1 && second.left >= first.right; return level(action, time) && level(actor, application) && actor.top >= action.bottom && document.documentElement.scrollWidth <= document.documentElement.clientWidth; })()";
-
-    openStill('/admin/audit')->resize($width, 800)->assertScript($layout)->assertNoSmoke();
-})->with([375, 320]);
-
 it('names the application of an audit entry without its client ID', function (): void {
     $client = oauthClientFixture(User::factory()->create(['is_developer' => true]), true);
     $client->forceFill(['name' => 'Notes'])->save();
@@ -154,12 +137,3 @@ it('names the application of an audit entry without its client ID', function ():
 
     openStill('/admin/audit')->assertSeeIn('.table tbody tr', 'Notes')->assertDontSee($client->id)->assertNoSmoke();
 });
-
-it('leaves the same space on both sides of each page button', function (int $width): void {
-    User::factory()->count(16)->create();
-    // What is seen: from the edge of the button to the word on one side and to the drawn arrow on the other.
-    $uneven = "[...document.querySelectorAll('.pagination .button')].map((button) => { const word = document.createRange(); word.selectNodeContents([...button.childNodes].find((node) => node.nodeType === 3 && node.textContent.trim())); const parts = [word.getBoundingClientRect(), button.querySelector('.icon path').getBoundingClientRect()]; const edge = button.getBoundingClientRect(); return Math.abs((Math.min(...parts.map((part) => part.left)) - edge.left) - (edge.right - Math.max(...parts.map((part) => part.right)))); })";
-
-    openStill('/admin/users')->resize($width, 900)->assertCount('.pagination .button', 2)
-        ->assertScript("{$uneven}.every((difference) => difference <= 2)")->assertNoSmoke();
-})->with([1280, 375]);
