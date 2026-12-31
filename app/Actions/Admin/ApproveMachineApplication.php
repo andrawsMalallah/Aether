@@ -21,18 +21,22 @@ class ApproveMachineApplication
     public function handle(OAuthClient $application, array $data): void
     {
         DB::transaction(function () use ($application, $data): void {
-            $client = OAuthClient::query()->whereKey($application->id)->lockForUpdate()->firstOrFail();
+            // The selected APIs, and those this app may already use.
+            $resources = fn (Builder $query): Builder => $query->where('app_type', OAuthAppType::Web)->where(fn (Builder $query): Builder => $query
+                ->whereIn('id', $data['resources'])->orWhereJsonContains('introspection_client_ids', $application->id));
+            // All locked at once in ID order, like SuspendUser does with a person's apps. Taking this app first
+            // and its APIs later would deadlock with a suspension of their owner.
+            OAuthClient::query()->where(fn (Builder $query): Builder => $query->whereKey($application->id)->orWhere($resources))
+                ->orderBy('id')->lockForUpdate()->pluck('id');
+            $client = OAuthClient::query()->whereKey($application->id)->firstOrFail();
             Gate::authorize('approveMachine', $client);
             if ($data['scopes'] === [] || array_diff($data['scopes'], config('oauth.machine_scopes')) !== []
                 || $data['resources'] === [] || count($data['resources']) > 20 || count(array_unique($data['resources'])) !== count($data['resources'])) {
                 throw ValidationException::withMessages(['resources' => 'Choose valid API permissions and resources.']);
             }
 
-            // Lock selected and previously permitted resources together in stable ID order.
             // This preserves other machines' grants and removes old, unselected access on reapproval.
-            $query = OAuthClient::query()->where('app_type', OAuthAppType::Web)->where(function (Builder $query) use ($client, $data): void {
-                $query->whereIn('id', $data['resources'])->orWhereJsonContains('introspection_client_ids', $client->id);
-            })->whereKeyNot($client->id)->orderBy('id')->lockForUpdate();
+            $query = OAuthClient::query()->where($resources)->whereKeyNot($client->id)->orderBy('id')->lockForUpdate();
             $selected = [];
             $query->chunkById(100, function ($resources) use ($client, $data, &$selected): void {
                 foreach ($resources as $resource) {

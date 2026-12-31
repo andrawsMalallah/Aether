@@ -172,13 +172,60 @@ function concurrencyAction(array $fixture, string $action, bool $cycle): array
 function concurrencyWait(PDO $pdo, string $database, int $requester, int $blocker): array
 {
     try {
-        $statement = $pdo->prepare("SELECT COUNT(*) AS wait_count, MIN(c.relname) AS requested_table FROM pg_stat_activity a JOIN pg_locks l ON l.pid = a.pid JOIN pg_class c ON c.oid = l.relation WHERE a.pid = ? AND CAST(? AS integer) = ANY(pg_blocking_pids(a.pid)) AND a.datname = ? AND l.mode = 'RowShareLock' AND position(quote_ident(c.relname) in a.query) > 0 AND c.relname IN ('oauth_clients', 'users', 'oauth_access_tokens', 'oauth_refresh_tokens', 'consents')");
+        $statement = $pdo->prepare("SELECT COUNT(*) AS wait_count, MIN(c.relname) AS requested_table FROM pg_stat_activity a JOIN pg_locks l ON l.pid = a.pid JOIN pg_class c ON c.oid = l.relation WHERE a.pid = ? AND CAST(? AS integer) = ANY(pg_blocking_pids(a.pid)) AND a.datname = ? AND l.mode = 'RowShareLock' AND position(quote_ident(c.relname) in a.query) > 0 AND c.relname IN ('oauth_clients', 'users', 'oauth_access_tokens', 'oauth_refresh_tokens', 'consents', 'settings')");
         $statement->execute([$requester, $blocker, $database]);
         $wait = $statement->fetch(PDO::FETCH_ASSOC);
 
         return ['available' => true, 'observed' => (int) $wait['wait_count'] > 0, 'requested_table' => $wait['requested_table']];
     } catch (PDOException $exception) {
         return ['available' => false, 'observed' => false, 'sqlstate' => $exception->errorInfo[0] ?? null, 'vendor_code' => (int) ($exception->errorInfo[1] ?? 0)];
+    }
+}
+
+/**
+ * Starts the second worker while the first one holds its lock, and lets both finish.
+ *
+ * @param  array<string, mixed>  $configuration
+ * @param  array<string, mixed>  $firstInput
+ * @param  array<string, mixed>  $secondInput
+ * @return array{results: list<array<string, mixed>>, connections: list<int>, wait: array<string, mixed>}
+ */
+function concurrencyRace(array $configuration, array $firstInput, array $secondInput): array
+{
+    $first = $second = null;
+    try {
+        $first = new WorkerProcess(['configuration' => $configuration, 'worker' => 'first', ...$firstInput]);
+        $firstReady = $first->await('ready');
+        $first->await('paused');
+        $second = new WorkerProcess(['configuration' => $configuration, 'worker' => 'second', ...$secondInput]);
+        $secondReady = $second->await('ready');
+        $deadline = microtime(true) + 5;
+        do {
+            $wait = concurrencyWait(DB::connection()->getPdo(), Bootstrap::databaseName($configuration['run_id']), $secondReady['connection'], $firstReady['connection']);
+            if ($wait['observed'] || ! $wait['available']) {
+                break;
+            }
+            usleep(10000);
+        } while (microtime(true) < $deadline);
+        $first->send(['release' => 'first']);
+        $firstResult = $first->await('result');
+        $deadline = microtime(true) + 20;
+        while ($second->event('result') === null) {
+            if ($second->event('paused') !== null) {
+                $second->send(['release' => 'second']);
+                break;
+            }
+            if (microtime(true) >= $deadline) {
+                throw new RuntimeException('Second worker timed out.');
+            }
+            usleep(10000);
+        }
+        $secondResult = $second->await('result');
+
+        return ['results' => [$firstResult, $secondResult], 'connections' => [$firstReady['connection'], $secondReady['connection']], 'wait' => $wait];
+    } finally {
+        $first?->close();
+        $second?->close();
     }
 }
 

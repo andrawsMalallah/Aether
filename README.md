@@ -8,7 +8,7 @@ Herd remains the local development environment. The additional Docker release fo
 
 ## Race tests on PostgreSQL
 
-`tests/Concurrency/PostgresTokenConcurrencyTest.php` runs outside the normal suites. It starts real parallel requests that issue, refresh and revoke tokens at the same moment, in 46 cases. It creates its own database on this computer and never touches the application or test database. CI runs it too.
+`tests/Concurrency/PostgresTokenConcurrencyTest.php` runs outside the normal suites. It starts two real processes at the same moment, in 80 cases: requests that issue, refresh and revoke tokens, and people who change the same app, account or setting. It creates its own database on this computer and never touches the application or test database. CI runs it too.
 
 ```powershell
 $runIdentity = [Guid]::NewGuid().ToString('N').Substring(0, 12)
