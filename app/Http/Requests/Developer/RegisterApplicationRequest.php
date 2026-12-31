@@ -4,6 +4,7 @@ namespace App\Http\Requests\Developer;
 
 use App\Enums\OAuthAppType;
 use App\Models\OAuthClient;
+use App\Rules\UnreservedApplicationName;
 use App\Rules\WebApplicationUrl;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
@@ -36,7 +37,7 @@ class RegisterApplicationRequest extends FormRequest
         if ($this->isMachineApplication()) {
             return [
                 'app_type' => ['required', 'string', Rule::in([OAuthAppType::Machine->value])],
-                'name' => ['required', 'string', 'max:255', self::ONE_LINE_NAME],
+                'name' => ['required', 'string', 'max:255', self::ONE_LINE_NAME, new UnreservedApplicationName($this->currentName())],
                 'homepage_url' => ['nullable', 'string', 'max:255', new WebApplicationUrl],
                 'redirect_urls' => ['prohibited'],
                 'scopes' => ['prohibited'],
@@ -45,7 +46,7 @@ class RegisterApplicationRequest extends FormRequest
 
         return [
             'app_type' => ['required', 'string', Rule::in([OAuthAppType::Web->value, OAuthAppType::Spa->value, OAuthAppType::Mobile->value])],
-            'name' => ['required', 'string', 'max:255', self::ONE_LINE_NAME],
+            'name' => ['required', 'string', 'max:255', self::ONE_LINE_NAME, new UnreservedApplicationName($this->currentName())],
             'homepage_url' => ['nullable', 'string', 'max:255', new WebApplicationUrl],
             'redirect_urls' => ['required', 'string', 'max:22000'],
             'redirect_uris' => ['required', 'array', 'min:1', 'max:10'],
@@ -57,6 +58,12 @@ class RegisterApplicationRequest extends FormRequest
             }],
             'scopes.*' => ['required', 'string', 'distinct:strict', Rule::in(['openid', 'profile', 'email'])],
         ];
+    }
+
+    /** The saved name while editing an app; a new app has none. */
+    protected function currentName(): ?string
+    {
+        return null;
     }
 
     protected function isMachineApplication(): bool

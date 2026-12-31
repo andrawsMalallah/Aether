@@ -35,6 +35,7 @@ it('serves the public pages with a title and summary in the document', function 
     ['/', 'Home', 'Sign in once, stay in charge'],
     ['/terms', 'legal/Terms', 'Terms of service'],
     ['/privacy', 'legal/Privacy', 'Privacy policy'],
+    ['/report', 'legal/Report', 'Report a problem'],
 ]);
 
 it('loads the script of the page with the main script, and the fonts early on the home page only', function (): void {

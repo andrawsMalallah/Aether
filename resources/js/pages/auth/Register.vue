@@ -7,6 +7,9 @@ import TextField from '../../components/TextField.vue';
 import { firstMessage } from '../../utils/fieldError';
 import { route } from '../../routes';
 
+// Administrators can close sign-ups for a while.
+defineProps({ open: { type: Boolean, required: true } });
+
 const passwords = ['password', 'password_confirmation'];
 // Remembered in the browser's encrypted history, so reading the terms does not empty the form.
 const form = useForm('register', { name: '', email: '', password: '', password_confirmation: '', terms: false })
@@ -18,7 +21,10 @@ function createAccount() {
 </script>
 
 <template>
-    <AuthLayout title="Create an account" description="One account for the applications you trust.">
+    <AuthLayout v-if="!open" title="Sign-ups are closed" description="Nobody can create a new account right now. Please try again later.">
+        <p>Already registered? <Link :href="route('login')">Sign in</Link></p>
+    </AuthLayout>
+    <AuthLayout v-else title="Create an account" description="One account for the applications you trust.">
         <form @submit.prevent="createAccount">
             <TextField v-model="form.name" name="name" label="Name" autocomplete="name" required autofocus maxlength="255" :error="form.errors.name" />
             <TextField v-model="form.email" name="email" label="Email address" type="email" autocomplete="email" required maxlength="255" :error="form.errors.email" />

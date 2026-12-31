@@ -20,7 +20,7 @@ beforeEach(function (): void {
 function clientSignIn(User $owner): string
 {
     $client = oauthClientFixture($owner, true);
-    $client->forceFill(['name' => 'Notes', 'redirect_uris' => [str_replace('127.0.0.1', 'localhost', ServerManager::instance()->http()->rewrite('/privacy'))]])->save();
+    $client->forceFill(['name' => 'Notes', 'verified_at' => now(), 'redirect_uris' => [str_replace('127.0.0.1', 'localhost', ServerManager::instance()->http()->rewrite('/privacy'))]])->save();
 
     return oauthAuthorizeUrl(oauthParameters($client));
 }
@@ -37,6 +37,15 @@ it('signs in from an app and returns to it after Allow', function (): void {
         ->press('Allow')->assertHostIs('localhost')->assertPathIs('/privacy')->assertQueryStringHas('code')->assertQueryStringHas('state');
 
     expect(Consent::count())->toBe(1);
+});
+
+it('leads from the Allow page to the report page and back', function (): void {
+    config(['app.contact_email' => 'help@aether.example']);
+    $this->actingAs($this->user);
+
+    openStill(clientSignIn($this->user))->assertSee('Continue to Notes')->click('Report this app')->assertPathIs('/report')
+        ->assertSee('Report a problem')->assertPresent('a[href="mailto:help@aether.example"]')->assertNoSmoke()
+        ->back()->assertSee('Continue to Notes')->press('Allow')->assertPathIs('/privacy')->assertQueryStringHas('code');
 });
 
 it('explains a refused app sign-in', function (): void {

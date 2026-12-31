@@ -2,6 +2,7 @@
 
 namespace App\Actions\Admin;
 
+use App\Enums\OAuthAppType;
 use App\Models\OAuthClient;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -11,7 +12,7 @@ use Illuminate\Support\Str;
 class ListApplications
 {
     /**
-     * @param  array{search?: string|null, status?: string|null, type?: string|null}  $filters
+     * @param  array{search?: string|null, status?: string|null, type?: string|null, verification?: string|null}  $filters
      * @return LengthAwarePaginator<int, OAuthClient>
      */
     public function handle(array $filters = []): LengthAwarePaginator
@@ -40,6 +41,12 @@ class ListApplications
         }
         if (! empty($filters['type'])) {
             $query->where('app_type', $filters['type']);
+        }
+
+        if (! empty($filters['verification'])) {
+            // Only apps that can be verified: deleted and machine apps are never waiting for a check.
+            $query->where('revoked', false)->where('app_type', '!=', OAuthAppType::Machine);
+            $filters['verification'] === 'verified' ? $query->whereNotNull('verified_at') : $query->whereNull('verified_at');
         }
 
         return $query->with('owner:id,name')->orderBy('id')->paginate(15)->appends(array_filter($filters, fn (?string $value): bool => $value !== null && $value !== ''));

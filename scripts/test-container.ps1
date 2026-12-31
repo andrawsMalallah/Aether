@@ -138,6 +138,8 @@ $logs = Get-DockerOutput logs "$runName-web"
 if ($logs.Contains('CONTAINER_SENSITIVE_CANARY')) { throw 'Sensitive marker found in container logs.' }
 # PostgreSQL outage must affect readiness without taking liveness down.
 Invoke-Docker stop --timeout 10 "$runName-db"
+# Aether gives its last readiness answer for ten seconds.
+Start-Sleep -Seconds 11
 $probeTimer = [Diagnostics.Stopwatch]::StartNew()
 try { Invoke-WebRequest "$url/ready" -UseBasicParsing -TimeoutSec 5 | Out-Null; throw 'Readiness accepted database outage.' }
 catch [System.Net.WebException] {
@@ -148,7 +150,7 @@ catch [System.Net.WebException] {
 if ($probeTimer.Elapsed.TotalSeconds -ge 5) { throw 'Readiness exceeded the platform health budget.' }
 if ((Invoke-WebRequest "$url/up" -UseBasicParsing -TimeoutSec 4).StatusCode -ne 200) { throw 'Liveness depended on PostgreSQL.' }
 Invoke-Docker start "$runName-db"
-Start-Sleep -Seconds 3
+Start-Sleep -Seconds 11
 $response = Invoke-WebRequest "$url/ready" -UseBasicParsing -TimeoutSec 4
 if ($response.StatusCode -ne 200) { throw 'Readiness did not recover.' }
 # Simulate the platform's worker restart policy after a lost DB connection.

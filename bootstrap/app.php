@@ -2,6 +2,7 @@
 
 use App\Exceptions\Handler;
 use App\Http\Controllers\ReadinessController;
+use App\Http\Controllers\SecurityContactController;
 use App\Http\Middleware\AssignRequestId;
 use App\Http\Middleware\HandleBrowserAppCors;
 use App\Http\Middleware\HandleInertiaRequests;
@@ -27,6 +28,7 @@ $application = Application::configure(basePath: dirname(__DIR__))
             Route::group([], base_path('routes/oauth.php'));
             // Public operational probe: no session, user/resource data or authentication dependency.
             Route::get('/ready', ReadinessController::class)->name('readiness');
+            Route::get('/.well-known/security.txt', SecurityContactController::class)->name('security-contact');
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {

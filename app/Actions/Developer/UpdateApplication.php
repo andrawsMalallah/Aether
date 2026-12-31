@@ -23,6 +23,7 @@ class UpdateApplication
     private const SETTINGS = [
         'name' => 'name', 'homepage_url' => 'homepage', 'redirect_uris' => 'return addresses',
         'allowed_scopes' => 'permissions', 'logo_path' => 'logo', 'first_party' => 'first-party mark',
+        'verified_at' => 'verification',
     ];
 
     /** @param array{name: string, homepage_url?: string|null, redirect_uris?: list<string>, scopes?: list<string>, logo?: UploadedFile|null} $data */
@@ -57,6 +58,11 @@ class UpdateApplication
                 // The weekly cleanup removes the previous logo; until then only the current one is served.
                 $client->logo_path = $logoPath;
             }
+            // The administrator vouched for exactly these three.
+            $verificationLost = $client->verified() && $client->isDirty(['name', 'logo_path', 'redirect_uris']);
+            if ($verificationLost) {
+                $client->verified_at = null;
+            }
             if ($client->isDirty()) {
                 // Already-issued codes otherwise retain their original redirect until expiry.
                 if ($addressesChanged) {
@@ -68,6 +74,7 @@ class UpdateApplication
                 AuditLog::create(['user_id' => auth()->id(), 'client_id' => $client->id, 'event' => OAuthAuditEvent::ClientUpdated, 'details' => $details]);
                 $changes = [
                     ...($addressesChanged ? [ApplicationChange::ReturnAddressesChanged] : []),
+                    ...($verificationLost ? [ApplicationChange::VerificationLost] : []),
                     ...($firstPartyLost ? [ApplicationChange::FirstPartyLost] : []),
                 ];
                 $owner = $changes === [] ? null : User::find($client->owner_id);

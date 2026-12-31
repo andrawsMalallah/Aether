@@ -17,10 +17,11 @@ class ApplicationCredentialsController extends Controller
 {
     public function store(RegenerateApplicationSecretRequest $request, OAuthClient $application, RegenerateApplicationSecret $action): RedirectResponse
     {
-        $client = $action->handle($application);
+        $leaked = $request->boolean('leaked');
+        $client = $action->handle($application, stopOldSecret: $leaked);
         $request->session()->put('developer.credentials.'.$client->id, Crypt::encryptString($client->plainSecret));
 
-        return to_route('developer.apps.show', $client)->with('status', 'Your new secret is ready. The old one no longer works.')
+        return to_route('developer.apps.show', $client)->with('status', $leaked ? 'Your new secret is ready. The old one no longer works.' : 'Your new secret is ready. The old one works for 24 more hours.')
             ->header('Cache-Control', 'no-store, private');
     }
 

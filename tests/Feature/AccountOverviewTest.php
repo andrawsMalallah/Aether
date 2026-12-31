@@ -15,7 +15,7 @@ beforeEach(function (): void {
 function overviewConsentFixture(User $user): string
 {
     $client = oauthClientFixture();
-    $client->forceFill(['name' => 'Approved app for account '.$user->id])->save();
+    $client->forceFill(['name' => 'Approved app for account '.$user->id, 'verified_at' => now()])->save();
     Consent::create(['user_id' => $user->id, 'client_id' => $client->id, 'scopes' => ['openid'], 'granted_at' => now()]);
 
     return $client->name;

@@ -44,7 +44,7 @@ const callbackHelp = computed(() => [
     <PagePanel id="details" title="About your app">
         <p v-if="application" class="muted">{{ application.type }}. This type cannot be changed.</p>
         <SelectField v-else-if="!machine" v-model="form.app_type" name="app_type" label="What kind of app is it?" placeholder="Choose a type" :options="applicationTypes" :help="chosenTypeHelp" :error="form.errors.app_type" />
-        <TextField v-model="form.name" name="name" label="App name" required maxlength="255" :help="machine ? null : 'People see this name when they sign in.'" :error="form.errors.name" />
+        <TextField v-model="form.name" name="name" label="App name" required maxlength="255" :help="machine ? null : 'People see this name once Aether has checked your app. Until then they see its web address.'" :error="form.errors.name" />
         <TextField v-model="form.homepage_url" name="homepage_url" label="Homepage (optional)" type="url" maxlength="255" help="Starts with https://" :error="form.errors.homepage_url" />
         <AddressList v-if="!machine" v-model="form.redirect_urls" :errors="form.errors" :help="callbackHelp" />
     </PagePanel>

@@ -4,6 +4,9 @@ use App\Services\Deployment\DatabaseReadiness;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 
+// The answer is kept in a file, which test processes running side by side would share.
+beforeEach(fn () => config(['cache.stores.file' => ['driver' => 'array']]));
+
 it('returns fixed public readiness responses with browser protection and no session', function (bool $ready): void {
     $this->mock(DatabaseReadiness::class)->shouldReceive('ready')->once()->andReturn($ready);
     $this->get('/ready')->assertStatus($ready ? 200 : 503)

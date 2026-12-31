@@ -1,6 +1,6 @@
 <script setup>
 import { ref } from 'vue';
-import { router } from '@inertiajs/vue3';
+import { Link, router } from '@inertiajs/vue3';
 import AuthLayout from '../../layouts/AuthLayout.vue';
 import ApplicationLogo from '../../components/ApplicationLogo.vue';
 import BaseButton from '../../components/BaseButton.vue';
@@ -35,6 +35,8 @@ function send(choice) {
 <template>
     <AuthLayout :title="`Continue to ${application.name}`" description="Choose whether to share your details with this app.">
         <ApplicationLogo :name="application.name" :url="application.logo_url" />
+        <!-- Only a checked app shows its own name, and the address says whose it is. Otherwise the address is the name. -->
+        <p v-if="application.verified" class="breakable">{{ application.address }}</p>
         <p class="muted breakable">Signed in as {{ email }}</p>
         <h2 class="breakable">{{ application.name }} wants to:</h2>
         <ul class="scopes">
@@ -47,5 +49,6 @@ function send(choice) {
         <form class="consent-deny" @submit.prevent="send('deny')">
             <BaseButton variant="secondary" class="button--full" :processing="answer === 'deny'">Deny</BaseButton>
         </form>
+        <p>Something wrong? <Link :href="route('report')">Report this app</Link></p>
     </AuthLayout>
 </template>

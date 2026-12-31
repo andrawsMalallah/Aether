@@ -17,6 +17,10 @@ const props = defineProps({
     canRevokeTokens: Boolean,
     canRestore: Boolean,
     canApproveMachine: Boolean,
+    canVerify: Boolean,
+    canRemoveVerification: Boolean,
+    // Sent back when verifying, so the server can tell whether the app changed in the meantime.
+    publicDetailsHash: { type: String, required: true },
     canTurnOnApi: Boolean,
     canTurnOffApi: Boolean,
     canAddFirstParty: Boolean,
@@ -62,6 +66,18 @@ const applicationRoute = (name) => route(name, { application: props.application.
                 <li v-for="(label, scope) in application.scopes" :key="scope">{{ scope }} · {{ label }}</li>
                 <li v-if="Object.keys(application.scopes).length === 0">No permissions.</li>
             </ul>
+        </PagePanel>
+
+        <PagePanel v-if="canVerify || canRemoveVerification" title="Verification">
+            <template #aside><StatusBadge :status="application.verified ? 'Verified' : 'Unverified'" /></template>
+            <p class="muted breakable">{{ application.verified ? 'People see the name and logo of this app when they sign in.' : `People see ${application.address} instead of the name and logo until you verify this app.` }}</p>
+            <ConfirmDialog v-if="canVerify" :action="applicationRoute('admin.apps.verify')" :data="{ seen: publicDetailsHash }" :title="`Verify ${application.name}?`" :phrase="application.name" button="Verify" variant="primary">
+                <p class="breakable">Check that the name and logo belong to the people behind {{ application.address }}, and look at every callback URL.</p>
+                <p>If the name, logo or a callback URL changes later, the app has to be verified again. Aether emails the owner.</p>
+            </ConfirmDialog>
+            <ConfirmDialog v-else :action="applicationRoute('admin.apps.verification.remove')" :title="`Remove the verification of ${application.name}?`" button="Remove verification">
+                <p class="breakable">The app keeps working, but people see {{ application.address }} instead of its name and logo. Aether emails the owner.</p>
+            </ConfirmDialog>
         </PagePanel>
 
         <PagePanel v-if="canTurnOnApi || canTurnOffApi" title="API for machine apps">

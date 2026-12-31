@@ -117,6 +117,7 @@ it('rejects malformed protocol input without reflecting or flashing it', functio
 });
 
 it('rate limits introspection separately from issuance', function (): void {
+    config(['oauth.requests_per_minute' => 60]);
     $resource = introspectionResource(introspectionMachine());
     for ($attempt = 0; $attempt < 60; $attempt++) {
         $this->postJson('/oauth/introspect', introspectionCredentials($resource, 'invalid'))->assertOk();

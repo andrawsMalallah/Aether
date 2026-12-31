@@ -13,7 +13,7 @@ class AccountExportConsentResource extends JsonResource
     public function toArray(Request $request): array
     {
         return [
-            'application_id' => $this->client_id, 'application_name' => $this->client?->name,
+            'application_id' => $this->client_id, 'application_name' => $this->client?->publicName(),
             'scopes' => $this->scopes,
             'granted_at' => $this->granted_at->utc()->toIso8601String(),
             'revoked_at' => $this->revoked_at?->utc()->toIso8601String(),

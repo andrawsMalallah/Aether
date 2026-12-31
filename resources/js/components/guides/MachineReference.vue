@@ -10,6 +10,6 @@ import FactItem from '../FactItem.vue';
         <FactItem label="Call the API">Send <code>Authorization: Bearer YOUR_ACCESS_TOKEN</code> over HTTPS.</FactItem>
         <FactItem label="When it expires">Ask for a new token. There is no refresh token or ID token, because nobody signs in.</FactItem>
         <FactItem label="Revoke a token">POST a form to the revoke address with <code>client_id</code>, <code>client_secret</code> and <code>token</code>.</FactItem>
-        <FactItem label="Later changes">A new secret, suspension or deletion ends all current tokens right away.</FactItem>
+        <FactItem label="Later changes">After a new secret, the old one works for 24 hours, unless you stop it at once. Suspension, deletion and stopping a secret end all current tokens right away.</FactItem>
     </dl>
 </template>

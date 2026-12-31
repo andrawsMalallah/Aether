@@ -8,6 +8,7 @@ use App\Http\Requests\Admin\ListUsersRequest;
 use App\Http\Resources\AdminUserResource;
 use App\Http\Resources\DeveloperApplicationResource;
 use App\Models\OAuthClient;
+use App\Models\Setting;
 use App\Models\User;
 use App\Services\PrivateStorage;
 use Illuminate\Support\Facades\Gate;
@@ -28,7 +29,7 @@ class UserController extends Controller
             'canRestore' => Gate::allows('restore', $user),
         ]);
 
-        return Inertia::render('admin/users/Index', compact('users', 'filters'));
+        return Inertia::render('admin/users/Index', [...compact('users', 'filters'), 'registrationOpen' => Setting::registrationOpen()]);
     }
 
     public function show(ListUsersRequest $request, User $user): Response

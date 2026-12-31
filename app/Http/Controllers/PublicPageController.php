@@ -33,4 +33,12 @@ class PublicPageController extends Controller
             'summary' => 'What Aether stores about your account and how it is used.',
         ]);
     }
+
+    public function report(): Response
+    {
+        return Inertia::render('legal/Report')->withViewData([
+            'title' => 'Report a problem',
+            'summary' => 'How to report an app that looks wrong, or a security problem in Aether.',
+        ]);
+    }
 }

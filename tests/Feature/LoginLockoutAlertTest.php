@@ -68,13 +68,13 @@ it('queues the same encrypted work on known and unknown account lockouts without
     }
 })->with([true, false]);
 
-it('bounds repeated rejected requests before account lookup and preserves each audit event', function (): void {
+it('bounds repeated rejected requests before account lookup and records them once a minute', function (): void {
     passwordLockout($this, $this->owner->email);
     for ($attempt = 0; $attempt < 3; $attempt++) {
         $this->postJson('/login', ['email' => $this->owner->email, 'password' => 'private-attempt'])->assertTooManyRequests();
     }
     Queue::assertPushed(PrepareLoginLockoutAlert::class, 1);
-    expect(AuditLog::where('event', OAuthAuditEvent::LoginLockedOut)->count())->toBe(4);
+    expect(AuditLog::where('event', OAuthAuditEvent::LoginLockedOut)->count())->toBe(1);
     $this->travel(61)->seconds();
     passwordLockout($this, $this->owner->email);
     Queue::assertPushed(PrepareLoginLockoutAlert::class, 2);
@@ -180,22 +180,24 @@ it('keeps the original 429 when asynchronous dispatch fails at transaction commi
     passwordLockout($this, $this->owner->email);
     $this->postJson('/login', ['email' => $this->owner->email, 'password' => 'private-attempt'])
         ->assertTooManyRequests()->assertHeader('Retry-After', '60');
-    expect(AuditLog::where('event', OAuthAuditEvent::LoginLockedOut)->count())->toBe(2);
+    expect(AuditLog::where('event', OAuthAuditEvent::LoginLockedOut)->count())->toBe(1);
 });
 
 it('keeps the throttle response when the alert cache fails', function (): void {
     for ($attempt = 0; $attempt < 5; $attempt++) {
         $this->postJson('/login', ['email' => $this->owner->email, 'password' => 'private-attempt'])->assertUnprocessable();
     }
-    Cache::shouldReceive('add')->once()->andThrow(new RuntimeException('Synthetic cache failure'));
+    // Once for the record and once for the alert.
+    Cache::shouldReceive('add')->twice()->andThrow(new RuntimeException('Synthetic cache failure'));
     $this->postJson('/login', ['email' => $this->owner->email, 'password' => 'private-attempt'])
         ->assertTooManyRequests()->assertHeader('Retry-After');
     Queue::assertNothingPushed();
+    expect(AuditLog::where('event', OAuthAuditEvent::LoginLockedOut)->count())->toBe(1);
 });
 
 it('preserves the response when queue failure cleanup also loses cache access', function (): void {
     Bus::shouldReceive('dispatch')->once()->andThrow(new RuntimeException('Synthetic queue failure'));
-    Cache::shouldReceive('add')->once()->andReturnTrue();
+    Cache::shouldReceive('add')->twice()->andReturnTrue();
     Cache::shouldReceive('forget')->once()->andThrow(new RuntimeException('Synthetic cache cleanup failure'));
     passwordLockout($this, $this->owner->email);
     Queue::assertNothingPushed();

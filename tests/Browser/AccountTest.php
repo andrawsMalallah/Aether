@@ -52,7 +52,7 @@ it('sets the photo to the right of the fields, and shows a chosen one before it 
 it('gives each connected app a card of its own', function (): void {
     foreach (['Notes', 'Calendar'] as $name) {
         $client = oauthClientFixture(User::factory()->create(), true);
-        $client->forceFill(['name' => $name])->save();
+        $client->forceFill(['name' => $name, 'verified_at' => now()])->save();
         Consent::create(['user_id' => $this->user->id, 'client_id' => $client->id, 'scopes' => ['openid'], 'granted_at' => now()]);
     }
 
@@ -80,7 +80,7 @@ it('describes every state of an export', function (): void {
 
 it('disconnects an app that is no longer available', function (): void {
     $client = oauthClientFixture($this->user);
-    $client->forceFill(['name' => 'Notes', 'revoked' => true])->save();
+    $client->forceFill(['name' => 'Notes', 'revoked' => true, 'verified_at' => now()])->save();
     $consent = Consent::create(['user_id' => $this->user->id, 'client_id' => $client->id, 'scopes' => ['openid'], 'granted_at' => now()]);
 
     $page = openStill('/security/connected-apps')->assertSee('Notes')

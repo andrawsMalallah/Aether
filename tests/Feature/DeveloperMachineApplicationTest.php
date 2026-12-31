@@ -142,7 +142,7 @@ it('issues only approved machine tokens and still requires resource specific per
     $this->postJson('/oauth/introspect', $request)->assertExactJson(['active' => false]);
 });
 
-it('requires confirmation and revokes machine tokens immediately on secret rotation', function (): void {
+it('requires confirmation and revokes machine tokens immediately when a leaked secret is replaced', function (): void {
     $owner = User::factory()->create(['is_developer' => true]);
     $this->actingAs($owner)->post(route('developer.apps.store'), machineRegistrationData());
     $client = OAuthClient::sole();
@@ -152,7 +152,7 @@ it('requires confirmation and revokes machine tokens immediately on secret rotat
     $this->post(route('developer.apps.secret.store', $client), ['confirm' => true])->assertRedirect(route('password.confirm'));
     $this->withSession(['auth.password_confirmed_at' => now()->timestamp]);
     $this->post(route('developer.apps.secret.store', $client))->assertSessionHasErrors('confirm');
-    $this->post(route('developer.apps.secret.store', $client), ['confirm' => true])->assertRedirect();
+    $this->post(route('developer.apps.secret.store', $client), ['confirm' => true, 'leaked' => true])->assertRedirect();
     $replacement = Crypt::decryptString(session('developer.credentials.'.$client->id));
     expect(Hash::check($replacement, $client->fresh()->secret))->toBeTrue()->and(oauthBearerWorks($tokens['access_token']))->toBeFalse();
     $this->postJson('/oauth/token', machineTokenData($client, $oldSecret))->assertStatus(401);

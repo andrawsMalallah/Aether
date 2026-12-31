@@ -28,4 +28,11 @@ class BridgeClientRepository extends ClientRepository
 
         return $entity;
     }
+
+    public function validateClient(string $clientIdentifier, ?string $clientSecret, ?string $grantType): bool
+    {
+        $client = $this->clients->findActive($clientIdentifier);
+
+        return $client instanceof OAuthClient && $clientSecret !== null && $clientSecret !== '' && $client->acceptsSecret($clientSecret);
+    }
 }

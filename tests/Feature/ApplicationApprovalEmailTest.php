@@ -21,6 +21,7 @@ beforeEach(function (): void {
     Notification::fake();
     $this->owner = User::factory()->create();
     $this->client = oauthClientFixture();
+    $this->client->forceFill(['verified_at' => now()])->save();
 });
 
 it('emails only the approving user with the requested permissions and UTC approval time', function (): void {

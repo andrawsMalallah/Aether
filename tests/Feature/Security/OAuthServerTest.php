@@ -127,7 +127,7 @@ it('asks and answers inside the app, and lets the browser itself open the applic
     $user = User::factory()->create();
     $parameters = oauthParameters($client = oauthClientFixture());
     $this->actingAs($user)->get(oauthAuthorizeUrl($parameters), inertiaHeaders())->assertOk()
-        ->assertJsonPath('component', 'oauth/Consent')->assertJsonPath('props.application.name', $client->name);
+        ->assertJsonPath('component', 'oauth/Consent')->assertJsonPath('props.application.name', 'client.example');
 
     $response = $this->call($method, '/oauth/authorize', ['auth_token' => session('authToken')], server: $this->transformHeadersToServerVars(inertiaHeaders()))
         ->assertStatus(409)->assertHeaderMissing('Location')->assertHeader('Cache-Control', 'no-store, private');
@@ -323,6 +323,7 @@ it('rejects malformed protocol inputs without flashing credentials or returning 
 });
 
 it('rate limits authorization token and revocation with separate limits', function (): void {
+    config(['oauth.requests_per_minute' => 60]);
     $client = oauthClientFixture();
     session()->start();
     $this->withCookie(config('session.cookie'), session()->getId());
@@ -384,7 +385,7 @@ it('serves a consent logo only to an eligible user and rejects active content', 
     $owner = User::factory()->create();
     $client = oauthClientFixture($owner);
     $path = UploadedFile::fake()->image('logo.png')->store('oauth-client-logos', 'local');
-    $client->forceFill(['status' => OAuthClientStatus::Testing, 'logo_path' => $path])->save();
+    $client->forceFill(['status' => OAuthClientStatus::Testing, 'logo_path' => $path, 'verified_at' => now()])->save();
     $this->actingAs($owner)->get(oauthAuthorizeUrl(oauthParameters($client)))->assertOk()
         ->assertInertia(fn (Assert $page) => $page->where('application.logo_url', route('passport.client.logo', $client)));
     $this->get('/oauth/clients/'.$client->getKey().'/logo')->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');

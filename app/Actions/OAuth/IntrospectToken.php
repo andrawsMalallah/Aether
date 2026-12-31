@@ -8,7 +8,6 @@ use App\Models\OAuthClient;
 use App\Services\OAuth\OidcMetadata;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Laravel\Passport\Passport;
 use League\OAuth2\Server\Exception\OAuthServerException;
@@ -26,7 +25,7 @@ class IntrospectToken
         $secret = $data['client_secret'] ?? $request->getPassword();
         $resource = is_string($clientId) && Str::isUuid($clientId) ? OAuthClient::query()->find($clientId) : null;
         if (! $resource || ! $resource->confidential() || ! is_string($secret)
-            || ! is_string($resource->secret) || ! Hash::check($secret, $resource->secret)) {
+            || ! $resource->acceptsSecret($secret)) {
             throw OAuthServerException::invalidClient((new PsrHttpFactory)->createRequest($request));
         }
         if (! Gate::allows('introspectToken', $resource)) {

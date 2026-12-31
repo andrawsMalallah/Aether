@@ -12,6 +12,7 @@ use App\Http\Controllers\Admin\ApplicationTokenRevocationController;
 use App\Http\Controllers\Admin\ApplicationTrustController;
 use App\Http\Controllers\Admin\AuditLogController;
 use App\Http\Controllers\Admin\MachineApprovalController;
+use App\Http\Controllers\Admin\RegistrationSwitchController;
 use App\Http\Controllers\Admin\UserAccessController;
 use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Auth\ConfirmPasswordController;
@@ -54,6 +55,12 @@ Route::middleware(['auth', 'verified', RequireAdministrator::class])
         });
     });
 
+Route::middleware(['auth', 'verified', RequireAdministrator::class, 'password.confirm', 'throttle:account-changes'])
+    ->prefix('admin/registration')->name('admin.registration.')->group(function (): void {
+        Route::post('/close', [RegistrationSwitchController::class, 'close'])->name('close');
+        Route::post('/open', [RegistrationSwitchController::class, 'open'])->name('open');
+    });
+
 Route::middleware(['auth', 'verified', RequireAdministrator::class])
     ->get('/admin/audit', [AuditLogController::class, 'index'])->name('admin.audit.index');
 
@@ -68,6 +75,8 @@ Route::middleware(['auth', 'verified', RequireAdministrator::class])
             Route::post('/{application}/approve-machine', [MachineApprovalController::class, 'store'])
                 ->middleware('throttle:account-changes')->name('machine.approve');
             Route::middleware('throttle:account-changes')->group(function (): void {
+                Route::post('/{application}/verify', [ApplicationTrustController::class, 'verify'])->name('verify');
+                Route::post('/{application}/remove-verification', [ApplicationTrustController::class, 'removeVerification'])->name('verification.remove');
                 Route::post('/{application}/turn-on-api', [ApplicationTrustController::class, 'turnOnApi'])->name('api.turn-on');
                 Route::post('/{application}/turn-off-api', [ApplicationTrustController::class, 'turnOffApi'])->name('api.turn-off');
                 Route::post('/{application}/add-first-party', [ApplicationTrustController::class, 'addFirstParty'])->name('first-party.add');
@@ -85,13 +94,14 @@ Route::middleware(['auth', 'verified', RequireAdministrator::class])
 Route::get('/', [PublicPageController::class, 'home'])->name('home');
 Route::get('/terms', [PublicPageController::class, 'terms'])->name('terms');
 Route::get('/privacy', [PublicPageController::class, 'privacy'])->name('privacy');
+Route::get('/report', [PublicPageController::class, 'report'])->name('report');
 
 Route::middleware('guest')->group(function (): void {
     Route::get('/two-factor-challenge', [TwoFactorAuthenticatedSessionController::class, 'create'])->middleware(RequireValidTwoFactorChallenge::class)->name('two-factor.login');
     Route::post('/two-factor-challenge', [TwoFactorAuthenticatedSessionController::class, 'store'])->middleware([RequireValidTwoFactorChallenge::class, 'throttle:two-factor'])->name('two-factor.login.store');
     Route::get('/login', [AuthenticatedSessionController::class, 'create'])->name('login');
     Route::post('/login', [AuthenticatedSessionController::class, 'store'])->middleware('throttle:login')->name('login.store');
-    Route::inertia('/register', 'auth/Register')->name('register');
+    Route::get('/register', [RegistrationController::class, 'create'])->name('register');
     Route::post('/register', [RegistrationController::class, 'store'])->middleware('throttle:registration')->name('register.store');
     Route::inertia('/forgot-password', 'auth/ForgotPassword')->name('password.request');
     Route::post('/forgot-password', [PasswordResetController::class, 'request'])->middleware('throttle:forgot-password')->name('password.email');

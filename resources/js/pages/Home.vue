@@ -58,6 +58,7 @@ const signedIn = computed(() => Boolean(page.props.auth?.user));
         <!-- Shorter names on small screens, so the footer fits on one line. -->
         <Link :href="route('terms')">Terms<span class="wide-only"> of service</span></Link>
         <Link :href="route('privacy')">Privacy<span class="wide-only"> policy</span></Link>
+        <Link class="wide-only" :href="route('report')">Report a problem</Link>
     </footer>
     <ToastRegion />
 </template>

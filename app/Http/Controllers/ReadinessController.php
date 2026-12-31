@@ -2,12 +2,12 @@
 
 namespace App\Http\Controllers;
 
-use App\Services\Deployment\DatabaseReadiness;
+use App\Services\Deployment\RecentReadiness;
 use Illuminate\Http\Response;
 
 class ReadinessController
 {
-    public function __invoke(DatabaseReadiness $readiness): Response
+    public function __invoke(RecentReadiness $readiness): Response
     {
         $ready = $readiness->ready();
 

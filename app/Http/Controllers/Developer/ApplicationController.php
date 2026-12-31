@@ -13,6 +13,7 @@ use App\Http\Resources\DeveloperApplicationResource;
 use App\Models\OAuthClient;
 use App\Models\User;
 use App\Services\OAuth\OidcMetadata;
+use App\Support\ApplicationLimit;
 use App\Support\IntegrationExamples;
 use App\Support\RecentPassword;
 use Illuminate\Http\RedirectResponse;
@@ -24,11 +25,11 @@ use Inertia\Response as InertiaResponse;
 
 class ApplicationController extends Controller
 {
-    public function create(): InertiaResponse
+    public function create(Request $request): InertiaResponse
     {
         Gate::authorize('create', OAuthClient::class);
 
-        return Inertia::render('developer/Create', ['scopes' => $this->identityScopes(), 'machine' => false]);
+        return Inertia::render('developer/Create', ['scopes' => $this->identityScopes(), 'machine' => false, 'appLimitReached' => $this->appLimitReached($request)]);
     }
 
     public function store(RegisterApplicationRequest $request, RegisterApplication $action): RedirectResponse
@@ -45,11 +46,11 @@ class ApplicationController extends Controller
             ->header('Cache-Control', 'no-store, private');
     }
 
-    public function createMachine(): InertiaResponse
+    public function createMachine(Request $request): InertiaResponse
     {
         Gate::authorize('create', OAuthClient::class);
 
-        return Inertia::render('developer/Create', ['scopes' => [], 'machine' => true]);
+        return Inertia::render('developer/Create', ['scopes' => [], 'machine' => true, 'appLimitReached' => $this->appLimitReached($request)]);
     }
 
     public function show(Request $request, OAuthClient $application, OidcMetadata $metadata): InertiaResponse
@@ -61,6 +62,7 @@ class ApplicationController extends Controller
             'application' => (new DeveloperApplicationDetailResource($application))->resolve($request),
             'canRegenerate' => Gate::allows('regenerateSecret', $application),
             'canPublish' => Gate::allows('publish', $application),
+            'oldSecretWorksUntil' => $application->previousSecretWorks() ? $application->previous_secret_expires_at?->toIso8601String() : null,
             'integration' => $managed ? array_intersect_key($metadata->discovery(), array_flip([
                 'issuer', 'token_endpoint', 'revocation_endpoint',
             ])) : null,
@@ -100,7 +102,15 @@ class ApplicationController extends Controller
             'canDelete' => Gate::allows('delete', $client),
         ]);
 
-        return Inertia::render('developer/Index', ['applications' => $applications]);
+        return Inertia::render('developer/Index', ['applications' => $applications, 'appLimitReached' => ApplicationLimit::reachedBy($user)]);
+    }
+
+    private function appLimitReached(Request $request): ?int
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        return ApplicationLimit::reachedBy($user);
     }
 
     /** @return array<string, string> the scopes an owner may choose, with their labels */

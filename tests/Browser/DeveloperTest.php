@@ -50,6 +50,8 @@ it('guides each application type with its own instructions and exact example cod
         'app_type' => $type, 'grant_types' => $machine ? ['client_credentials'] : ['authorization_code', 'refresh_token'],
         'redirect_uris' => $machine ? [] : ['https://your-app.example/auth/callback'],
         'allowed_scopes' => $machine ? ['stats:read'] : ['openid'],
+        // An unchecked app also shows a notice, which has its own test.
+        'verified_at' => $machine ? null : now(),
     ])->save();
 
     // Only Browser applications show a code example on the page.
@@ -130,6 +132,8 @@ it('gives a prompt to hand to an AI agent', function (OAuthAppType $type, array 
         'app_type' => $type, 'grant_types' => $machine ? ['client_credentials'] : ['authorization_code', 'refresh_token'],
         'redirect_uris' => $machine ? [] : ['https://your-app.example/auth/callback'],
         'allowed_scopes' => $machine ? ['stats:read'] : ['openid'],
+        // An unchecked app also shows a notice, which has its own test.
+        'verified_at' => $machine ? null : now(),
     ])->save();
 
     $page = openStill(route('developer.apps.show', $client))->click('#tab-ai')->assertPresent('[aria-label="Copy prompt"]')
@@ -245,15 +249,42 @@ it('says what happens before a secret is replaced or an app is deleted', functio
     $client = oauthClientFixture($this->owner, true);
     $client->forceFill(['app_type' => $type, 'grant_types' => $type === OAuthAppType::Machine ? ['client_credentials'] : ['authorization_code', 'refresh_token']])->save();
 
-    openStill(route('developer.apps.show', $client))->press('Get a new secret')->assertSee($secretEffect)
+    openStill(route('developer.apps.show', $client))->press('Get a new secret')->assertSee('The old secret keeps working for 24 hours')->assertDontSee($secretEffect)
+        ->check('leaked')->assertSee($secretEffect)->assertDontSee('The old secret keeps working for 24 hours')
         ->type('confirm', 'Test application')->click('.dialog [type=submit]')->assertSee('Your new secret is ready.')->assertPresent('#client-secret')->assertNoSmoke();
     openStill('/developer/apps')->click('[aria-label="Delete Test application"]')->assertSee($deleteEffect)->assertSee('Aether keeps its record and history for administrators.')
         ->type('confirm', 'Test application')->click('.dialog [type=submit]')->assertSee('No apps yet')->assertNoSmoke();
     expect($client->fresh()->revoked)->toBeTrue();
 })->with([
-    'app' => [OAuthAppType::Web, 'nobody can sign in to your app until you give it the new one', 'Nobody can sign in through this app again.'],
+    'app' => [OAuthAppType::Web, 'Nobody can sign in to your app until you give it the new one.', 'Nobody can sign in through this app again.'],
     'service' => [OAuthAppType::Machine, 'Your service cannot get a new token until you give it the new secret.', 'Your service can never get a token again'],
 ]);
+
+it('shows until when the old secret works after a normal change', function (): void {
+    $this->withSession(['auth.password_confirmed_at' => now()->timestamp]);
+    $client = oauthClientFixture($this->owner, true);
+
+    openStill(route('developer.apps.show', $client))->assertDontSee('The old secret works until')->press('Get a new secret')
+        ->type('confirm', 'Test application')->click('.dialog [type=submit]')->assertPresent('#client-secret')->assertSee('The old secret works until')->assertNoSmoke();
+    expect($client->fresh()->acceptsSecret($client->plainSecret))->toBeTrue();
+});
+
+it('tells a developer what people see until the app is checked', function (): void {
+    $client = oauthClientFixture($this->owner, true);
+
+    $page = openStill(route('developer.apps.show', $client))->assertSee('people see client.example instead of its name and logo');
+    $client->forceFill(['verified_at' => now()])->save();
+    $page->navigate(route('developer.apps.show', $client))->assertDontSee('instead of its name and logo')->assertSee('Verified')
+        ->navigate(route('developer.apps.edit', $client))->assertSee('has to be checked again')->assertNoSmoke();
+});
+
+it('says when nobody can register another app', function (): void {
+    config(['oauth.apps_per_person' => 1]);
+    oauthClientFixture($this->owner, true);
+
+    openStill('/developer/apps')->assertSee('You have 1 app, the most you can have.')->assertDontSee('Register an app')
+        ->navigate(route('developer.apps.create'))->assertSee('Delete one you no longer use first.')->assertMissing('#name')->assertNoSmoke();
+});
 
 it('saves changed settings', function (): void {
     $client = oauthClientFixture($this->owner, true);

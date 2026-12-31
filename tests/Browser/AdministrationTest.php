@@ -69,6 +69,19 @@ it('approves a machine application with the chosen access only', function (): vo
         ->and($resource->fresh()->introspection_client_ids)->toBe([$machine->id]);
 });
 
+it('verifies an app and shows people its name from then on', function (): void {
+    $client = oauthClientFixture(User::factory()->create(['is_developer' => true]), true);
+    $client->forceFill(['name' => 'Cool Notes'])->save();
+    $allowPage = oauthAuthorizeUrl(oauthParameters($client, 'openid email'));
+
+    openStill($allowPage)->assertSee('Continue to client.example')->assertDontSee('Cool Notes')->assertNoSmoke();
+    openStill('/admin/apps')->select('verification', 'unverified')->press('Apply filters')->assertSee('Cool Notes');
+    openStill(route('admin.apps.show', $client))->press('Verify')->assertSee('belong to the people behind client.example')
+        ->type('confirm', 'Cool Notes')->click('.dialog [type=submit]')->assertSee('App verified.')->assertSee('Remove verification');
+    expect($client->fresh()->verified())->toBeTrue();
+    openStill($allowPage)->assertSee('Continue to Cool Notes')->assertSee('client.example')->assertNoSmoke();
+});
+
 it('turns an app into an API and back, and says who loses access', function (): void {
     $client = oauthClientFixture(User::factory()->create(['is_developer' => true]), true);
     $service = oauthClientFixture(confidential: true);
@@ -183,6 +196,18 @@ it('suspends and restores a person in a dialog, from the list and from their pag
     $page->click('[aria-label="View Sara Haddad"]')->assertSee('Cannot sign in')->press('Restore account')->click('.dialog [type=submit]')
         ->assertSee('Account restored.')->assertPathIs('/admin/users/'.$person->id)->assertSee('Force password reset')->assertNoSmoke();
     expect($person->fresh()->suspended_at)->toBeNull();
+});
+
+it('closes and opens sign-ups', function (): void {
+    $page = openStill('/admin/users')->assertDontSee('Nobody can create an account')->press('Close sign-ups')
+        ->assertSee('Everyone who already has an account can still sign in.')->click('.dialog [type=submit]')
+        ->assertSee('Sign-ups are closed.')->assertSee('Nobody can create an account')->assertPathIs('/admin/users');
+    auth()->logout();
+    openStill('/register')->assertSee('Sign-ups are closed')->assertMissing('#email')->assertSee('Sign in')->assertNoSmoke();
+
+    $this->actingAs($this->administrator)->withSession(['auth.password_confirmed_at' => now()->timestamp]);
+    openStill('/admin/users')->press('Open sign-ups')->click('.dialog [type=submit]')->assertSee('Sign-ups are open again.')
+        ->assertDontSee('Nobody can create an account')->assertNoSmoke();
 });
 
 it('makes a person an administrator, and shows it in the audit log', function (): void {

@@ -24,7 +24,7 @@ class ApplicationController extends Controller
     public function index(ListApplicationsRequest $request, ListApplications $action): Response
     {
         Gate::authorize('administerAny', OAuthClient::class);
-        $filters = $request->safe()->only(['search', 'status', 'type']);
+        $filters = $request->safe()->only(['search', 'status', 'type', 'verification']);
         $applications = $action->handle($filters);
         $applications->through(fn (OAuthClient $client): array => [
             ...(new DeveloperApplicationResource($client))->resolve($request),
@@ -47,6 +47,9 @@ class ApplicationController extends Controller
             'canRevokeTokens' => Gate::allows('revokeTokens', $application),
             'canRestore' => Gate::allows('restore', $application),
             'canApproveMachine' => Gate::allows('approveMachine', $application),
+            'canVerify' => Gate::allows('verify', $application),
+            'canRemoveVerification' => Gate::allows('removeVerification', $application),
+            'publicDetailsHash' => $application->publicDetailsHash(),
             'canTurnOnApi' => Gate::allows('turnOnApi', $application),
             'canTurnOffApi' => Gate::allows('turnOffApi', $application),
             'canAddFirstParty' => Gate::allows('addFirstParty', $application),

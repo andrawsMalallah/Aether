@@ -9,7 +9,11 @@ import PaginationNav from '../../components/PaginationNav.vue';
 import StatusBadge from '../../components/StatusBadge.vue';
 import { route } from '../../routes';
 
-defineProps({ applications: { type: Object, required: true } });
+defineProps({
+    applications: { type: Object, required: true },
+    // The highest number of apps, once this person has that many.
+    appLimitReached: { type: Number, default: null },
+});
 
 // The picture beside each type, by the words the server sends for it.
 const typeIcons = { 'Web app': 'globe', 'Browser app': 'window', 'Mobile app': 'phone', 'Machine client': 'server' };
@@ -41,11 +45,12 @@ const typeIcons = { 'Web app': 'globe', 'Browser app': 'window', 'Mobile app': '
                     </ConfirmDialog>
                 </div>
             </li>
-            <li class="app-card app-card--new">
+            <li v-if="appLimitReached === null" class="app-card app-card--new">
                 <AppIcon name="plus" />
                 <Link :href="route('developer.apps.create')" class="app-card__link">Register an app</Link>
             </li>
         </ul>
+        <p v-if="appLimitReached !== null" class="muted">You have {{ appLimitReached }} {{ appLimitReached === 1 ? 'app' : 'apps' }}, the most you can have. To register another one, delete one you no longer use first.</p>
         <PaginationNav v-if="applications.data.length > 0" :paginator="applications" label="Apps pagination" />
     </AppLayout>
 </template>

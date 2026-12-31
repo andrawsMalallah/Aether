@@ -25,6 +25,7 @@ class ListApplicationsRequest extends FormRequest
             'search' => ['nullable', 'string', 'max:255'],
             'status' => ['nullable', 'string', Rule::in([...array_column(OAuthClientStatus::cases(), 'value'), 'revoked'])],
             'type' => ['nullable', 'string', Rule::enum(OAuthAppType::class)],
+            'verification' => ['nullable', 'string', Rule::in(['verified', 'unverified'])],
             'page' => ['nullable', 'integer', 'min:1', 'max:2147483647'],
         ];
     }

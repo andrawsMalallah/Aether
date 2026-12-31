@@ -87,8 +87,11 @@ class OAuthServiceProvider extends ServiceProvider
         Passport::useAccessTokenEntity(OAuth\AccessToken::class);
         Passport::authorizationView(fn (array $parameters): Response => Inertia::render('oauth/Consent', [
             'application' => [
-                'name' => $parameters['client']->name,
-                'logo_url' => $parameters['client']->logo_path ? route('passport.client.logo', $parameters['client']) : null,
+                'name' => $parameters['client']->publicName($parameters['request']->query('redirect_uri')),
+                'logo_url' => $parameters['client']->verified() && $parameters['client']->logo_path ? route('passport.client.logo', $parameters['client']) : null,
+                // Where this person is sent next. Passport has already matched it with the addresses of the app.
+                'address' => $parameters['client']->webAddress($parameters['request']->query('redirect_uri')),
+                'verified' => $parameters['client']->verified(),
             ],
             'email' => $parameters['user']->email,
             'permissions' => array_column($parameters['scopes'], 'description'),
@@ -103,10 +106,19 @@ class OAuthServiceProvider extends ServiceProvider
         foreach (['oauth-token', 'oauth-revoke', 'oauth-introspect'] as $limiter) {
             RateLimiter::for($limiter, function (Request $request) use ($limiter): array {
                 $clientId = $request->input('client_id', $request->getUser());
+                // The client ID is public, so it never counts alone: a stranger could use up the limit of any app.
+                $sender = $request->ip();
+                $client = (is_string($clientId) ? $clientId : 'invalid').':'.$sender;
+                // A wrong secret or an unknown app gets 401. People can send an app made-up codes, and
+                // the app passes those on, so a 400 must not count here.
+                $refused = fn (Response $response): bool => $response->getStatusCode() === 401;
+                $requests = (int) config('oauth.requests_per_minute');
 
                 return [
-                    Limit::perMinute(60)->by($limiter.':client:'.(is_string($clientId) ? $clientId : 'invalid')),
-                    Limit::perMinute(120)->by($limiter.':ip:'.$request->ip()),
+                    Limit::perMinute(60)->by($limiter.':refused:client:'.$client)->after($refused),
+                    Limit::perMinute(120)->by($limiter.':refused:sender:'.$sender)->after($refused),
+                    Limit::perMinute($requests)->by($limiter.':client:'.$client),
+                    Limit::perMinute($requests * 2)->by($limiter.':sender:'.$sender),
                 ];
             });
         }

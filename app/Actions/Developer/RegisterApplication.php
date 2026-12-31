@@ -8,8 +8,10 @@ use App\Enums\OAuthClientStatus;
 use App\Models\AuditLog;
 use App\Models\OAuthClient;
 use App\Models\User;
+use App\Support\ApplicationLimit;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 use Laravel\Passport\ClientRepository;
 
 class RegisterApplication
@@ -24,6 +26,10 @@ class RegisterApplication
         return DB::transaction(function () use ($user, $data): OAuthClient {
             $user = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
             abort_unless($user->accountAvailable() && $user->hasVerifiedEmail() && $user->is_developer, 403);
+            // Counted under the lock on this person, so two forms sent at once cannot both take the last place.
+            if (($limit = ApplicationLimit::reachedBy($user)) !== null) {
+                throw ValidationException::withMessages(['name' => "You can have up to {$limit} apps. Delete one you no longer use first."]);
+            }
             $appType = OAuthAppType::from($data['app_type']);
             abort_unless(in_array($appType, [OAuthAppType::Web, OAuthAppType::Spa, OAuthAppType::Mobile, OAuthAppType::Machine], true), 403);
             /** @var OAuthClient $client */

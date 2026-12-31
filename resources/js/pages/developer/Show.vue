@@ -18,6 +18,8 @@ const props = defineProps({
     application: { type: Object, required: true },
     canRegenerate: Boolean,
     canPublish: Boolean,
+    // Null unless a normal secret change was made in the last day.
+    oldSecretWorksUntil: { type: String, default: null },
     // Null for applications that cannot be connected with a guide.
     integration: { type: Object, default: null },
     examples: { type: [Object, Array], required: true },
@@ -51,18 +53,22 @@ const tabs = computed(() => [
     <AppLayout :title="application.name">
         <template #media><ApplicationLogo :name="application.name" :url="application.logo_url" /></template>
         <template #subtitle>
-            <p class="muted text-with-status">{{ application.type }} <StatusBadge :status="application.status" /></p>
+            <p class="muted text-with-status">{{ application.type }} <StatusBadge :status="application.status" /> <StatusBadge v-if="application.verified" status="Verified" /></p>
         </template>
 
         <AlertBox v-if="application.status === 'Suspended'" tone="warning">
             This app is suspended, so {{ application.machine ? 'it cannot get tokens' : 'nobody can sign in through it' }}. You can still read its settings. For help, contact <OperatorContact />.
         </AlertBox>
 
+        <AlertBox v-else-if="!application.machine && !application.verified" class="breakable">
+            Aether has not checked this app yet. It works, but people see {{ application.address }} instead of its name and logo. To have it checked, contact <OperatorContact />.
+        </AlertBox>
+
         <BaseTabs :tabs="tabs" label="Parts of this page">
             <template #keys>
                 <PagePanel>
                     <div class="aligned-rows">
-                        <ConnectionDetails :application="application" :issuer="integration?.issuer" :can-regenerate="canRegenerate" />
+                        <ConnectionDetails :application="application" :issuer="integration?.issuer" :can-regenerate="canRegenerate" :old-secret-works-until="oldSecretWorksUntil" />
                     </div>
                     <p v-if="integration" class="muted">To connect your {{ application.machine ? 'service' : 'app' }}, open the Set up tab and follow the steps.</p>
                 </PagePanel>

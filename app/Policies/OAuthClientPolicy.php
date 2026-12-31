@@ -75,6 +75,17 @@ class OAuthClientPolicy
         return $this->administer($user, $client) && ! $client->revoked && $client->introspection_client_ids !== null;
     }
 
+    public function verify(User $user, OAuthClient $client): bool
+    {
+        // Nobody signs in to a machine app, so nobody but its owner and administrators sees its name.
+        return $this->administer($user, $client) && $client->available() && ! $client->verified() && $client->app_type !== OAuthAppType::Machine;
+    }
+
+    public function removeVerification(User $user, OAuthClient $client): bool
+    {
+        return $this->administer($user, $client) && ! $client->revoked && $client->verified();
+    }
+
     public function addFirstParty(User $user, OAuthClient $client): bool
     {
         return $this->administer($user, $client) && ! $client->first_party && $client->canBeFirstParty();
@@ -135,6 +146,6 @@ class OAuthClientPolicy
 
     public function viewLogo(User $user, OAuthClient $client): bool
     {
-        return $this->authorize($user, $client) || $this->view($user, $client) || $this->administer($user, $client);
+        return ($client->verified() && $this->authorize($user, $client)) || $this->view($user, $client) || $this->administer($user, $client);
     }
 }

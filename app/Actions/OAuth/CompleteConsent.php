@@ -42,7 +42,7 @@ class CompleteConsent
             AuditLog::query()->create(['user_id' => $user->getKey(), 'client_id' => $client->getKey(), 'event' => OAuthAuditEvent::ConsentGranted, 'details' => ['permissions' => $scopes]]);
 
             $permissions = array_map(fn (string $scope): string => config('oauth.scopes.'.$scope, $scope), $scopes);
-            $notification = new ApplicationApproved($client->name, $permissions, FriendlyDate::inUtc(now()));
+            $notification = new ApplicationApproved($client->publicName($authorization->getRedirectUri()), $permissions, FriendlyDate::inUtc(now()));
             // No email for rolled-back grants, denied requests or automatic saved consent.
             DB::afterCommit(fn () => $user->notify($notification));
 

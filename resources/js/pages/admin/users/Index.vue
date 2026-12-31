@@ -1,6 +1,7 @@
 <script setup>
 import { Link } from '@inertiajs/vue3';
 import AppLayout from '../../../layouts/AppLayout.vue';
+import AlertBox from '../../../components/AlertBox.vue';
 import AppIcon from '../../../components/AppIcon.vue';
 import ConfirmDialog from '../../../components/ConfirmDialog.vue';
 import DataTable from '../../../components/DataTable.vue';
@@ -14,7 +15,12 @@ import SuspendUserText from '../../../components/SuspendUserText.vue';
 import { initials } from '../../../utils/initials';
 import { route } from '../../../routes';
 
-defineProps({ users: { type: Object, required: true }, filters: { type: [Object, Array], required: true } });
+defineProps({
+    users: { type: Object, required: true },
+    filters: { type: [Object, Array], required: true },
+    // Whether people can create an account.
+    registrationOpen: { type: Boolean, required: true },
+});
 
 const roles = { admin: 'Administrator', developer: 'Developer', user: 'User (neither role)' };
 const verificationStates = { verified: 'Verified', unverified: 'Unverified', suspended: 'Suspended' };
@@ -22,6 +28,16 @@ const verificationStates = { verified: 'Verified', unverified: 'Unverified', sus
 
 <template>
     <AppLayout title="Users" description="Review accounts and their registered applications.">
+        <template #action>
+            <ConfirmDialog v-if="registrationOpen" :action="route('admin.registration.close')" title="Close sign-ups?" button="Close sign-ups" variant="secondary">
+                <p>Nobody can create a new account until you open sign-ups again. Everyone who already has an account can still sign in.</p>
+            </ConfirmDialog>
+            <ConfirmDialog v-else :action="route('admin.registration.open')" title="Open sign-ups?" button="Open sign-ups" variant="primary">
+                <p>Everyone can create an account again.</p>
+            </ConfirmDialog>
+        </template>
+
+        <AlertBox v-if="!registrationOpen" tone="warning">Sign-ups are closed. Nobody can create an account until you open them again.</AlertBox>
         <FilterPanel v-slot="{ form, errors }" :action="route('admin.users.index')" :filters="filters" :fields="['search', 'role', 'verification']">
             <TextField v-model="form.search" name="search" label="Search users" help="Part of a name or email address." maxlength="255" :error="errors.search" />
             <div class="field-row">

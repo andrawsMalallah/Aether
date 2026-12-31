@@ -15,7 +15,7 @@ class RegenerateApplicationSecretRequest extends FormRequest
     /** @return array<string, mixed> */
     public function rules(): array
     {
-        return ['confirm' => ['accepted']];
+        return ['confirm' => ['accepted'], 'leaked' => ['sometimes', 'boolean']];
     }
 
     protected function getRedirectUrl(): string

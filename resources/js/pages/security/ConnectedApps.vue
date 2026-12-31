@@ -1,4 +1,5 @@
 <script setup>
+import { Link } from '@inertiajs/vue3';
 import AppLayout from '../../layouts/AppLayout.vue';
 import AlertBox from '../../components/AlertBox.vue';
 import ApplicationLogo from '../../components/ApplicationLogo.vue';
@@ -15,7 +16,7 @@ defineProps({ applications: { type: Object, required: true } });
 
 <template>
     <AppLayout title="Connected apps" description="Apps you allowed to use your Aether account.">
-        <AlertBox v-if="applications.data.length > 0">Disconnecting stops an app from using your Aether account. You may stay signed in inside the app itself, so sign out there too.</AlertBox>
+        <AlertBox v-if="applications.data.length > 0">Disconnecting stops an app from using your Aether account. You may stay signed in inside the app itself, so sign out there too. If an app looks wrong, <Link :href="route('report')">report it</Link>.</AlertBox>
 
         <EmptyState v-if="applications.data.length === 0">No connected apps yet. Apps you allow when signing in appear here. Some trusted apps connect without asking and are not listed.</EmptyState>
         <ul v-else class="records records--cards">

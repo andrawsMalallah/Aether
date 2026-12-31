@@ -33,6 +33,13 @@ class UpdateApplicationRequest extends RegisterApplicationRequest
         return Gate::allows('update', $this->route('application'));
     }
 
+    protected function currentName(): ?string
+    {
+        $application = $this->route('application');
+
+        return $application instanceof OAuthClient ? $application->name : null;
+    }
+
     protected function isMachineApplication(): bool
     {
         $application = $this->route('application');

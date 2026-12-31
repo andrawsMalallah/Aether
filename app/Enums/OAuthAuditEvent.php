@@ -25,6 +25,8 @@ enum OAuthAuditEvent: string
     case UserSignedOut = 'user.signed_out';
     case AdministratorAdded = 'user.administrator_added';
     case AdministratorRemoved = 'user.administrator_removed';
+    case RegistrationClosed = 'registration.closed';
+    case RegistrationOpened = 'registration.opened';
     case EmailChangeRequested = 'email.change_requested';
     case EmailVerified = 'email.verified';
     case TokenIssued = 'token.issued';
@@ -36,6 +38,8 @@ enum OAuthAuditEvent: string
     case MachineApproved = 'client.machine_approved';
     case MachineApiTurnedOn = 'client.api_turned_on';
     case MachineApiTurnedOff = 'client.api_turned_off';
+    case ClientVerified = 'client.verified';
+    case ClientVerificationRemoved = 'client.verification_removed';
     case FirstPartyAdded = 'client.first_party_added';
     case FirstPartyRemoved = 'client.first_party_removed';
     case ClientSuspended = 'client.suspended';

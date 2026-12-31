@@ -18,7 +18,7 @@ class ListConnectedApps
         return Consent::query()->where('user_id', $user->id)->whereNull('revoked_at')
             ->select(['id', 'user_id', 'client_id', 'scopes', 'granted_at'])
             // The owner decides too whether an app works: see OAuthClient::usable().
-            ->with(['client:id,name,status,revoked,owner_type,owner_id', 'client.owner' => fn (MorphTo $owner) => $owner->select(['id', 'suspended_at'])])
+            ->with(['client:id,name,redirect_uris,verified_at,status,revoked,owner_type,owner_id', 'client.owner' => fn (MorphTo $owner) => $owner->select(['id', 'suspended_at'])])
             ->orderByDesc('granted_at')->orderByDesc('id')->paginate(12);
     }
 }

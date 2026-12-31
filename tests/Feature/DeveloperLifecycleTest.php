@@ -63,7 +63,7 @@ it('requires recent password confirmation and explicit confirmation for sensitiv
     expect($client->fresh()->secret)->toBe($oldHash)->and($client->fresh()->status)->toBe(OAuthClientStatus::Testing);
 });
 
-it('rotates the secret and immediately revokes all app credentials while preserving other apps', function (): void {
+it('rotates a leaked secret and immediately revokes all app credentials while preserving other apps', function (): void {
     $owner = User::factory()->create(['is_developer' => true]);
     $client = oauthClientFixture($owner, true);
     $otherClient = oauthClientFixture($owner, true);
@@ -72,7 +72,7 @@ it('rotates the secret and immediately revokes all app credentials while preserv
     $otherTokens = $this->postJson('/oauth/token', oauthExchange($otherClient, oauthCode($this, $owner, $otherClient)))->assertOk()->json();
     $pendingCode = oauthCode($this, $owner, $client);
     $this->withSession(['auth.password_confirmed_at' => now()->timestamp])
-        ->post(route('developer.apps.secret.store', $client), ['confirm' => true])->assertRedirect(route('developer.apps.show', $client));
+        ->post(route('developer.apps.secret.store', $client), ['confirm' => true, 'leaked' => true])->assertRedirect(route('developer.apps.show', $client));
     $newSecret = Crypt::decryptString(session('developer.credentials.'.$client->id));
     expect(Hash::check($oldSecret, $client->fresh()->secret))->toBeFalse()
         ->and(Hash::check($newSecret, $client->fresh()->secret))->toBeTrue()

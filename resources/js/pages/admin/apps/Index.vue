@@ -18,15 +18,17 @@ defineProps({ applications: { type: Object, required: true }, filters: { type: [
 
 const statuses = { testing: 'Testing', live: 'Live', suspended: 'Suspended', revoked: 'Revoked' };
 const applicationTypes = { web: 'Web', spa: 'SPA', mobile: 'Mobile', m2m: 'M2M' };
+const verifications = { unverified: 'Unverified', verified: 'Verified' };
 </script>
 
 <template>
     <AppLayout title="Administration" heading="Applications" description="Review registered applications and suspend access when needed.">
-        <FilterPanel v-slot="{ form, errors }" :action="route('admin.apps.index')" :filters="filters" :fields="['search', 'status', 'type']">
+        <FilterPanel v-slot="{ form, errors }" :action="route('admin.apps.index')" :filters="filters" :fields="['search', 'status', 'type', 'verification']">
             <TextField v-model="form.search" name="search" label="Search applications" help="Part of an application name or an exact client ID." maxlength="255" :error="errors.search" />
             <div class="field-row">
                 <SelectField v-model="form.status" name="status" label="Status" placeholder="All statuses" :options="statuses" :error="errors.status" />
                 <SelectField v-model="form.type" name="type" label="Application type" placeholder="All types" :options="applicationTypes" :error="errors.type" />
+                <SelectField v-model="form.verification" name="verification" label="Verification" placeholder="All" :options="verifications" :error="errors.verification" />
             </div>
         </FilterPanel>
 

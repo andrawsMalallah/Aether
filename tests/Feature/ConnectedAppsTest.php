@@ -27,7 +27,7 @@ function connectedAppConsent(User $user, OAuthClient $client, array $overrides =
 it('paginates only owned active saved approvals without credentials and escapes app names', function (): void {
     $user = User::factory()->create();
     $client = oauthClientFixture(null, true);
-    $client->forceFill(['name' => '<script>untrusted</script>'])->save();
+    $client->forceFill(['name' => '<script>untrusted</script>', 'verified_at' => now()])->save();
     connectedAppConsent($user, $client);
     $foreignClient = oauthClientFixture();
     $foreignClient->forceFill(['name' => 'Foreign approval'])->save();

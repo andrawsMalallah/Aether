@@ -4,14 +4,30 @@ namespace App\Http\Controllers\Admin;
 
 use App\Actions\Admin\ChangeFirstParty;
 use App\Actions\Admin\ChangeMachineApi;
+use App\Actions\Admin\ChangeVerification;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\ConfirmApplicationActionRequest;
+use App\Http\Requests\Admin\VerifyApplicationRequest;
 use App\Models\OAuthClient;
 use Illuminate\Http\RedirectResponse;
 
 /** What only an administrator can trust an app with. */
 class ApplicationTrustController extends Controller
 {
+    public function verify(VerifyApplicationRequest $request, OAuthClient $application, ChangeVerification $action): RedirectResponse
+    {
+        $action->verify($application, $request->string('seen')->toString());
+
+        return $this->back($application, 'App verified. People now see its name and logo.');
+    }
+
+    public function removeVerification(ConfirmApplicationActionRequest $request, OAuthClient $application, ChangeVerification $action): RedirectResponse
+    {
+        $action->remove($application);
+
+        return $this->back($application, 'Verification removed. People now see the web address of this app.');
+    }
+
     public function turnOnApi(ConfirmApplicationActionRequest $request, OAuthClient $application, ChangeMachineApi $action): RedirectResponse
     {
         $action->handle($application, true);
