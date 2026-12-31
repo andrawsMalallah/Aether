@@ -29,9 +29,10 @@ class SuspendApplication
             $this->revoke->forClient($client);
             AuditLog::create(['user_id' => auth()->id(), 'client_id' => $client->id, 'event' => OAuthAuditEvent::ClientSuspended,
                 'details' => $firstPartyLost ? ['removed' => ['first-party mark']] : null]);
-            if ($firstPartyLost) {
-                User::find($client->owner_id)?->notify(new ApplicationSecurityChanged(ApplicationChange::FirstPartySuspended, $client->id, $client->name, FriendlyDate::inUtc(now())));
-            }
+            User::find($client->owner_id)?->notify(new ApplicationSecurityChanged(
+                $firstPartyLost ? ApplicationChange::FirstPartySuspended : ApplicationChange::Suspended,
+                $client->id, $client->name, FriendlyDate::inUtc(now()),
+            ));
         });
     }
 }

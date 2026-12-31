@@ -2,16 +2,19 @@
 
 use App\Actions\Admin\RestoreApplication;
 use App\Actions\Admin\SuspendApplication;
+use App\Enums\ApplicationChange;
 use App\Enums\OAuthAppType;
 use App\Enums\OAuthAuditEvent;
 use App\Enums\OAuthClientStatus;
 use App\Models\AuditLog;
 use App\Models\User;
+use App\Notifications\ApplicationSecurityChanged;
 use App\Services\OAuth\RevokeCredentials;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Passport\ClientRepository;
 use Laravel\Passport\Passport;
@@ -132,6 +135,40 @@ it('restores to owner only testing without reviving credentials and allows expli
     $this->postJson('/oauth/token', ['grant_type' => 'refresh_token', 'client_id' => $client->id, 'client_secret' => $client->plainSecret, 'refresh_token' => $tokens['refresh_token']])->assertStatus(400);
     expect(oauthBearerWorks($tokens['access_token']))->toBeFalse();
 });
+
+it('emails the owner when an app is suspended and when it is restored', function (OAuthAppType $type): void {
+    Notification::fake();
+    $owner = User::factory()->create(['is_developer' => true]);
+    $client = oauthClientFixture($owner, in_array($type, [OAuthAppType::Web, OAuthAppType::Machine], true));
+    $client->forceFill(['name' => '[free](https://evil.example)', 'app_type' => $type])->save();
+    $this->actingAs(administratorFixture())->withSession(['auth.password_confirmed_at' => now()->timestamp]);
+    foreach (['suspend' => ApplicationChange::Suspended, 'restore' => ApplicationChange::Restored] as $action => $change) {
+        $this->post(route('admin.apps.'.$action, $client), ['confirm' => true])->assertRedirect();
+        Notification::assertSentTo($owner, ApplicationSecurityChanged::class, function (ApplicationSecurityChanged $notice) use ($change, $client, $owner): bool {
+            if ($notice->change !== $change) {
+                return false;
+            }
+            $mail = $notice->toMail($owner);
+            // An administrator did it, so the mail must not tell the owner to reset their password.
+            expect($mail->actionUrl)->toBe(route('developer.apps.show', $client))
+                ->and((string) $mail->render())->toContain('An administrator '.$change->value.' your app')->not->toContain('reset your Aether password')
+                ->not->toContain('href="https://evil.example');
+
+            return true;
+        });
+    }
+    Notification::assertSentToTimes($owner, ApplicationSecurityChanged::class, 2);
+})->with(OAuthAppType::cases());
+
+it('sends no email when suspending or restoring an app fails', function (string $action, OAuthClientStatus $status): void {
+    Notification::fake();
+    $client = oauthClientFixture(User::factory()->create(), true);
+    $client->forceFill(['status' => $status])->save();
+    $this->actingAs(administratorFixture());
+    $this->mock(RevokeCredentials::class)->shouldReceive('forClient')->andThrow(new RuntimeException('Cleanup failed.'));
+    expect(fn () => app($action)->handle($client))->toThrow(RuntimeException::class);
+    Notification::assertNothingSent();
+})->with([[SuspendApplication::class, OAuthClientStatus::Live], [RestoreApplication::class, OAuthClientStatus::Suspended]]);
 
 it('protects restoration with verified admin two factor recent password and explicit confirmation', function (): void {
     $owner = User::factory()->create(['is_developer' => true]);
