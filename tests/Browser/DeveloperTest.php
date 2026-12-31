@@ -320,3 +320,16 @@ it('opens the outside pages a guide links to in a new tab, so the guide stays op
         ->assertScript('[...document.querySelectorAll("#panel-setup a[href^=\'https://\'], #panel-advanced a[href^=\'https://\']")].filter((link) => link.target !== "_blank" || !link.relList.contains("noopener")).length', 0)
         ->assertNoSmoke();
 })->with([OAuthAppType::Web, OAuthAppType::Spa, OAuthAppType::Mobile]);
+
+it('asks for the password only when a return address changes, and keeps what was typed', function (): void {
+    $client = oauthClientFixture($this->owner, true);
+
+    openStill(route('developer.apps.edit', $client))->fill('name', 'Renamed app')->assertMissing('#current_password')
+        ->fill('redirect_urls', 'https://other.example/callback')->assertSee('Confirm the new return addresses')
+        ->fill('redirect_urls', $client->redirect_uris[0])->assertMissing('#current_password')
+        ->fill('redirect_urls', 'https://other.example/callback')->fill('current_password', 'wrong')->press('Save settings')
+        ->assertPresent('#current_password[aria-invalid="true"]')->assertValue('current_password', '')
+        ->assertValue('redirect_urls', 'https://other.example/callback')->assertValue('name', 'Renamed app')
+        ->fill('current_password', 'password')->press('Save settings')->assertPathIs('/developer/apps/'.$client->id)->assertNoSmoke();
+    expect($client->fresh()->redirect_uris)->toBe(['https://other.example/callback']);
+});

@@ -22,7 +22,7 @@ it('uploads replaces and preserves private generated logos for web and browser a
     $client = oauthClientFixture($owner, $confidential);
     $this->actingAs($owner)->get(route('developer.apps.edit', $client))->assertOk()
         ->assertInertia(fn (Assert $page) => $page->where('application.logo_url', null));
-    $this->put(route('developer.apps.update', $client), logoSettings(['logo' => UploadedFile::fake()->image('owner-file.png')]))->assertSessionHasNoErrors();
+    $this->withSession(['auth.password_confirmed_at' => now()->timestamp])->put(route('developer.apps.update', $client), logoSettings(['logo' => UploadedFile::fake()->image('owner-file.png')]))->assertSessionHasNoErrors();
     $original = $client->fresh()->logo_path;
     expect($original)->toStartWith('oauth-client-logos/')->not->toContain('owner-file');
     Storage::disk('local')->assertExists($original);
@@ -59,7 +59,7 @@ it('rejects unauthorized uploads and rechecks lifecycle before storing', functio
     $this->actingAs($owner);
     $stale = clone $client;
     $client->forceFill(['status' => OAuthClientStatus::Suspended])->save();
-    expect(fn () => app(UpdateApplication::class)->handle($stale, ['name' => 'Logo app', 'redirect_uris' => ['https://example.com/callback'], 'scopes' => ['openid'], 'logo' => UploadedFile::fake()->image('logo.png')]))->toThrow(AuthorizationException::class);
+    expect(fn () => app(UpdateApplication::class)->handle($stale, ['name' => 'Logo app', 'redirect_uris' => ['https://example.com/callback'], 'scopes' => ['openid'], 'logo' => UploadedFile::fake()->image('logo.png')], true))->toThrow(AuthorizationException::class);
     expect(Storage::disk('local')->allFiles())->toBe([]);
 });
 

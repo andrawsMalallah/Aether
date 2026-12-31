@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\User;
+use App\Services\Authentication\TwoFactorProof;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -17,6 +18,10 @@ class RequireAdministrator
         if (! $user->hasEnabledTwoFactorAuthentication()) {
             return to_route('account.security')->with('status', 'Turn on two-factor authentication to open administration.')
                 ->header('Cache-Control', 'private, no-store');
+        }
+        // Having it turned on is not enough: "Keep me signed in" opens a session without asking for a code.
+        if (! TwoFactorProof::exists($request->session(), $user)) {
+            return redirect()->guest(route('account.two-factor.check'))->header('Cache-Control', 'private, no-store');
         }
 
         $response = $next($request);

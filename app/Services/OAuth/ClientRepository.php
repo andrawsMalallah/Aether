@@ -32,6 +32,6 @@ class ClientRepository extends PassportClientRepository
         }
         $client = $query->find($id);
 
-        return $client?->available() ? $client : null;
+        return $client?->usable() ? $client : null;
     }
 }

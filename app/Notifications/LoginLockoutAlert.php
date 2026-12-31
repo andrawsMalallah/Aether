@@ -39,7 +39,7 @@ class LoginLockoutAlert extends Notification implements ShouldBeEncrypted, Shoul
         if (! $notifiable instanceof User || $this->occurredAt->isFuture() || $this->occurredAt->addMinutes(10)->isPast()) {
             return false;
         }
-        $current = User::query()->select(['id', 'email', 'email_verified_at', 'deletion_requested_at', 'anonymized_at'])->find($notifiable->id);
+        $current = User::query()->select(['id', 'email', 'email_verified_at', 'deletion_requested_at', 'anonymized_at', 'suspended_at'])->find($notifiable->id);
 
         return $current !== null && $current->accountAvailable() && $current->hasVerifiedEmail()
             && $current->email === $this->email && $notifiable->email === $this->email

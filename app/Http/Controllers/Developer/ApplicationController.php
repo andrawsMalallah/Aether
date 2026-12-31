@@ -14,6 +14,7 @@ use App\Models\OAuthClient;
 use App\Models\User;
 use App\Services\OAuth\OidcMetadata;
 use App\Support\IntegrationExamples;
+use App\Support\RecentPassword;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
@@ -76,12 +77,13 @@ class ApplicationController extends Controller
         return Inertia::render('developer/Edit', [
             'application' => (new DeveloperApplicationDetailResource($application))->resolve($request),
             'scopes' => $this->identityScopes(),
+            'passwordConfirmed' => RecentPassword::given($request),
         ]);
     }
 
     public function update(UpdateApplicationRequest $request, OAuthClient $application, UpdateApplication $action): RedirectResponse
     {
-        $action->handle($application, $request->validated());
+        $action->handle($application, $request->validated(), $request->passwordConfirmed());
 
         return to_route('developer.apps.show', $application)->with('status', 'Your app settings have been saved.');
     }

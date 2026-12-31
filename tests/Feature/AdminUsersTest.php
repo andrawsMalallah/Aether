@@ -72,7 +72,7 @@ it('escapes identity and app text and exposes only safe detail metadata', functi
             ->where('user.name', '<script>identity</script>')->where('twoFactorEnabled', true)
             ->has('applications.data', 1)->where('applications.data.0.id', $client->id)->where('applications.data.0.name', '<script>owned</script>'));
     assertPageLacks($response, 'unrelated-app-marker', $target->password, $target->two_factor_secret, 'private-marker');
-    expect(array_keys((new AdminUserResource($target))->resolve()))->toBe(['id', 'name', 'email', 'avatar_url', 'verified', 'roles', 'joined_at']);
+    expect(array_keys((new AdminUserResource($target))->resolve()))->toBe(['id', 'name', 'email', 'avatar_url', 'verified', 'suspended', 'roles', 'joined_at']);
     expect(Gate::forUser($this->admin)->allows('update', $target))->toBeFalse();
 });
 

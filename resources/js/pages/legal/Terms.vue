@@ -35,7 +35,7 @@ import { route } from '../../routes';
         <section class="panel stack">
             <h2>Availability and account closure</h2>
             <p>Features may change and the service may be interrupted while Aether is in development. Do not rely on it for production access or as the only way to recover access to another service.</p>
-            <p>Account deletion can be requested from your profile, subject to the checks and grace period shown there. Connected applications manage their own accounts and data separately.</p>
+            <p>You can request account deletion under <Link :href="route('account.export.index')">Your data</Link>, subject to the checks shown there. Your account closes at once. You can sign in and cancel within 30 days; after that we erase your account details, within 37 days of your request. Connected applications manage their own accounts and data separately.</p>
         </section>
 
         <section class="panel stack">

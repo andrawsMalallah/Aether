@@ -42,6 +42,7 @@ class ApplicationController extends Controller
 
         return Inertia::render('admin/apps/Show', [
             'application' => (new AdminApplicationResource($application))->resolve(),
+            'ownerSuspended' => $application->ownerSuspended(),
             'canSuspend' => Gate::allows('suspend', $application),
             'canRevokeTokens' => Gate::allows('revokeTokens', $application),
             'canRestore' => Gate::allows('restore', $application),

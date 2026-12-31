@@ -2,10 +2,14 @@
 
 namespace App\Actions\Developer;
 
+use App\Enums\ApplicationChange;
 use App\Enums\OAuthAuditEvent;
 use App\Models\AuditLog;
 use App\Models\OAuthClient;
+use App\Models\User;
+use App\Notifications\ApplicationSecurityChanged;
 use App\Services\OAuth\RevokeClientCredentials;
+use App\Support\FriendlyDate;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Laravel\Passport\ClientRepository;
@@ -22,6 +26,7 @@ class RegenerateApplicationSecret
             $this->clients->regenerateSecret($client);
             $this->revoke->handle($client);
             AuditLog::create(['user_id' => auth()->id(), 'client_id' => $client->id, 'event' => OAuthAuditEvent::ClientSecretRegenerated]);
+            User::find($client->owner_id)?->notify(new ApplicationSecurityChanged(ApplicationChange::SecretReplaced, $client->id, $client->name, FriendlyDate::inUtc(now())));
 
             return $client;
         });

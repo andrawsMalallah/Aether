@@ -41,6 +41,8 @@ class DeleteUnverifiedAccounts
         // An unverified account cannot have an app, an approval or an export. If one does, something
         // unusual happened to it, so it is left for a person to look at.
         return User::query()->whereNull('email_verified_at')->whereNull('deletion_requested_at')->whereNull('anonymized_at')
+            // Deleting a suspended account would let the same address register again.
+            ->whereNull('suspended_at')
             ->where('is_admin', false)->where('created_at', '<', now()->subDays(config('retention.unverified_account_days')))
             ->whereNotExists(fn (QueryBuilder $clients): QueryBuilder => $clients->from('oauth_clients')
                 ->where('owner_type', $user->getMorphClass())->whereColumn('oauth_clients.owner_id', 'users.id'))

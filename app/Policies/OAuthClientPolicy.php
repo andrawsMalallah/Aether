@@ -53,7 +53,7 @@ class OAuthClientPolicy
             return false;
         }
 
-        return User::query()->whereKey($client->owner_id)->where('is_developer', true)->whereNotNull('email_verified_at')->exists();
+        return User::query()->whereKey($client->owner_id)->where('is_developer', true)->whereNotNull('email_verified_at')->whereNull('suspended_at')->exists();
     }
 
     public function approveMachineResource(User $user, OAuthClient $resource): bool
@@ -96,7 +96,7 @@ class OAuthClientPolicy
 
     public function introspectToken(?User $user, OAuthClient $client): bool
     {
-        return $client->available() && $client->status === OAuthClientStatus::Live
+        return $client->usable() && $client->status === OAuthClientStatus::Live
             && $client->confidential() && $client->app_type === OAuthAppType::Web
             && ($client->introspection_client_ids ?? []) !== [];
     }

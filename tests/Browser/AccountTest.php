@@ -114,16 +114,26 @@ it('revokes another session but offers no such button for this one', function ()
     expect(DB::table('sessions')->where('id', 'another-session')->exists())->toBeFalse();
 });
 
-it('does not offer deletion to an administrator', function (): void {
+it('states the same waiting time wherever account deletion is described', function (): void {
+    openStill('/security/data')->assertSee('You get 30 days to change your mind.')->assertNoSmoke();
+    openStill('/security/delete-account')->assertSee('You have 30 days to change your mind: sign in')->assertNoSmoke();
+    openStill('/terms')->assertSee('cancel within 30 days')->assertSee('within 37 days')->assertNoSmoke();
+    openStill('/privacy')->assertSee('cancel within 30 days')->assertSee('within 37 days')->assertNoSmoke();
+});
+
+it('tells an administrator in a dialog that their account cannot be deleted', function (): void {
     $this->user->forceFill(['is_admin' => true])->save();
 
-    openStill('/security/delete-account')->assertSee('Administrators cannot delete their own account.')
-        ->assertMissing('.panel form')->assertDontSee('What happens next')->assertNoSmoke();
+    openStill('/security/data')->assertDontSee('Administrators cannot delete their own account.')
+        ->click('.panel--danger .button')->assertSeeIn('.dialog', 'Administrators cannot delete their own account.')
+        ->assertPathIs('/security/data')->assertCount('.dialog button', 1)
+        ->press('Close')->assertDontSee('Administrators cannot delete their own account.')
+        ->assertScript('document.activeElement.textContent.trim()', 'Delete account')->assertNoSmoke();
 });
 
 it('cancels a pending deletion after signing in', function (): void {
     config(['session.driver' => 'database', 'session.connection' => null, 'session.table' => 'sessions']);
-    $this->user->forceFill(['deletion_requested_at' => now(), 'deletion_due_at' => now()->addDays(14)])->save();
+    $this->user->forceFill(['deletion_requested_at' => now(), 'deletion_due_at' => now()->addDays(30)])->save();
     auth()->forgetGuards();
 
     openStill('/login')->fill('email', $this->user->email)->fill('password', 'password')->keys('password', 'Enter')

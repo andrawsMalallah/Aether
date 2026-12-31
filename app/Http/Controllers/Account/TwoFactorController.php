@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Account\TwoFactorSettingsRequest;
 use App\Http\Responses\FailedTwoFactorResponse;
 use App\Models\User;
+use App\Services\SignOutOtherSessions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -62,13 +63,17 @@ class TwoFactorController extends Controller
         return to_route('account.security')->with('status', 'Scan the QR code, then enter a code to finish setup.');
     }
 
-    public function confirm(TwoFactorSettingsRequest $request, ConfirmTwoFactorAuthentication $confirm): RedirectResponse
+    public function confirm(TwoFactorSettingsRequest $request, ConfirmTwoFactorAuthentication $confirm, SignOutOtherSessions $signOut): RedirectResponse
     {
         /** @var User $user */
         $user = $request->user();
         abort_if($user->hasEnabledTwoFactorAuthentication(), 409);
         try {
-            DB::transaction(fn () => $confirm($user, $request->validated('code')));
+            DB::transaction(function () use ($confirm, $signOut, $user, $request): void {
+                $confirm($user, $request->validated('code'));
+                // They began without a second step, which may be the reason to turn it on.
+                $signOut->handle($user, $request->session()->getId());
+            });
         } catch (ValidationException) {
             // Said in Aether's words, in the default error bag that the shared field components read.
             throw ValidationException::withMessages(['code' => FailedTwoFactorResponse::WRONG_CODE])->redirectTo(route('account.security'));
@@ -76,7 +81,7 @@ class TwoFactorController extends Controller
 
         $request->session()->put('show_recovery_codes', true);
 
-        return to_route('account.security')->with('status', 'Two-factor authentication is enabled. Save your recovery codes.');
+        return to_route('account.security')->with('status', 'Two-factor authentication is enabled and other sessions have been signed out. Save your recovery codes.');
     }
 
     public function regenerate(TwoFactorSettingsRequest $request, GenerateNewRecoveryCodes $generate): RedirectResponse

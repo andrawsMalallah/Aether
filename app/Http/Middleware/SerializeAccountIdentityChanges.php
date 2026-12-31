@@ -35,7 +35,9 @@ class SerializeAccountIdentityChanges
 
         return DB::transaction(function () use ($query, $request, $next): Response {
             $user = $query->lockForUpdate()->first();
-            if ($user !== null && ! $user->accountAvailable()) {
+            // A suspended person goes on to the sign-in itself, which tells them once the password is right.
+            $suspendedSignIn = $user?->suspended_at !== null && $request->routeIs('login.store', 'two-factor.login.store');
+            if ($user !== null && ! $user->accountAvailable() && ! $suspendedSignIn) {
                 // Only the normal complete password/2FA flow can establish cancellation access.
                 abort_unless($request->routeIs('login.store', 'two-factor.login.store') && $user->deletionCancellable(), 403);
                 if ($request->routeIs('two-factor.login.store')) {

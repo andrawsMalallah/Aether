@@ -3,15 +3,19 @@
 use App\Enums\OAuthAppType;
 use App\Enums\OAuthClientStatus;
 use App\Models\User;
+use App\Services\Authentication\TwoFactorProof;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 
 uses(RefreshDatabase::class);
 
 beforeEach(function (): void {
+    // Before signing in: ending someone's sessions needs this store, and a later change would lose this session.
+    config(['session.driver' => 'database', 'session.connection' => null]);
     $this->administrator = User::factory()->create(['is_admin' => true, 'two_factor_secret' => Crypt::encryptString('browser-only'), 'two_factor_confirmed_at' => now()]);
     $this->actingAs($this->administrator)->withSession(['auth.password_confirmed_at' => now()->timestamp]);
 });
@@ -71,7 +75,7 @@ it('names missing people and applications in the audit log', function (): void {
         ['event' => 'client.restored', 'user_id' => null, 'client_id' => '01a2b327-0b07-7337-a7c0-a9270e64ef1d', 'created_at' => now()],
     ]);
 
-    openStill('/admin/audit')->assertSee('historical.event')->assertSee('Unavailable user (ID 99999)')->assertSee('No application recorded')
+    openStill('/admin/audit')->assertSee('historical.event')->assertSee('Unavailable user (ID 99999)')->assertSee('No target recorded')
         ->assertSee('No user recorded')->assertSee('Unavailable application · 01a2b327-0b07-7337-a7c0-a9270e64ef1d')->assertNoSmoke();
 });
 
@@ -93,7 +97,7 @@ it('shows each list as a table of fifteen, stacked on a phone', function (string
 })->with([
     ['/admin/apps', ['#', 'Application', 'Type', 'Status', 'Actions']],
     ['/admin/users', ['#', 'Name', 'Role', 'Status', 'Actions']],
-    ['/admin/audit', ['#', 'Action', 'Time (UTC)', 'Actor', 'Application']],
+    ['/admin/audit', ['#', 'Action', 'Time (UTC)', 'Actor', 'Target']],
 ]);
 
 it('views, revokes and deletes an application from the icons in its row', function (): void {
@@ -124,10 +128,32 @@ it('shows each person with their photo and email, and views them from the row', 
     openStill('/admin/users')->resize(1280, 900)->assertCount('.table tbody th a', 0)
         ->assertScript("{$row}.querySelector('th img.avatar').naturalWidth", 64)
         ->assertScript("{$row}.querySelector('th .table__sub').textContent", 'sara@example.com')
-        ->assertPresent('[aria-label="Deactivate Sara Haddad: not set up yet"][aria-disabled="true"]')
-        ->hover('[aria-label="Deactivate Sara Haddad: not set up yet"]')
-        ->assertScript("getComputedStyle(document.querySelector('[aria-label=\"Deactivate Sara Haddad: not set up yet\"] .tooltip')).visibility", 'visible')
+        ->hover('[aria-label="Suspend Sara Haddad"]')
+        ->assertScript("getComputedStyle(document.querySelector('[aria-label=\"Suspend Sara Haddad\"] .tooltip')).visibility", 'visible')
         ->click('[aria-label="View Sara Haddad"]')->assertPathIs('/admin/users/'.$person->id)->assertNoSmoke();
+});
+
+it('suspends and restores a person in a dialog, from the list and from their page', function (): void {
+    Notification::fake();
+    $person = User::factory()->create(['name' => 'Sara Haddad']);
+
+    $page = openStill('/admin/users')->click('[aria-label="Suspend Sara Haddad"]')->assertDisabled('.dialog [type=submit]')
+        ->fill('confirm', 'Sara Haddad')->click('.dialog [type=submit]')->assertSee('Account suspended.')->assertPathIs('/admin/users')
+        ->assertVisible('[aria-label="Restore Sara Haddad"]');
+    expect($person->fresh()->suspended_at)->not->toBeNull();
+
+    $page->click('[aria-label="View Sara Haddad"]')->assertSee('Cannot sign in')->press('Restore account')->click('.dialog [type=submit]')
+        ->assertSee('Account restored.')->assertPathIs('/admin/users/'.$person->id)->assertSee('Force password reset')->assertNoSmoke();
+    expect($person->fresh()->suspended_at)->toBeNull();
+});
+
+it('makes a person an administrator, and shows it in the audit log', function (): void {
+    Notification::fake();
+    $person = User::factory()->create(['name' => 'Sara Haddad', 'two_factor_secret' => Crypt::encryptString('browser-only'), 'two_factor_confirmed_at' => now()]);
+
+    openStill('/admin/users/'.$person->id)->press('Make administrator')->fill('confirm', 'Sara Haddad')->click('.dialog [type=submit]')
+        ->assertSee('This person is now an administrator.')->assertSee('Remove administrator')->assertDontSee('Suspend account');
+    openStill('/admin/audit')->assertSee('user.administrator_added')->assertSee('Sara Haddad')->assertSee('127.0.0.1')->assertNoSmoke();
 });
 
 it('names the application of an audit entry without its client ID', function (): void {
@@ -136,4 +162,15 @@ it('names the application of an audit entry without its client ID', function ():
     DB::table('audit_logs')->insert(['event' => 'historical.event', 'user_id' => null, 'client_id' => $client->id, 'created_at' => now()]);
 
     openStill('/admin/audit')->assertSeeIn('.table tbody tr', 'Notes')->assertDontSee($client->id)->assertNoSmoke();
+});
+
+it('asks for a code before administration when the session began without one', function (): void {
+    $this->administrator->forceFill(['two_factor_recovery_codes' => Crypt::encrypt(json_encode(['first-recovery-code']))])->save();
+    $this->withSession([TwoFactorProof::SESSION_KEY => null]);
+
+    openStill('/admin/apps')->assertPathIs('/confirm-two-factor')->assertSee('Administration needs a code once per session.')
+        ->assertScript('document.activeElement.id', 'code')
+        ->press('Lost your phone? Use a recovery code')->assertScript('document.activeElement.id', 'recovery_code')
+        ->fill('recovery_code', 'wrong')->press('Verify')->assertPresent('#recovery_code[aria-invalid="true"]')->assertValue('recovery_code', '')
+        ->fill('recovery_code', 'first-recovery-code')->press('Verify')->assertPathIs('/admin/apps')->assertNoSmoke();
 });

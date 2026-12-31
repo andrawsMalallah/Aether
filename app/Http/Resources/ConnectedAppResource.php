@@ -20,7 +20,7 @@ class ConnectedAppResource extends JsonResource
         return [
             'id' => $this->id,
             'name' => $this->client->name,
-            'unavailable' => ! $this->client->available(),
+            'unavailable' => ! $this->client->usable(),
             'permissions' => $permissions,
             'granted_at' => $this->granted_at->toIso8601String(),
         ];

@@ -28,7 +28,7 @@ class AccessTokenRepository extends PassportAccessTokenRepository
             return true;
         }
         $client = OAuthClient::query()->find($token->client_id);
-        if (! $client?->available() || array_diff($token->scopes, $client->allowed_scopes ?? [])) {
+        if (! $client?->usable() || array_diff($token->scopes, $client->allowed_scopes ?? [])) {
             return true;
         }
 

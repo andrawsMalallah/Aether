@@ -91,7 +91,7 @@ watch(() => page.props, () => {
                 <BaseButton v-else type="button" variant="secondary" :processing="cancelSetupForm.processing" @click="cancelSetup">Cancel</BaseButton>
             </template>
             <template v-else>
-                <p class="muted">Add a second step to sign-in using an authenticator app on your phone.</p>
+                <p class="muted">Add a second step to sign-in using an authenticator app on your phone. Turning it on signs out your other sessions.</p>
                 <form @submit.prevent="enableForm.post(route('account.two-factor.enable'))">
                     <BaseButton :processing="enableForm.processing">Set up two-factor authentication</BaseButton>
                 </form>

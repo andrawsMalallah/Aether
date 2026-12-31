@@ -170,7 +170,7 @@ it('never removes an unverified account that something else depends on', functio
 
 it('erases an account whose waiting time has ended and leaves the others', function (): void {
     [$due, $waiting, $cancelled] = User::factory()->count(3)->create()->all();
-    $due->forceFill(['deletion_requested_at' => now()->subDays(14), 'deletion_due_at' => now()])->save();
+    $due->forceFill(['deletion_requested_at' => now()->subDays(30), 'deletion_due_at' => now()])->save();
     $waiting->forceFill(['deletion_requested_at' => now(), 'deletion_due_at' => now()->addSecond()])->save();
 
     $this->artisan('cleanup:run')->assertSuccessful();

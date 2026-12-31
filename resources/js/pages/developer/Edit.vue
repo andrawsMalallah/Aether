@@ -1,4 +1,5 @@
 <script setup>
+import { computed } from 'vue';
 import { useForm } from '@inertiajs/vue3';
 import AppLayout from '../../layouts/AppLayout.vue';
 import ApplicationFields from '../../components/ApplicationFields.vue';
@@ -7,10 +8,11 @@ import BaseButton from '../../components/BaseButton.vue';
 import FileField from '../../components/FileField.vue';
 import ImagePreview from '../../components/ImagePreview.vue';
 import PagePanel from '../../components/PagePanel.vue';
+import TextField from '../../components/TextField.vue';
 import { preparePicture } from '../../utils/preparePicture';
 import { route } from '../../routes';
 
-const props = defineProps({ application: { type: Object, required: true }, scopes: { type: Object, required: true } });
+const props = defineProps({ application: { type: Object, required: true }, scopes: { type: Object, required: true }, passwordConfirmed: Boolean });
 
 const { application } = props;
 const form = useForm({
@@ -22,7 +24,12 @@ const form = useForm({
         redirect_urls: application.redirect_uris.join('\n'),
         scopes: Object.keys(application.scopes),
     }),
+    current_password: '',
 });
+
+// Only new return addresses need the password. The server decides; it also asks when half an hour has passed since.
+const needsPassword = computed(() => Boolean(form.errors.current_password)
+    || (!props.passwordConfirmed && !application.machine && form.redirect_urls !== application.redirect_uris.join('\n')));
 
 async function save() {
     if (!await preparePicture(form, 'logo')) {
@@ -30,8 +37,9 @@ async function save() {
     }
 
     // PHP reads uploaded files only from POST requests, so the real method travels as a field.
-    form.transform(({ logo, ...settings }) => ({ _method: 'put', ...settings, ...(logo && { logo }) }))
-        .post(route('developer.apps.update', { application: application.id }));
+    form.transform(({ logo, current_password, ...settings }) => ({
+        _method: 'put', ...settings, ...(logo && { logo }), ...(needsPassword.value && { current_password }),
+    })).post(route('developer.apps.update', { application: application.id }), { onError: () => form.reset('current_password') });
 }
 </script>
 
@@ -48,6 +56,9 @@ async function save() {
                 </div>
             </PagePanel>
             <p v-if="!application.machine" class="muted">If you remove a permission, people may have to sign in again. If you change a return address, change it in your app too, or sign-in stops working.</p>
+            <PagePanel v-if="needsPassword" id="confirm-addresses" title="Confirm the new return addresses">
+                <TextField v-model="form.current_password" name="current_password" label="Your Aether password" type="password" autocomplete="current-password" required help="Return addresses decide where people's sign-ins go." :error="form.errors.current_password" />
+            </PagePanel>
             <BaseButton :processing="form.processing">Save settings</BaseButton>
         </form>
     </AppLayout>

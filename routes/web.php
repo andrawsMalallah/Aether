@@ -11,8 +11,10 @@ use App\Http\Controllers\Admin\ApplicationController as AdminApplicationControll
 use App\Http\Controllers\Admin\ApplicationTokenRevocationController;
 use App\Http\Controllers\Admin\AuditLogController;
 use App\Http\Controllers\Admin\MachineApprovalController;
+use App\Http\Controllers\Admin\UserAccessController;
 use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Auth\ConfirmPasswordController;
+use App\Http\Controllers\Auth\ConfirmTwoFactorController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\RegistrationController;
 use App\Http\Controllers\Auth\VerifyEmailController;
@@ -23,6 +25,7 @@ use App\Http\Controllers\Developer\ApplicationPublicationController;
 use App\Http\Controllers\Developer\DeveloperController;
 use App\Http\Controllers\PublicPageController;
 use App\Http\Middleware\RequireAdministrator;
+use App\Http\Middleware\RequireValidTwoFactorChallenge;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -40,6 +43,14 @@ Route::middleware(['auth', 'verified', RequireAdministrator::class])
         Route::get('/', [AdminUserController::class, 'index'])->name('index');
         Route::get('/{user}', [AdminUserController::class, 'show'])->whereNumber('user')->name('show');
         Route::get('/{user}/avatar', [AdminUserController::class, 'avatar'])->whereNumber('user')->name('avatar');
+        Route::middleware(['password.confirm', 'throttle:account-changes'])->whereNumber('user')->group(function (): void {
+            Route::post('/{user}/suspend', [UserAccessController::class, 'suspend'])->name('suspend');
+            Route::post('/{user}/restore', [UserAccessController::class, 'restore'])->name('restore');
+            Route::post('/{user}/sign-out', [UserAccessController::class, 'signOut'])->name('sign-out');
+            Route::post('/{user}/require-password-reset', [UserAccessController::class, 'requirePasswordReset'])->name('require-password-reset');
+            Route::post('/{user}/add-administrator', [UserAccessController::class, 'addAdministrator'])->name('add-administrator');
+            Route::post('/{user}/remove-administrator', [UserAccessController::class, 'removeAdministrator'])->name('remove-administrator');
+        });
     });
 
 Route::middleware(['auth', 'verified', RequireAdministrator::class])
@@ -69,8 +80,8 @@ Route::get('/terms', [PublicPageController::class, 'terms'])->name('terms');
 Route::get('/privacy', [PublicPageController::class, 'privacy'])->name('privacy');
 
 Route::middleware('guest')->group(function (): void {
-    Route::get('/two-factor-challenge', [TwoFactorAuthenticatedSessionController::class, 'create'])->name('two-factor.login');
-    Route::post('/two-factor-challenge', [TwoFactorAuthenticatedSessionController::class, 'store'])->middleware('throttle:two-factor')->name('two-factor.login.store');
+    Route::get('/two-factor-challenge', [TwoFactorAuthenticatedSessionController::class, 'create'])->middleware(RequireValidTwoFactorChallenge::class)->name('two-factor.login');
+    Route::post('/two-factor-challenge', [TwoFactorAuthenticatedSessionController::class, 'store'])->middleware([RequireValidTwoFactorChallenge::class, 'throttle:two-factor'])->name('two-factor.login.store');
     Route::get('/login', [AuthenticatedSessionController::class, 'create'])->name('login');
     Route::post('/login', [AuthenticatedSessionController::class, 'store'])->middleware('throttle:login')->name('login.store');
     Route::inertia('/register', 'auth/Register')->name('register');
@@ -152,4 +163,7 @@ Route::middleware(['auth', 'verified'])->prefix('developer/apps')->name('develop
 Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::get('/confirm-password', [ConfirmPasswordController::class, 'show'])->name('password.confirm');
     Route::post('/confirm-password', [ConfirmPasswordController::class, 'store'])->middleware('throttle:password-confirmation')->name('password.confirm.store');
+    // The account.two-factor. prefix makes SerializeAccountIdentityChanges lock the account meanwhile.
+    Route::get('/confirm-two-factor', [ConfirmTwoFactorController::class, 'show'])->name('account.two-factor.check');
+    Route::post('/confirm-two-factor', [ConfirmTwoFactorController::class, 'store'])->middleware('throttle:two-factor-settings')->name('account.two-factor.check.store');
 });

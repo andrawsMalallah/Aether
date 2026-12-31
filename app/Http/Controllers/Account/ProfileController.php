@@ -60,9 +60,9 @@ class ProfileController extends Controller
     public function verifyEmail(Request $request, User $user, string $hash, ConfirmEmailChange $action): RedirectResponse
     {
         Gate::authorize('update', $user);
-        $action->handle($user, $hash);
+        $action->handle($user, $hash, $request->session()->getId());
 
-        return to_route('account.profile')->with('status', 'Your new email address has been confirmed.');
+        return to_route('account.profile')->with('status', 'Your new email address has been confirmed. Other sessions have been signed out.');
     }
 
     public function avatar(Request $request): StreamedResponse

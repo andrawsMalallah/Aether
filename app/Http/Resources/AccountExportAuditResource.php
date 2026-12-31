@@ -14,6 +14,7 @@ class AccountExportAuditResource extends JsonResource
     {
         return [
             'event' => $this->getRawOriginal('event'), 'application_id' => $this->client_id,
+            'ip_address' => $this->ip_address, 'device' => $this->browser,
             'created_at' => $this->created_at->utc()->toIso8601String(),
         ];
     }

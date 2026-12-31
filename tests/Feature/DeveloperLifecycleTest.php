@@ -27,7 +27,7 @@ it('edits owned web settings while preserving lifecycle trust ownership and secr
     $oldHash = $client->secret;
     $this->actingAs($owner)->get(route('developer.apps.edit', $client))->assertOk()
         ->assertInertia(fn (Assert $page) => $page->where('application.name', $client->name));
-    $this->put(route('developer.apps.update', $client), webApplicationSettings([
+    $this->withSession(['auth.password_confirmed_at' => now()->timestamp])->put(route('developer.apps.update', $client), webApplicationSettings([
         'owner_id' => 999, 'status' => 'suspended', 'app_type' => 'm2m', 'first_party' => true,
         'grant_types' => ['client_credentials'], 'secret' => 'injected', 'introspection_client_ids' => ['injected'],
     ]))->assertRedirect(route('developer.apps.show', $client));
@@ -148,7 +148,7 @@ it('cancels pending authorization codes when callback URLs are changed', functio
     $owner = User::factory()->create(['is_developer' => true]);
     $client = oauthClientFixture($owner, true);
     $code = oauthCode($this, $owner, $client);
-    $this->put(route('developer.apps.update', $client), webApplicationSettings())->assertRedirect();
+    $this->withSession(['auth.password_confirmed_at' => now()->timestamp])->put(route('developer.apps.update', $client), webApplicationSettings())->assertRedirect();
     $this->postJson('/oauth/token', oauthExchange($client, $code))->assertStatus(400);
     $this->get(oauthAuthorizeUrl(oauthParameters($client)))->assertStatus(401)->assertHeaderMissing('Location');
 });

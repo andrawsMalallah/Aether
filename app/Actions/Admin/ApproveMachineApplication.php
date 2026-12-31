@@ -60,7 +60,7 @@ class ApproveMachineApplication
 
             $this->revoke->handle($client);
             $client->forceFill(['allowed_scopes' => array_values(array_unique($data['scopes'])), 'status' => OAuthClientStatus::Live])->save();
-            AuditLog::create(['user_id' => auth()->id(), 'client_id' => $client->id, 'event' => OAuthAuditEvent::MachineApproved]);
+            AuditLog::create(['user_id' => auth()->id(), 'client_id' => $client->id, 'event' => OAuthAuditEvent::MachineApproved, 'details' => ['permissions' => $client->allowed_scopes]]);
         });
     }
 }

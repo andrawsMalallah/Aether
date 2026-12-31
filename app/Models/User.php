@@ -26,6 +26,7 @@ use Laravel\Passport\HasApiTokens;
  * @property CarbonImmutable|null $deletion_requested_at
  * @property CarbonImmutable|null $deletion_due_at
  * @property CarbonImmutable|null $anonymized_at
+ * @property CarbonImmutable|null $suspended_at
  */
 class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable
 {
@@ -89,6 +90,7 @@ class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable
             'deletion_requested_at' => 'immutable_datetime',
             'deletion_due_at' => 'immutable_datetime',
             'anonymized_at' => 'immutable_datetime',
+            'suspended_at' => 'immutable_datetime',
             'two_factor_confirmed_at' => 'datetime',
         ];
     }
@@ -106,11 +108,11 @@ class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable
 
     public function accountAvailable(): bool
     {
-        return $this->deletion_requested_at === null && $this->anonymized_at === null;
+        return $this->deletion_requested_at === null && $this->anonymized_at === null && $this->suspended_at === null;
     }
 
     public function deletionCancellable(): bool
     {
-        return $this->anonymized_at === null && $this->deletion_requested_at !== null && $this->deletion_due_at?->isFuture() === true;
+        return $this->anonymized_at === null && $this->suspended_at === null && $this->deletion_requested_at !== null && $this->deletion_due_at?->isFuture() === true;
     }
 }

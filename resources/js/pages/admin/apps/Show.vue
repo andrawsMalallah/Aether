@@ -12,6 +12,7 @@ import { route } from '../../../routes';
 
 const props = defineProps({
     application: { type: Object, required: true },
+    ownerSuspended: Boolean,
     canSuspend: Boolean,
     canRevokeTokens: Boolean,
     canRestore: Boolean,
@@ -31,6 +32,7 @@ const applicationRoute = (name) => route(name, { application: props.application.
             <BaseButton :href="applicationRoute('admin.apps.machine.approve.confirm')">Approve</BaseButton>
         </template>
 
+        <AlertBox v-if="ownerSuspended" tone="warning">The owner's account is suspended, so this app does not work. It works again once the owner is restored.</AlertBox>
         <AlertBox v-if="application.machine">This service can call APIs only while it is Live, after an administrator approves it. Restoring it is not an approval.</AlertBox>
 
         <PagePanel title="Details">

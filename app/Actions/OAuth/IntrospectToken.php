@@ -43,7 +43,7 @@ class IntrospectToken
         $token = Passport::token()->newQuery()->find($validated->getAttribute('oauth_access_token_id'));
         $machine = $token ? OAuthClient::query()->find($token->client_id) : null;
         if (! $token || $token->user_id !== null || $token->revoked || $token->expires_at->isPast()
-            || ! $machine || $machine->status !== OAuthClientStatus::Live || ! $machine->available()
+            || ! $machine || $machine->status !== OAuthClientStatus::Live || ! $machine->usable()
             || ! $machine->confidential() || $machine->app_type !== OAuthAppType::Machine
             || ! in_array('client_credentials', $machine->grant_types, true)
             || ! in_array($machine->getKey(), $resource->introspection_client_ids ?? [], true)

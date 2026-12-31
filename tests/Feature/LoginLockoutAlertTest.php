@@ -7,6 +7,7 @@ use App\Models\AuditLog;
 use App\Models\User;
 use App\Notifications\LoginLockoutAlert;
 use App\Services\Authentication\QueueLoginLockoutAlert;
+use App\Services\Authentication\TwoFactorChallenge;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
@@ -96,6 +97,7 @@ it('keeps second-factor IP-only throttles audit-only', function (): void {
         $user->forceFill(['two_factor_secret' => encrypt('JBSWY3DPEHPK3PXP'),
             'two_factor_recovery_codes' => encrypt(json_encode(['fixture-recovery-code'])), 'two_factor_confirmed_at' => now()])->save();
         $this->withSession(['login.id' => $user->id]);
+        TwoFactorChallenge::begin(session()->driver(), $user);
         for ($attempt = 0; $attempt < 5; $attempt++) {
             $this->postJson('/two-factor-challenge', ['recovery_code' => 'private-attempt'])->assertUnprocessable();
         }
@@ -161,7 +163,7 @@ it('keeps independent accounts independent and never resets the daily claim on l
 it('skips unavailable unverified unknown or stale targets', function (string $state): void {
     $job = preparedLockout(LoginLockoutStage::Password, $this->owner);
     match ($state) {
-        'pending' => $this->owner->forceFill(['deletion_requested_at' => now(), 'deletion_due_at' => now()->addDays(14)])->save(),
+        'pending' => $this->owner->forceFill(['deletion_requested_at' => now(), 'deletion_due_at' => now()->addDays(30)])->save(),
         'anonymized' => $this->owner->forceFill(['anonymized_at' => now()])->save(),
         'unverified' => $this->owner->forceFill(['email_verified_at' => null])->save(),
         'changed' => $this->owner->forceFill(['email' => 'different@example.test'])->save(),

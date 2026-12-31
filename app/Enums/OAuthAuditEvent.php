@@ -16,8 +16,15 @@ enum OAuthAuditEvent: string
     case TwoFactorDisabled = '2fa.disabled';
     case TwoFactorFailed = '2fa.failed';
     case RecoveryCodesRegenerated = '2fa.recovery_codes_regenerated';
+    case RecoveryCodeUsed = '2fa.recovery_code_used';
     case PasswordChanged = 'password.changed';
     case PasswordReset = 'password.reset';
+    case PasswordResetRequired = 'user.password_reset_required';
+    case UserSuspended = 'user.suspended';
+    case UserRestored = 'user.restored';
+    case UserSignedOut = 'user.signed_out';
+    case AdministratorAdded = 'user.administrator_added';
+    case AdministratorRemoved = 'user.administrator_removed';
     case EmailChangeRequested = 'email.change_requested';
     case EmailVerified = 'email.verified';
     case TokenIssued = 'token.issued';

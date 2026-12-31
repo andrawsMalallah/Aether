@@ -26,6 +26,8 @@ const props = defineProps({
     processing: Boolean,
     // Opens from an icon button instead; "button" then names it in the tooltip, and "label" is required.
     icon: { type: String, default: null },
+    // The action is not possible: the dialog only says why, and its one button closes it.
+    notice: Boolean,
 });
 const emit = defineEmits(['confirm']);
 
@@ -88,8 +90,8 @@ function submit() {
                 <TextField v-if="phraseToType" :id="fieldId" v-model="typed" name="confirm" :label="`Type “${phraseToType}” to confirm`" autocomplete="off" autocapitalize="off" spellcheck="false" :error="form.errors.confirm" />
                 <p v-else-if="form.errors.confirm" class="field__error" role="alert">{{ firstMessage(form.errors.confirm) }}</p>
                 <div class="actions dialog__actions">
-                    <BaseButton type="button" variant="secondary" @click="close">Cancel</BaseButton>
-                    <BaseButton :variant="variant" :processing="form.processing" :disabled="!allowed || form.processing">{{ button }}</BaseButton>
+                    <BaseButton type="button" variant="secondary" @click="close">{{ notice ? 'Close' : 'Cancel' }}</BaseButton>
+                    <BaseButton v-if="!notice" :variant="variant" :processing="form.processing" :disabled="!allowed || form.processing">{{ button }}</BaseButton>
                 </div>
             </form>
         </dialog>

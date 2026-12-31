@@ -22,7 +22,11 @@ class UserController extends Controller
         Gate::authorize('administerAny', User::class);
         $filters = $request->safe()->only(['search', 'role', 'verification']);
         $users = $action->handle($filters);
-        $users->through(fn (User $user): array => (new AdminUserResource($user))->resolve($request));
+        $users->through(fn (User $user): array => [
+            ...(new AdminUserResource($user))->resolve($request),
+            'canSuspend' => Gate::allows('suspend', $user),
+            'canRestore' => Gate::allows('restore', $user),
+        ]);
 
         return Inertia::render('admin/users/Index', compact('users', 'filters'));
     }
@@ -39,6 +43,14 @@ class UserController extends Controller
         return Inertia::render('admin/users/Show', [
             'user' => (new AdminUserResource($user))->resolve($request),
             'twoFactorEnabled' => $user->hasEnabledTwoFactorAuthentication(),
+            'can' => [
+                'suspend' => Gate::allows('suspend', $user),
+                'restore' => Gate::allows('restore', $user),
+                'signOut' => Gate::allows('signOut', $user),
+                'requirePasswordReset' => Gate::allows('requirePasswordReset', $user),
+                'addAdministrator' => Gate::allows('addAdministrator', $user),
+                'removeAdministrator' => Gate::allows('removeAdministrator', $user),
+            ],
             'applications' => $applications,
         ]);
     }

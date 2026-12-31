@@ -75,6 +75,8 @@ class EraseDeletedAccounts
             });
             Passport::authCode()->newQuery()->where('user_id', $user->id)->delete();
             Consent::where('user_id', $user->id)->delete();
+            // The entries stay as a record of what happened, without where the person was.
+            AuditLog::where('user_id', $user->id)->update(['ip_address' => null, 'browser' => null]);
             // Keep stable audit/client ownership references without preserving login identity.
             $user->forceFill([
                 'name' => 'Deleted account', 'email' => 'deleted-'.Str::uuid().'@accounts.invalid',

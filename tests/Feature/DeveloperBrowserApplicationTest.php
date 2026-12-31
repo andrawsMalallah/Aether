@@ -106,7 +106,7 @@ it('edits callbacks and scopes without converting public credentials or granting
     $code = oauthCode($this, $owner, $client);
     $this->get(route('developer.apps.edit', $client))->assertOk()
         ->assertInertia(fn (Assert $page) => $page->component('developer/Edit')->where('application.type', 'Browser app'));
-    $this->put(route('developer.apps.update', $client), browserRegistrationData([
+    $this->withSession(['auth.password_confirmed_at' => now()->timestamp])->put(route('developer.apps.update', $client), browserRegistrationData([
         'app_type' => 'web', 'secret' => 'injected', 'first_party' => true, 'status' => 'testing',
         'introspection_client_ids' => ['injected'],
     ]))->assertRedirect(route('developer.apps.show', $client));

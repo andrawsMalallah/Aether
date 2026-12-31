@@ -2,6 +2,8 @@
 
 namespace Tests;
 
+use App\Models\User;
+use App\Services\Authentication\TwoFactorProof;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Encryption\Encrypter;
@@ -19,6 +21,9 @@ abstract class TestCase extends BaseTestCase
         if ($guard === null || $guard === 'web') {
             // actingAs bypasses Login events; simulate the session context a real login records.
             $this->withSession(['oidc' => ['auth_time' => now()->timestamp, 'user_id' => (string) $user->getAuthIdentifier()]]);
+            if ($user instanceof User && $user->hasEnabledTwoFactorAuthentication()) {
+                $this->withSession([TwoFactorProof::SESSION_KEY => $user->id]);
+            }
         }
 
         return $this;

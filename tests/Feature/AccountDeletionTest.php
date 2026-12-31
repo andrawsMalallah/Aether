@@ -37,7 +37,7 @@ beforeEach(function (): void {
 
 function pendingDeletion(User $user): User
 {
-    $user->forceFill(['deletion_requested_at' => now(), 'deletion_due_at' => now()->addDays(14)])->save();
+    $user->forceFill(['deletion_requested_at' => now(), 'deletion_due_at' => now()->addDays(30)])->save();
 
     return $user;
 }
@@ -48,14 +48,15 @@ it('requires verified authentication recent password and explicit deletion confi
     $this->actingAs(User::factory()->unverified()->create())->get('/security/delete-account')->assertRedirect('/email/verify');
     $this->actingAs($this->owner)->get('/security/delete-account')->assertRedirect('/confirm-password');
     $this->withSession(['auth.password_confirmed_at' => now()->timestamp])->get('/security/delete-account')
-        ->assertOk()->assertInertia(fn (Assert $page) => $page->component('security/Deletion')->where('administrator', fn (?bool $administrator): bool => ! $administrator))
+        ->assertOk()->assertInertia(fn (Assert $page) => $page->component('security/Deletion')->where('email', $this->owner->email))
         ->assertHeader('Cache-Control', 'no-store, private');
     $this->post('/security/delete-account')->assertSessionHasErrors('confirm');
     expect($this->owner->fresh()->accountAvailable())->toBeTrue();
-    $this->post('/security/delete-account', ['confirm' => true])->assertRedirect('/login');
+    $this->post('/security/delete-account', ['confirm' => true])->assertRedirect('/login')
+        ->assertSessionHas('status', 'Deletion requested. To cancel, sign in within 30 days and choose “Cancel account deletion”.');
     $this->assertGuest();
     $user = $this->owner->fresh();
-    expect($user->deletion_due_at->timestamp - $user->deletion_requested_at->timestamp)->toBe(14 * 86400);
+    expect($user->deletion_due_at->timestamp - $user->deletion_requested_at->timestamp)->toBe(30 * 86400);
     expect(AuditLog::where('event', OAuthAuditEvent::AccountDeletionRequested)->count())->toBe(1);
     Notification::assertSentTo($user, AccountDeletionRequested::class, fn ($notification): bool => $notification instanceof ShouldBeEncrypted && $notification->afterCommit);
 });
@@ -63,9 +64,11 @@ it('requires verified authentication recent password and explicit deletion confi
 it('blocks administrator deletion and any non-revoked owned app while respecting morph ownership', function (): void {
     $this->owner->forceFill(['is_admin' => true])->save();
     $this->actingAs($this->owner)->withSession(['auth.password_confirmed_at' => now()->timestamp]);
-    $this->get('/security/delete-account')->assertInertia(fn (Assert $page) => $page->where('administrator', true));
+    $this->get('/security/delete-account')->assertRedirect('/security/data');
+    $this->get('/security/data')->assertInertia(fn (Assert $page) => $page->component('security/YourData')->where('administrator', true));
     $this->post('/security/delete-account', ['confirm' => true])->assertForbidden();
     $this->owner->forceFill(['is_admin' => false])->save();
+    $this->get('/security/data')->assertInertia(fn (Assert $page) => $page->where('administrator', false));
     $client = oauthClientFixture($this->owner);
     $client->forceFill(['status' => 'suspended'])->save();
     $this->post('/security/delete-account', ['confirm' => true])->assertSessionHasErrors('confirm');
@@ -268,6 +271,20 @@ it('fails closed for unsupported session stores without recording deletion', fun
     Notification::assertNothingSent();
 });
 
+it('lets someone cancel for thirty days and erases the account at the first cleanup after that', function (): void {
+    $this->freezeSecond();
+    $this->actingAs($this->owner);
+    app(RequestAccountDeletion::class)->handle($this->owner);
+
+    $this->travel(30 * 86400 - 1)->seconds();
+    $this->artisan('cleanup:run')->assertSuccessful();
+    expect($this->owner->fresh()->deletionCancellable())->toBeTrue();
+
+    $this->travel(1)->seconds();
+    $this->artisan('cleanup:run')->assertSuccessful();
+    expect($this->owner->fresh()->anonymized_at)->not->toBeNull();
+});
+
 it('keeps finalization retryable if storage cleanup fails', function (): void {
     pendingDeletion($this->owner);
     $this->travelTo($this->owner->deletion_due_at);
@@ -289,7 +306,7 @@ it('retains deleted client records and blocks finalization if a live app appears
     $this->travelTo($this->owner->deletion_due_at);
     $active = oauthClientFixture($this->owner);
     $other = User::factory()->create();
-    $other->forceFill(['deletion_requested_at' => now()->subDays(14), 'deletion_due_at' => now()])->save();
+    $other->forceFill(['deletion_requested_at' => now()->subDays(30), 'deletion_due_at' => now()])->save();
     expect(fn () => app(EraseDeletedAccounts::class)->handle())->toThrow(RuntimeException::class);
     // One blocked account does not hold up the others.
     expect($this->owner->fresh()->anonymized_at)->toBeNull()->and($other->fresh()->anonymized_at)->not->toBeNull();

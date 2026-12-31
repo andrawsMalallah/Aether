@@ -3,7 +3,9 @@
 namespace App\Actions\Admin;
 
 use App\Models\AuditLog;
+use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Gate;
 
@@ -16,8 +18,8 @@ class ListAuditLogs
     public function handle(array $filters = []): LengthAwarePaginator
     {
         Gate::authorize('viewAny', AuditLog::class);
-        $query = AuditLog::query()->select(['id', 'user_id', 'client_id', 'event', 'created_at'])
-            ->with(['actor:id,name,email', 'client:id,name']);
+        $query = AuditLog::query()->select(['id', 'user_id', 'target_user_id', 'client_id', 'event', 'ip_address', 'browser', 'details', 'created_at'])
+            ->with(['actor:id,name,email', 'target:id,name,email', 'client:id,name']);
         foreach (['event', 'client_id'] as $field) {
             if (! empty($filters[$field])) {
                 $query->where($field, $filters[$field]);
@@ -29,10 +31,12 @@ class ListAuditLogs
                 $identifier = ltrim($actor, '0');
                 $validIdentifier = filter_var($identifier, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) !== false;
                 // An impossible numeric identity is a no-match search, never an unsafe bigint binding.
-                $query->whereIn('user_id', $validIdentifier ? [$identifier] : []);
+                $identifiers = $validIdentifier ? [$identifier] : [];
             } else {
-                $query->whereHas('actor', fn ($query) => $query->where('email', $actor));
+                $identifiers = User::query()->where('email', $actor)->pluck('id')->all();
             }
+            // Someone looking into an account needs what it did and what was done to it.
+            $query->where(fn (Builder $query): Builder => $query->whereIn('user_id', $identifiers)->orWhereIn('target_user_id', $identifiers));
         }
         // UTC day boundaries keep the timestamp index usable and include the entire end date.
         if (! empty($filters['from'])) {

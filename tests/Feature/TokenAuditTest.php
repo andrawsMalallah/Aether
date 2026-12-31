@@ -23,7 +23,7 @@ it('audits successful code issuance and refresh once with credential-owner refer
     $tokens = $this->postJson('/oauth/token', oauthExchange($client, $code))->assertOk()->json();
     $audit = AuditLog::where('event', OAuthAuditEvent::TokenIssued)->sole();
     expect($audit->user_id)->toBe($owner->id)->and($audit->client_id)->toBe($client->id)
-        ->and(array_keys($audit->getAttributes()))->toBe(['id', 'user_id', 'client_id', 'event', 'created_at']);
+        ->and(array_keys($audit->getAttributes()))->toBe(['id', 'user_id', 'client_id', 'event', 'created_at', 'target_user_id', 'ip_address', 'browser', 'details']);
     $refresh = ['grant_type' => 'refresh_token', 'client_id' => $client->id, 'refresh_token' => $tokens['refresh_token']];
     $this->postJson('/oauth/token', $refresh)->assertOk();
     $this->postJson('/oauth/token', $refresh)->assertStatus(400);

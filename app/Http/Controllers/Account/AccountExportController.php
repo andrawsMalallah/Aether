@@ -24,7 +24,7 @@ class AccountExportController extends Controller
         $exports = $action->handle($request->user());
         $exports->through(fn (AccountExport $export): array => (new AccountExportResource($export))->resolve($request));
 
-        return Inertia::render('security/YourData', compact('exports'));
+        return Inertia::render('security/YourData', ['administrator' => $request->user()->is_admin, 'exports' => $exports]);
     }
 
     public function store(RequestAccountExportRequest $request, RequestAccountExport $action): RedirectResponse

@@ -39,7 +39,7 @@ class CompleteConsent
                 'granted_at' => now(),
                 'revoked_at' => null,
             ]);
-            AuditLog::query()->create(['user_id' => $user->getKey(), 'client_id' => $client->getKey(), 'event' => OAuthAuditEvent::ConsentGranted]);
+            AuditLog::query()->create(['user_id' => $user->getKey(), 'client_id' => $client->getKey(), 'event' => OAuthAuditEvent::ConsentGranted, 'details' => ['permissions' => $scopes]]);
 
             $permissions = array_map(fn (string $scope): string => config('oauth.scopes.'.$scope, $scope), $scopes);
             $notification = new ApplicationApproved($client->name, $permissions, FriendlyDate::inUtc(now()));

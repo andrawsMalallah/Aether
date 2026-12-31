@@ -44,7 +44,8 @@ it('records known and unknown password failures without retaining supplied crede
     expect($logs->pluck('event')->all())->toBe([OAuthAuditEvent::LoginFailed, OAuthAuditEvent::LoginFailed])
         ->and($logs->pluck('user_id')->all())->toBe([$this->owner->id, null]);
     foreach ($logs as $log) {
-        expect(array_keys($log->getAttributes()))->toBe(['id', 'user_id', 'client_id', 'event', 'created_at']);
+        expect(array_keys($log->getAttributes()))->toBe(['id', 'user_id', 'client_id', 'event', 'created_at', 'target_user_id', 'ip_address', 'browser', 'details'])
+            ->and($log->details)->toBeNull();
     }
     expect($logs->toJson())->not->toContain('unknown@example.test', 'sensitive-attempt', $this->owner->email);
 });

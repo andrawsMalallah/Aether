@@ -48,7 +48,7 @@ class AccountExportWriter
             ->where('last_activity', '>=', now()->subMinutes((int) config('session.lifetime'))->timestamp)->lazyById(250) : [];
         $this->writeRows($stream, $sessions, fn (\stdClass $session): array => (new AccountExportSessionResource($session))->resolve($request));
         $this->writeJson($stream, ',"audit_history":');
-        $this->writeRows($stream, AuditLog::where('user_id', $user->id)->select(['id', 'client_id', 'event', 'created_at'])->lazyById(250),
+        $this->writeRows($stream, AuditLog::where('user_id', $user->id)->select(['id', 'client_id', 'event', 'ip_address', 'browser', 'created_at'])->lazyById(250),
             fn (AuditLog $audit): array => (new AccountExportAuditResource($audit))->resolve($request));
         $this->writeJson($stream, '}');
     }

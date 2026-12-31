@@ -2,7 +2,11 @@
 
 namespace App\Actions\Auth;
 
+use App\Enums\AccountChange;
 use App\Models\User;
+use App\Notifications\AccountSecurityChanged;
+use App\Services\RevokeAccountAccess;
+use App\Support\FriendlyDate;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -11,6 +15,8 @@ use Illuminate\Support\Str;
 
 class ResetUserPassword
 {
+    public function __construct(private RevokeAccountAccess $access) {}
+
     /** @param array{email: string, token: string, password: string, password_confirmation: string} $attributes */
     public function handle(array $attributes): string
     {
@@ -25,7 +31,10 @@ class ResetUserPassword
                 'pending_email_requested_at' => null,
             ])->save();
             DB::table('sessions')->where('user_id', $user->id)->delete();
+            // Whoever knew the old password may have connected an app of their own.
+            $this->access->disconnectApps($user);
             event(new PasswordReset($user));
+            $user->notify(new AccountSecurityChanged(AccountChange::PasswordReset, FriendlyDate::inUtc(now())));
         }));
     }
 }

@@ -153,7 +153,7 @@ class GenerateAccountExport implements ShouldBeEncrypted, ShouldQueue
     {
         return User::select(['id', 'name', 'email', 'email_verified_at', 'pending_email', 'pending_email_requested_at',
             'two_factor_confirmed_at', 'is_developer', 'is_admin', 'avatar_path', 'created_at', 'updated_at',
-            'deletion_requested_at', 'deletion_due_at', 'anonymized_at'])->whereKey($export->user_id)->lockForUpdate()->first();
+            'deletion_requested_at', 'deletion_due_at', 'anonymized_at', 'suspended_at'])->whereKey($export->user_id)->lockForUpdate()->first();
     }
 
     private function discardUpload(AccountExport $export): void

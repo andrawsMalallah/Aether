@@ -15,7 +15,7 @@ function resetPassword() {
 </script>
 
 <template>
-    <AuthLayout title="Choose a new password" description="Use a password you have not used on another account.">
+    <AuthLayout title="Choose a new password" description="Use a password you have not used on another account. This signs you out everywhere and disconnects your apps.">
         <form @submit.prevent="resetPassword">
             <TextField v-model="form.email" name="email" label="Email address" type="email" autocomplete="username" required :error="form.errors.email" />
             <TextField v-model="form.password" name="password" label="New password" type="password" autocomplete="new-password" required minlength="8" :error="form.errors.password" />

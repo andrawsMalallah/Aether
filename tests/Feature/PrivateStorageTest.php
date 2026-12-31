@@ -73,7 +73,7 @@ it('stores replaces and streams avatars and leaves the previous logo to the clea
     $response = $this->get('/settings/avatar')->assertOk();
     expect($response->streamedContent())->not->toBeEmpty();
     $this->owner->forceFill(['is_developer' => true])->save();
-    $this->actingAs($this->owner->fresh());
+    $this->actingAs($this->owner->fresh())->withSession(['auth.password_confirmed_at' => now()->timestamp]);
     $client = oauthClientFixture($this->owner, true);
     $settings = ['name' => 'Private logo', 'redirect_urls' => 'https://example.com/callback', 'scopes' => ['openid']];
     $this->put(route('developer.apps.update', $client), $settings + ['logo' => UploadedFile::fake()->image('logo.png')])->assertRedirect(route('developer.apps.show', $client))->assertSessionHasNoErrors();
@@ -95,7 +95,7 @@ it('cleans private account artifacts while preserving other owners files', funct
     PrivateStorage::disk()->put($export->relativePath(), 'export');
     PrivateStorage::disk()->put('avatars/test.png', 'avatar');
     PrivateStorage::disk()->put('avatars/other.png', 'other');
-    $this->owner->forceFill(['avatar_path' => 'avatars/test.png', 'deletion_requested_at' => now()->subDays(15), 'deletion_due_at' => now()->subDay()])->save();
+    $this->owner->forceFill(['avatar_path' => 'avatars/test.png', 'deletion_requested_at' => now()->subDays(31), 'deletion_due_at' => now()->subDay()])->save();
     app(EraseDeletedAccounts::class)->handle();
     app(EraseDeletedAccounts::class)->handle();
     PrivateStorage::disk()->assertMissing([$export->relativePath(), 'avatars/test.png']);
@@ -147,7 +147,7 @@ it('discards the upload when the account asks for deletion or the export disappe
     $disk = Mockery::mock(FilesystemAdapter::class);
     $disk->shouldReceive('put')->once()->andReturnUsing(function () use ($change, $export): bool {
         $change === 'deletion requested'
-            ? $this->owner->forceFill(['deletion_requested_at' => now(), 'deletion_due_at' => now()->addDays(14)])->save()
+            ? $this->owner->forceFill(['deletion_requested_at' => now(), 'deletion_due_at' => now()->addDays(30)])->save()
             : $export->delete();
 
         return true;
@@ -228,7 +228,7 @@ it('retries notification without reuploading or extending private export expiry'
 it('does not finalize accounts or exhausted jobs when private artifact cleanup fails', function (): void {
     config(['session.driver' => 'database', 'session.connection' => null]);
     $export = privateExport($this->owner);
-    $this->owner->forceFill(['deletion_requested_at' => now()->subDays(15), 'deletion_due_at' => now()->subDay()])->save();
+    $this->owner->forceFill(['deletion_requested_at' => now()->subDays(31), 'deletion_due_at' => now()->subDay()])->save();
     $disk = Mockery::mock(FilesystemAdapter::class);
     $disk->shouldReceive('delete')->twice()->with([$export->relativePath(), $export->relativePath().'.partial'])->andReturn(false);
     Storage::set('private_s3', $disk);

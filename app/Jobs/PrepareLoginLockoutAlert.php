@@ -36,7 +36,7 @@ class PrepareLoginLockoutAlert implements ShouldBeEncrypted, ShouldQueue
         if ($this->occurredAt->isFuture() || $this->occurredAt->addMinutes(10)->isPast()) {
             return;
         }
-        $query = User::query()->select(['id', 'email', 'email_verified_at', 'deletion_requested_at', 'anonymized_at']);
+        $query = User::query()->select(['id', 'email', 'email_verified_at', 'deletion_requested_at', 'anonymized_at', 'suspended_at']);
         $user = $this->stage === LoginLockoutStage::Password
             ? $query->where('email', $this->email)->first()
             : $query->whereKey($this->userId)->first();

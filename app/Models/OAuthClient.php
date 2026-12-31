@@ -51,7 +51,7 @@ class OAuthClient extends Client
 
     public function acceptsUser(User $user): bool
     {
-        return ! $this->revoked && $user->accountAvailable() && $user->hasVerifiedEmail() && match ($this->status) {
+        return ! $this->revoked && ! $this->ownerSuspended() && $user->accountAvailable() && $user->hasVerifiedEmail() && match ($this->status) {
             OAuthClientStatus::Live => true,
             OAuthClientStatus::Testing => $this->owner_type === $user->getMorphClass()
                 && (string) $this->owner_id === (string) $user->getKey(),
@@ -62,6 +62,17 @@ class OAuthClient extends Client
     public function available(): bool
     {
         return ! $this->revoked && in_array($this->status, [OAuthClientStatus::Testing, OAuthClientStatus::Live], true);
+    }
+
+    /** Whether the app works right now. available() is only its own state, which stays as it is while the owner is suspended. */
+    public function usable(): bool
+    {
+        return $this->available() && ! $this->ownerSuspended();
+    }
+
+    public function ownerSuspended(): bool
+    {
+        return $this->owner instanceof User && $this->owner->suspended_at !== null;
     }
 
     public function supportsDeveloperManagement(): bool

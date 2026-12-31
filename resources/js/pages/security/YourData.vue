@@ -2,6 +2,7 @@
 import { useForm, usePage } from '@inertiajs/vue3';
 import AppLayout from '../../layouts/AppLayout.vue';
 import BaseButton from '../../components/BaseButton.vue';
+import ConfirmDialog from '../../components/ConfirmDialog.vue';
 import FriendlyDate from '../../components/FriendlyDate.vue';
 import PagePanel from '../../components/PagePanel.vue';
 import PaginationNav from '../../components/PaginationNav.vue';
@@ -11,7 +12,7 @@ import { firstMessage } from '../../utils/fieldError';
 import { friendlyDate } from '../../utils/friendlyDate';
 import { route } from '../../routes';
 
-defineProps({ exports: { type: Object, required: true } });
+defineProps({ administrator: Boolean, exports: { type: Object, required: true } });
 
 const page = usePage();
 const requestForm = useForm({ confirm: true });
@@ -51,8 +52,11 @@ function badgeStatus(dataExport) {
             <PaginationNav :paginator="exports" label="Account export pages" />
         </PagePanel>
 
-        <PagePanel title="Delete account" tone="danger" description="Close your Aether account. You get 14 days to change your mind.">
-            <BaseButton variant="danger" :href="route('account.deletion.show')">Delete account</BaseButton>
+        <PagePanel title="Delete account" tone="danger" description="Close your Aether account. You get 30 days to change your mind.">
+            <ConfirmDialog v-if="administrator" notice title="Your account cannot be deleted" button="Delete account">
+                <p>Administrators cannot delete their own account. Ask the Aether operator to help.</p>
+            </ConfirmDialog>
+            <BaseButton v-else variant="danger" :href="route('account.deletion.show')">Delete account</BaseButton>
         </PagePanel>
     </AppLayout>
 </template>

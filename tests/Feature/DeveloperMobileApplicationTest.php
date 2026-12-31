@@ -77,7 +77,7 @@ it('preserves the mobile type and https-only callback rule during owner settings
     $client = OAuthClient::sole();
     $this->get(route('developer.apps.edit', $client))->assertOk()
         ->assertInertia(fn (Assert $page) => $page->where('application.mobile', true));
-    $this->put(route('developer.apps.update', $client), mobileRegistrationData([
+    $this->withSession(['auth.password_confirmed_at' => now()->timestamp])->put(route('developer.apps.update', $client), mobileRegistrationData([
         'app_type' => 'web', 'name' => 'Updated native notes', 'redirect_urls' => 'https://native.example/auth/new',
         'logo' => UploadedFile::fake()->image('logo.png'), 'scopes' => ['openid'], 'secret' => 'injected', 'status' => 'live',
     ]))->assertSessionHasNoErrors()->assertRedirect();
@@ -119,7 +119,7 @@ it('completes mobile pkce identity refresh and revocation with exact callbacks a
     $this->post('/oauth/revoke', ['client_id' => $client->id, 'token' => $fresh['refresh_token']])->assertOk();
     expect(oauthBearerWorks($fresh['access_token']))->toBeFalse();
     $code = oauthCode($this, $owner, $client);
-    $this->put(route('developer.apps.update', $client), mobileRegistrationData(['redirect_urls' => 'https://native.example/auth/new']))->assertRedirect();
+    $this->withSession(['auth.password_confirmed_at' => now()->timestamp])->put(route('developer.apps.update', $client), mobileRegistrationData(['redirect_urls' => 'https://native.example/auth/new']))->assertRedirect();
     $this->postJson('/oauth/token', oauthExchange($client, $code))->assertStatus(400);
 });
 
@@ -147,7 +147,7 @@ it('blocks foreign suspended and malformed mobile management and rechecks locked
     $this->actingAs($owner);
     $client->newQuery()->whereKey($client->id)->update(['status' => OAuthClientStatus::Suspended]);
     expect(fn () => app(PublishApplication::class)->handle($client))->toThrow(AuthorizationException::class);
-    expect(fn () => app(UpdateApplication::class)->handle($client, ['name' => 'Stale']))->toThrow(AuthorizationException::class);
+    expect(fn () => app(UpdateApplication::class)->handle($client, ['name' => 'Stale'], true))->toThrow(AuthorizationException::class);
     $this->get(route('developer.apps.show', $client))->assertOk()
         ->assertInertia(fn (Assert $page) => $page->where('application.status', 'Suspended'));
     $client->newQuery()->whereKey($client->id)->update(['secret' => 'invalid-confidential-model', 'status' => OAuthClientStatus::Testing]);

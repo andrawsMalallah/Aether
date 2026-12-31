@@ -194,7 +194,7 @@ it('rechecks machine ownership and lifecycle under the lock for all owner mutati
     $this->post(route('developer.apps.delete.store', $client), ['confirm' => true])->assertForbidden();
     $this->actingAs($owner);
     $client->newQuery()->whereKey($client->id)->update(['status' => OAuthClientStatus::Suspended]);
-    expect(fn () => app(UpdateApplication::class)->handle($client, ['name' => 'Stale']))->toThrow(AuthorizationException::class);
+    expect(fn () => app(UpdateApplication::class)->handle($client, ['name' => 'Stale'], true))->toThrow(AuthorizationException::class);
     expect(fn () => app(RegenerateApplicationSecret::class)->handle($client))->toThrow(AuthorizationException::class);
     $client->newQuery()->whereKey($client->id)->update(['owner_id' => User::factory()->create()->id]);
     expect(fn () => app(DeleteApplication::class)->handle($client))->toThrow(AuthorizationException::class);

@@ -17,12 +17,15 @@ use Inertia\Response as InertiaResponse;
 
 class AccountDeletionController extends Controller
 {
-    public function show(Request $request): InertiaResponse
+    public function show(Request $request): InertiaResponse|RedirectResponse
     {
         Gate::authorize('view', $request->user());
+        // Administrators cannot delete their account; the button on that page explains it in a dialog.
+        if ($request->user()->is_admin) {
+            return to_route('account.export.index');
+        }
 
         return Inertia::render('security/Deletion', [
-            'administrator' => $request->user()->is_admin,
             'email' => $request->user()->email,
         ]);
     }
@@ -31,7 +34,7 @@ class AccountDeletionController extends Controller
     {
         $action->handle($request->user());
 
-        return $this->signOut($request, 'Deletion requested. To cancel, sign in within 14 days and choose “Cancel account deletion”.');
+        return $this->signOut($request, 'Deletion requested. To cancel, sign in within '.RequestAccountDeletion::DAYS_TO_CANCEL.' days and choose “Cancel account deletion”.');
     }
 
     public function pending(Request $request): InertiaResponse

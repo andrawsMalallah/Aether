@@ -2,6 +2,7 @@
 import { Link } from '@inertiajs/vue3';
 import AppLayout from '../../../layouts/AppLayout.vue';
 import AppIcon from '../../../components/AppIcon.vue';
+import ConfirmDialog from '../../../components/ConfirmDialog.vue';
 import DataTable from '../../../components/DataTable.vue';
 import EmptyState from '../../../components/EmptyState.vue';
 import FilterPanel from '../../../components/FilterPanel.vue';
@@ -9,13 +10,14 @@ import PaginationNav from '../../../components/PaginationNav.vue';
 import SelectField from '../../../components/SelectField.vue';
 import StatusBadge from '../../../components/StatusBadge.vue';
 import TextField from '../../../components/TextField.vue';
+import SuspendUserText from '../../../components/SuspendUserText.vue';
 import { initials } from '../../../utils/initials';
 import { route } from '../../../routes';
 
 defineProps({ users: { type: Object, required: true }, filters: { type: [Object, Array], required: true } });
 
 const roles = { admin: 'Administrator', developer: 'Developer', user: 'User (neither role)' };
-const verificationStates = { verified: 'Verified', unverified: 'Unverified' };
+const verificationStates = { verified: 'Verified', unverified: 'Unverified', suspended: 'Suspended' };
 </script>
 
 <template>
@@ -24,7 +26,7 @@ const verificationStates = { verified: 'Verified', unverified: 'Unverified' };
             <TextField v-model="form.search" name="search" label="Search users" help="Part of a name or email address." maxlength="255" :error="errors.search" />
             <div class="field-row">
                 <SelectField v-model="form.role" name="role" label="Role" placeholder="All roles" :options="roles" :error="errors.role" />
-                <SelectField v-model="form.verification" name="verification" label="Email verification" placeholder="All accounts" :options="verificationStates" :error="errors.verification" />
+                <SelectField v-model="form.verification" name="verification" label="Status" placeholder="All accounts" :options="verificationStates" :error="errors.verification" />
             </div>
         </FilterPanel>
 
@@ -41,15 +43,20 @@ const verificationStates = { verified: 'Verified', unverified: 'Unverified' };
                     </span>
                 </th>
                 <td data-label="Role">{{ user.roles.join(', ') }}</td>
-                <td data-label="Status"><StatusBadge :status="user.verified ? 'Verified' : 'Unverified'" /></td>
+                <td data-label="Status"><StatusBadge :status="user.suspended ? 'Suspended' : user.verified ? 'Verified' : 'Unverified'" /></td>
                 <td data-label="Actions">
                     <div class="table__actions">
                         <Link class="icon-button tooltip-anchor" :href="route('admin.users.show', { user: user.id })" :aria-label="`View ${user.name}`">
                             <AppIcon name="view" /><span class="tooltip" aria-hidden="true">View</span>
                         </Link>
-                        <!-- Shown ahead of the feature: turning an account off is planned in guide/plan-account-deactivation.md. -->
-                        <button type="button" class="icon-button icon-button--danger tooltip-anchor" aria-disabled="true" :aria-label="`Deactivate ${user.name}: not set up yet`">
-                            <AppIcon name="power" /><span class="tooltip" aria-hidden="true">Deactivate (coming later)</span>
+                        <ConfirmDialog v-if="user.canRestore" icon="power" variant="primary" button="Restore account" :label="`Restore ${user.name}`" :action="route('admin.users.restore', { user: user.id })" :title="`Restore ${user.name}?`">
+                            <SuspendUserText restore />
+                        </ConfirmDialog>
+                        <ConfirmDialog v-else-if="user.canSuspend" icon="power" button="Suspend account" :label="`Suspend ${user.name}`" :action="route('admin.users.suspend', { user: user.id })" :title="`Suspend ${user.name}?`" :phrase="user.name">
+                            <SuspendUserText />
+                        </ConfirmDialog>
+                        <button v-else type="button" class="icon-button tooltip-anchor" disabled :aria-label="`Suspend ${user.name}: not available`">
+                            <AppIcon name="power" /><span class="tooltip" aria-hidden="true">Not available</span>
                         </button>
                     </div>
                 </td>

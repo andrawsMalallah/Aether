@@ -22,7 +22,7 @@ class ListUsersRequest extends FormRequest
         return [
             'search' => ['nullable', 'string', 'max:255'],
             'role' => ['nullable', 'string', Rule::in(['admin', 'developer', 'user'])],
-            'verification' => ['nullable', 'string', Rule::in(['verified', 'unverified'])],
+            'verification' => ['nullable', 'string', Rule::in(['verified', 'unverified', 'suspended'])],
             'page' => ['nullable', 'integer', 'min:1', 'max:2147483647'],
         ];
     }

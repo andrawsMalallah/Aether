@@ -13,7 +13,7 @@ import { route } from '../../routes';
         <section class="panel stack">
             <h2>Information used to run your account</h2>
             <p>Aether stores account details such as your name, email address, password hash, and optional profile image. If you enable two-factor authentication, it also stores the information needed to verify that second step and support recovery.</p>
-            <p>The service uses account, session, application-approval, and security-event records to provide sign-in, protect accounts, and manage connected applications. Developer accounts also have records for the applications they register.</p>
+            <p>The service uses account, session, application-approval, and security-event records to provide sign-in, protect accounts, and manage connected applications. Security events include your IP address and browser and are kept for a year. Developer accounts also have records for the applications they register.</p>
         </section>
 
         <section class="panel stack">
@@ -31,8 +31,8 @@ import { route } from '../../routes';
 
         <section class="panel stack">
             <h2>Your account controls</h2>
-            <p>After signing in, you can update your <Link :href="route('account.profile')">profile</Link>, manage <Link :href="route('account.security')">two-factor authentication</Link>, request an <Link :href="route('account.export.index')">account export</Link>, and request account deletion from your profile. Some actions require email verification or a recent password confirmation.</p>
-            <p>Deletion follows the confirmation process and grace period shown in the account interface. It does not automatically remove records held by connected applications, messages already delivered, or backup copies. Security and audit records may remain with identifying account details removed during finalization.</p>
+            <p>After signing in, you can update your <Link :href="route('account.profile')">profile</Link>, manage <Link :href="route('account.security')">two-factor authentication</Link>, and request an account export or account deletion under <Link :href="route('account.export.index')">Your data</Link>. Some actions require email verification or a recent password confirmation.</p>
+            <p>Deletion closes your account at once. You can sign in and cancel within 30 days; after that we erase your account details, within 37 days of your request. It does not automatically remove records held by connected applications, messages already delivered, or backup copies. Security and audit records may remain, without your IP address and browser and with identifying account details removed during finalization.</p>
         </section>
 
         <section class="panel stack">

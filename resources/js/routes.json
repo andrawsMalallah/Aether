@@ -12,6 +12,7 @@
     "password.update": "/reset-password",
     "password.confirm.store": "/confirm-password",
     "two-factor.login.store": "/two-factor-challenge",
+    "account.two-factor.check.store": "/confirm-two-factor",
     "verification.send": "/email/verification-notification",
     "passport.authorizations.approve": "/oauth/authorize",
     "passport.authorizations.deny": "/oauth/authorize",
@@ -61,5 +62,11 @@
     "admin.apps.machine.approve": "/admin/apps/{application}/approve-machine",
     "admin.users.index": "/admin/users",
     "admin.users.show": "/admin/users/{user}",
+    "admin.users.suspend": "/admin/users/{user}/suspend",
+    "admin.users.restore": "/admin/users/{user}/restore",
+    "admin.users.sign-out": "/admin/users/{user}/sign-out",
+    "admin.users.require-password-reset": "/admin/users/{user}/require-password-reset",
+    "admin.users.add-administrator": "/admin/users/{user}/add-administrator",
+    "admin.users.remove-administrator": "/admin/users/{user}/remove-administrator",
     "admin.audit.index": "/admin/audit"
 }
