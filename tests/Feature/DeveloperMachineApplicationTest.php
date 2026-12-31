@@ -179,7 +179,7 @@ it('retains deleted machine records and permanently revokes their tokens', funct
     expect($client->fresh()->revoked)->toBeTrue()->and(oauthBearerWorks($tokens['access_token']))->toBeFalse()
         ->and(session('developer.credentials.'.$client->id))->toBeNull()->and(AuditLog::where('event', OAuthAuditEvent::ClientDeleted)->count())->toBe(1);
     $this->get(route('developer.apps.show', $client))->assertForbidden();
-    assertPageLacks($this->get(route('developer.apps.index')), 'Report service');
+    $this->get(route('developer.apps.index'))->assertInertia(fn (Assert $page) => $page->where('applications.total', 0)->where('deletedApplications.data.0.id', $client->id));
     $this->postJson('/oauth/token', machineTokenData($client, $secret))->assertStatus(401);
 })->with(OAuthClientStatus::cases());
 

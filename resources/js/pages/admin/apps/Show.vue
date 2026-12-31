@@ -1,11 +1,15 @@
 <script setup>
+import { computed } from 'vue';
+import { Link } from '@inertiajs/vue3';
 import AppLayout from '../../../layouts/AppLayout.vue';
 import AlertBox from '../../../components/AlertBox.vue';
 import ApplicationLogo from '../../../components/ApplicationLogo.vue';
 import BaseButton from '../../../components/BaseButton.vue';
 import ConfirmDialog from '../../../components/ConfirmDialog.vue';
+import DeleteApplicationText from '../../../components/DeleteApplicationText.vue';
 import FactItem from '../../../components/FactItem.vue';
 import FactList from '../../../components/FactList.vue';
+import FriendlyDate from '../../../components/FriendlyDate.vue';
 import PagePanel from '../../../components/PagePanel.vue';
 import StatusBadge from '../../../components/StatusBadge.vue';
 import { route } from '../../../routes';
@@ -15,7 +19,12 @@ const props = defineProps({
     ownerSuspended: Boolean,
     canSuspend: Boolean,
     canRevokeTokens: Boolean,
+    // Ends a suspension. "canUndelete" is about a deleted app.
     canRestore: Boolean,
+    canDelete: Boolean,
+    canUndelete: Boolean,
+    // Null unless the app is deleted and Aether knows since when.
+    restorableUntil: { type: String, default: null },
     canApproveMachine: Boolean,
     canVerify: Boolean,
     canRemoveVerification: Boolean,
@@ -29,6 +38,7 @@ const props = defineProps({
     servicesUsingApi: { type: Number, default: 0 },
 });
 
+const deleted = computed(() => props.application.status === 'Deleted');
 const applicationRoute = (name) => route(name, { application: props.application.id });
 </script>
 
@@ -42,15 +52,20 @@ const applicationRoute = (name) => route(name, { application: props.application.
             <BaseButton :href="applicationRoute('admin.apps.machine.approve.confirm')">Approve</BaseButton>
         </template>
 
-        <AlertBox v-if="ownerSuspended" tone="warning">The owner's account is suspended, so this app does not work. It works again once the owner is restored.</AlertBox>
-        <AlertBox v-if="application.machine">This service can call APIs only while it is Live, after an administrator approves it. Restoring it is not an approval.</AlertBox>
+        <AlertBox v-if="canUndelete" tone="warning">This app is deleted. You can restore it until <FriendlyDate :value="restorableUntil" inline />. After that it is gone for good.</AlertBox>
+        <AlertBox v-else-if="deleted" tone="warning">This app is deleted and cannot be restored.</AlertBox>
+        <AlertBox v-if="ownerSuspended && !deleted" tone="warning">The owner's account is suspended, so this app does not work. It works again once the owner is restored.</AlertBox>
+        <AlertBox v-if="application.machine && !deleted">This service can call APIs only while it is Live, after an administrator approves it. Restoring it is not an approval.</AlertBox>
 
         <PagePanel title="Details">
             <FactList columns>
                 <FactItem label="Client ID">{{ application.id }}</FactItem>
                 <FactItem label="Type">{{ application.type }}</FactItem>
                 <FactItem label="Status">{{ application.status }}</FactItem>
-                <FactItem label="Owner reference">{{ application.owner_type ?? 'No owner' }} {{ application.owner_id }}</FactItem>
+                <FactItem label="Owner">
+                    <Link v-if="application.owner" :href="route('admin.users.show', { user: application.owner.id })">{{ application.owner.name }}</Link>
+                    <template v-else>No owner</template>
+                </FactItem>
             </FactList>
         </PagePanel>
 
@@ -96,7 +111,7 @@ const applicationRoute = (name) => route(name, { application: props.application.
             </ConfirmDialog>
         </PagePanel>
 
-        <PagePanel v-if="!application.machine && application.status !== 'Revoked'" title="First-party app">
+        <PagePanel v-if="!application.machine && !deleted" title="First-party app">
             <template #aside><StatusBadge :status="application.first_party ? 'On' : 'Off'" /></template>
             <p class="muted">People sign in to a first-party app without being asked to allow it. Use this only for apps you run yourself.</p>
             <ConfirmDialog v-if="canAddFirstParty" :action="applicationRoute('admin.apps.first-party.add')" :title="`Make ${application.name} first-party?`" :phrase="application.name" button="Make first-party" variant="secondary">
@@ -109,10 +124,10 @@ const applicationRoute = (name) => route(name, { application: props.application.
             <p v-else>Only a Live app whose return addresses all start with https:// can be first-party.</p>
         </PagePanel>
 
-        <PagePanel v-if="canSuspend || canRestore || canRevokeTokens" title="Administrative actions" tone="danger">
+        <PagePanel v-if="canSuspend || canRestore || canRevokeTokens || canDelete || canUndelete" title="Administrative actions" tone="danger">
             <template v-if="!canSuspend && canRestore">
                 <p>{{ application.machine ? 'This service is suspended. Restoring returns it to Testing, where it needs approval before it can call APIs.' : 'This application is suspended. Restore it to let its owner sign in again.' }}</p>
-                <AlertBox v-if="application.owner_id === null && !application.machine" tone="warning">No owner is assigned. In Testing only the owner can sign in, so assign one first.</AlertBox>
+                <AlertBox v-if="application.owner === null && !application.machine" tone="warning">No owner is assigned. In Testing only the owner can sign in, so assign one first.</AlertBox>
             </template>
             <div class="actions">
                 <ConfirmDialog v-if="canSuspend" :action="applicationRoute('admin.apps.suspend')" :title="`Suspend ${application.name}?`" :phrase="application.name" button="Suspend application">
@@ -123,12 +138,19 @@ const applicationRoute = (name) => route(name, { application: props.application.
                     <p v-if="application.machine">The service returns to Testing. It cannot call APIs until it is approved again. Old tokens stay invalid.</p>
                     <template v-else>
                         <p>The application returns to Testing, where only its owner can sign in. Old tokens stay invalid. The owner can choose to go live again.</p>
-                        <p v-if="application.owner_id === null">No owner is assigned, so nobody can sign in while this app is Testing.</p>
+                        <p v-if="application.owner === null">No owner is assigned, so nobody can sign in while this app is Testing.</p>
                     </template>
                 </ConfirmDialog>
                 <ConfirmDialog v-if="canRevokeTokens" :action="applicationRoute('admin.apps.tokens.revoke')" :title="`Revoke the tokens of ${application.name}?`" :phrase="application.name" button="Revoke tokens">
                     <p>The app's current access and any sign-ins in progress end now. Its settings and client secret stay the same. People already signed in to the app may stay signed in there.</p>
                     <p>The app can still get new access. To stop that too, suspend it instead.</p>
+                </ConfirmDialog>
+                <ConfirmDialog v-if="canDelete" method="delete" :action="applicationRoute('admin.apps.destroy')" :title="`Delete ${application.name}?`" :phrase="application.name" button="Delete application">
+                    <DeleteApplicationText />
+                </ConfirmDialog>
+                <ConfirmDialog v-if="canUndelete" :action="applicationRoute('admin.apps.undelete')" :title="`Restore ${application.name}?`" button="Restore application" variant="primary">
+                    <p>The app returns to Testing. If it was suspended before it was deleted, it is still suspended. Old tokens stay invalid.</p>
+                    <p>Its old client secret no longer works. Aether emails the owner, who has to get a new one.</p>
                 </ConfirmDialog>
             </div>
         </PagePanel>

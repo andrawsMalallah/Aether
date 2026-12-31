@@ -181,6 +181,45 @@ it('erases an account whose waiting time has ended and leaves the others', funct
         ->and(AuditLog::where('event', OAuthAuditEvent::AccountDeleted)->count())->toBe(1);
 });
 
+it('removes deleted apps after 30 days with their logo, tokens and approvals, and keeps the log', function (): void {
+    $owner = User::factory()->create();
+    $disk = Storage::disk('local');
+    $deletedApp = function (string $name, DateTimeInterface $deletedAt) use ($owner, $disk): OAuthClient {
+        $client = oauthClientFixture($owner, true);
+        $client->forceFill(['name' => $name, 'revoked' => true, 'deleted_at' => $deletedAt, 'logo_path' => "oauth-client-logos/{$name}.png"])->save();
+        $disk->put($client->logo_path, 'x');
+        // Still fresh, so the step for old tokens would leave it alone.
+        expiredTokenPair($owner, $client, accessDays: -1, refreshDays: -1);
+        DB::table('oauth_auth_codes')->insert(['id' => Str::random(80), 'client_id' => $client->id, 'user_id' => $owner->id, 'scopes' => '[]', 'revoked' => true, 'expires_at' => now()]);
+        Consent::create(['user_id' => $owner->id, 'client_id' => $client->id, 'scopes' => ['openid'], 'granted_at' => now()]);
+        AuditLog::create(['client_id' => $client->id, 'event' => OAuthAuditEvent::ClientDeleted]);
+
+        return $client;
+    };
+    $this->travel(2)->days();
+    $due = $deletedApp('due', now()->subDays(30));
+    $waiting = $deletedApp('waiting', now()->subDays(30)->addSecond());
+    // Without a date nobody knows how long it has been deleted, so a person has to look at it.
+    $undated = oauthClientFixture($owner);
+    $undated->forceFill(['revoked' => true])->save();
+    $active = oauthClientFixture($owner);
+    foreach (['due', 'waiting'] as $name) {
+        touch($disk->path("oauth-client-logos/{$name}.png"), now()->subDays(2)->timestamp);
+    }
+
+    $this->artisan('cleanup:run')->expectsOutput('Deleted apps: 1')->assertSuccessful();
+    $this->artisan('cleanup:run')->expectsOutput('Deleted apps: 0')->assertSuccessful();
+
+    expect(OAuthClient::pluck('id')->all())->toEqualCanonicalizing([$waiting->id, $undated->id, $active->id]);
+    foreach (['oauth_access_tokens', 'oauth_auth_codes', 'consents'] as $table) {
+        expect(DB::table($table)->pluck('client_id')->all())->toBe([$waiting->id], $table);
+    }
+    expect(DB::table('oauth_refresh_tokens')->count())->toBe(1)
+        ->and(AuditLog::where('client_id', $due->id)->where('event', OAuthAuditEvent::ClientDeleted)->exists())->toBeTrue()
+        ->and(AuditLog::where('event', OAuthAuditEvent::ClientErased)->sole()->only(['client_id', 'details']))->toBe(['client_id' => $due->id, 'details' => ['name' => 'due']]);
+    $disk->assertMissing('oauth-client-logos/due.png')->assertExists('oauth-client-logos/waiting.png');
+});
+
 it('removes files nothing refers to and keeps current, recent and unknown ones', function (): void {
     $disk = Storage::disk('local');
     User::factory()->create()->forceFill(['avatar_path' => 'avatars/current.png'])->save();

@@ -32,7 +32,7 @@ it('combines application name or exact id search with status and type and distin
     foreach ([
         ['search' => 'matching', 'status' => 'live', 'type' => 'web', 'expected' => $live->id],
         ['search' => $spa->id, 'type' => 'spa', 'expected' => $spa->id],
-        ['status' => 'revoked', 'expected' => $revoked->id],
+        ['status' => 'deleted', 'expected' => $revoked->id],
         ['search' => 'Matching', 'status' => 'suspended', 'type' => 'web', 'expected' => $suspended->id],
     ] as $case) {
         $expected = $case['expected'];
@@ -98,7 +98,7 @@ it('warns about ownerless restoration and never silently assigns ownership or en
     $this->actingAs($admin)->withSession(['auth.password_confirmed_at' => now()->timestamp])
         ->get(route('admin.apps.show', $client))->assertOk()
         ->assertInertia(fn (Assert $page) => $page->component('admin/apps/Show')
-            ->where('application.owner_id', null)->where('application.machine', false)->where('canRestore', true)->where('canSuspend', false));
+            ->where('application.owner', null)->where('application.machine', false)->where('canRestore', true)->where('canSuspend', false));
     $this->post(route('admin.apps.restore', $client), ['confirm' => true])->assertRedirect();
     expect($client->fresh()->owner_id)->toBeNull()->and($client->fresh()->status)->toBe(OAuthClientStatus::Testing)
         ->and($client->fresh()->acceptsUser($admin))->toBeFalse();

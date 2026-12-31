@@ -34,7 +34,7 @@ class ListApplications
             });
         }
         $status = $filters['status'] ?? null;
-        if ($status === 'revoked') {
+        if ($status === 'deleted') {
             $query->where('revoked', true);
         } elseif ($status !== null && $status !== '') {
             $query->where('revoked', false)->where('status', $status);

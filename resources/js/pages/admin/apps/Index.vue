@@ -5,6 +5,7 @@ import AppIcon from '../../../components/AppIcon.vue';
 import ApplicationLogo from '../../../components/ApplicationLogo.vue';
 import ConfirmDialog from '../../../components/ConfirmDialog.vue';
 import DataTable from '../../../components/DataTable.vue';
+import DeleteApplicationText from '../../../components/DeleteApplicationText.vue';
 import EmptyState from '../../../components/EmptyState.vue';
 import FilterPanel from '../../../components/FilterPanel.vue';
 import PaginationNav from '../../../components/PaginationNav.vue';
@@ -16,7 +17,7 @@ import { route } from '../../../routes';
 
 defineProps({ applications: { type: Object, required: true }, filters: { type: [Object, Array], required: true } });
 
-const statuses = { testing: 'Testing', live: 'Live', suspended: 'Suspended', revoked: 'Revoked' };
+const statuses = { testing: 'Testing', live: 'Live', suspended: 'Suspended', deleted: 'Deleted' };
 const applicationTypes = { web: 'Web', spa: 'SPA', mobile: 'Mobile', m2m: 'M2M' };
 const verifications = { unverified: 'Unverified', verified: 'Verified' };
 </script>
@@ -58,7 +59,7 @@ const verifications = { unverified: 'Unverified', verified: 'Verified' };
                             <AppIcon name="revoke" /><span class="tooltip" aria-hidden="true">Not available</span>
                         </button>
                         <ConfirmDialog v-if="application.canDelete" icon="trash" method="delete" button="Delete application" :label="`Delete ${application.name}`" :action="route('admin.apps.destroy', { application: application.id })" :title="`Delete ${application.name}?`" :phrase="application.name">
-                            <p>Its keys stop working and nobody can sign in with it any more. This cannot be undone. Aether keeps its record and history.</p>
+                            <DeleteApplicationText />
                         </ConfirmDialog>
                         <button v-else type="button" class="icon-button tooltip-anchor" disabled :aria-label="`Delete ${application.name}: not available`">
                             <AppIcon name="trash" /><span class="tooltip" aria-hidden="true">Not available</span>

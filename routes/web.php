@@ -84,6 +84,8 @@ Route::middleware(['auth', 'verified', RequireAdministrator::class])
             });
             Route::delete('/{application}', [AdminApplicationController::class, 'destroy'])
                 ->middleware('throttle:account-changes')->name('destroy');
+            Route::post('/{application}/undelete', [AdminApplicationController::class, 'undelete'])
+                ->middleware('throttle:account-changes')->name('undelete');
             Route::post('/{application}/suspend', [AdminApplicationController::class, 'suspend'])
                 ->middleware('throttle:account-changes')->name('suspend');
             Route::post('/{application}/restore', [AdminApplicationController::class, 'restore'])
@@ -170,6 +172,7 @@ Route::middleware(['auth', 'verified'])->prefix('developer/apps')->name('develop
     Route::put('/{application}', [ApplicationController::class, 'update'])->middleware('throttle:account-changes')->name('update');
     Route::middleware('password.confirm')->group(function (): void {
         Route::post('/{application}/delete', [ApplicationDeletionController::class, 'store'])->middleware('throttle:account-changes')->block(10, 5)->name('delete.store');
+        Route::post('/{application}/undelete', [ApplicationDeletionController::class, 'undo'])->middleware('throttle:account-changes')->block(10, 5)->name('undelete');
         Route::post('/{application}/secret', [ApplicationCredentialsController::class, 'store'])->middleware('throttle:account-changes')->block(10, 5)->name('secret.store');
         Route::post('/{application}/publish', [ApplicationPublicationController::class, 'store'])->middleware('throttle:account-changes')->name('publish.store');
     });

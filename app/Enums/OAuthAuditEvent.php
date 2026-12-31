@@ -46,6 +46,9 @@ enum OAuthAuditEvent: string
     case ClientTokensRevoked = 'client.tokens_revoked';
     case ClientRestored = 'client.restored';
     case ClientDeleted = 'client.deleted';
+    // "restored" above is the end of a suspension.
+    case ClientUndeleted = 'client.undeleted';
+    case ClientErased = 'client.erased';
     case ConsentGranted = 'consent.granted';
     case ConsentRevoked = 'consent.revoked';
     case CodeReplayed = 'code.replayed';

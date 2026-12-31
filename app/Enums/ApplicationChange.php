@@ -15,11 +15,22 @@ enum ApplicationChange: string
     case FirstPartyRemoved = 'first_party_removed';
     case FirstPartyLost = 'first_party_lost';
     case FirstPartySuspended = 'first_party_suspended';
+    case Deleted = 'deleted';
+    case DeletedByAdministrator = 'deleted_by_administrator';
+    case Undeleted = 'undeleted';
+    case UndeletedByAdministrator = 'undeleted_by_administrator';
 
     /** Done by an administrator, so the owner can only ask about it. */
     public function byAdministrator(): bool
     {
-        return in_array($this, [self::Verified, self::VerificationRemoved, self::FirstPartyAdded, self::FirstPartyRemoved, self::FirstPartySuspended], true);
+        return in_array($this, [self::Verified, self::VerificationRemoved, self::FirstPartyAdded, self::FirstPartyRemoved, self::FirstPartySuspended,
+            self::DeletedByAdministrator, self::UndeletedByAdministrator], true);
+    }
+
+    /** A deleted app has no page of its own for its owner. */
+    public function closesPage(): bool
+    {
+        return in_array($this, [self::Deleted, self::DeletedByAdministrator], true);
     }
 
     public function subject(): string
@@ -32,6 +43,8 @@ enum ApplicationChange: string
             self::FirstPartyAdded => 'Your app is now a first-party app',
             self::FirstPartyRemoved, self::FirstPartyLost => 'Your app is no longer a first-party app',
             self::FirstPartySuspended => 'Your first-party app was suspended',
+            self::Deleted, self::DeletedByAdministrator => 'Your app was deleted',
+            self::Undeleted, self::UndeletedByAdministrator => 'Your deleted app was restored',
         };
     }
 
@@ -48,6 +61,10 @@ enum ApplicationChange: string
             self::FirstPartyRemoved => 'An administrator removed the first-party mark from your app. It still works, but people are asked to allow it before they sign in.',
             self::FirstPartyLost => 'A return address of your app changed or a permission was added, so the app lost its first-party mark. It still works, but people are asked to allow it before they sign in. Only an administrator can give the mark back.',
             self::FirstPartySuspended => 'An administrator suspended your app, so nobody can sign in through it. It also lost its first-party mark. If the app is restored, only an administrator can give the mark back.',
+            self::Deleted => 'Your app was deleted from Aether, so nobody can use it any more. You can restore it under My apps for 30 days. After that it is gone for good.',
+            self::DeletedByAdministrator => 'An administrator deleted your app, so nobody can use it any more. Only an administrator can restore it, for 30 days. After that it is gone for good.',
+            self::Undeleted => 'Your deleted app was restored. It is back in Testing, or still suspended if it was suspended before. If it uses a client secret, the old one no longer works and a new one was shown in Aether.',
+            self::UndeletedByAdministrator => 'An administrator restored your deleted app. It is back in Testing, or still suspended if it was suspended before. If it uses a client secret, the old one no longer works: get a new one on the page of the app.',
         };
     }
 }

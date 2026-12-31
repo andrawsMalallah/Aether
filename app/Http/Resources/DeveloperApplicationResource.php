@@ -26,7 +26,7 @@ class DeveloperApplicationResource extends JsonResource
                 OAuthAppType::Mobile => 'Mobile app',
                 OAuthAppType::Machine => 'Machine client',
             },
-            'status' => $this->revoked ? 'Revoked' : match ($this->status) {
+            'status' => $this->revoked ? 'Deleted' : match ($this->status) {
                 OAuthClientStatus::Testing => 'Testing',
                 OAuthClientStatus::Live => 'Live',
                 OAuthClientStatus::Suspended => 'Suspended',

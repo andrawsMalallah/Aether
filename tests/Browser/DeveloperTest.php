@@ -252,12 +252,12 @@ it('says what happens before a secret is replaced or an app is deleted', functio
     openStill(route('developer.apps.show', $client))->press('Get a new secret')->assertSee('The old secret keeps working for 24 hours')->assertDontSee($secretEffect)
         ->check('leaked')->assertSee($secretEffect)->assertDontSee('The old secret keeps working for 24 hours')
         ->type('confirm', 'Test application')->click('.dialog [type=submit]')->assertSee('Your new secret is ready.')->assertPresent('#client-secret')->assertNoSmoke();
-    openStill('/developer/apps')->click('[aria-label="Delete Test application"]')->assertSee($deleteEffect)->assertSee('Aether keeps its record and history for administrators.')
+    openStill('/developer/apps')->click('[aria-label="Delete Test application"]')->assertSee($deleteEffect)->assertSee('You can restore it on this page for 30 days.')
         ->type('confirm', 'Test application')->click('.dialog [type=submit]')->assertSee('No apps yet')->assertNoSmoke();
     expect($client->fresh()->revoked)->toBeTrue();
 })->with([
-    'app' => [OAuthAppType::Web, 'Nobody can sign in to your app until you give it the new one.', 'Nobody can sign in through this app again.'],
-    'service' => [OAuthAppType::Machine, 'Your service cannot get a new token until you give it the new secret.', 'Your service can never get a token again'],
+    'app' => [OAuthAppType::Web, 'Nobody can sign in to your app until you give it the new one.', 'Nobody can sign in through this app any more.'],
+    'service' => [OAuthAppType::Machine, 'Your service cannot get a new token until you give it the new secret.', 'Your service can no longer get a token'],
 ]);
 
 it('shows until when the old secret works after a normal change', function (): void {
@@ -363,4 +363,18 @@ it('asks for the password only when a return address changes, and keeps what was
         ->assertValue('redirect_urls', 'https://other.example/callback')->assertValue('name', 'Renamed app')
         ->fill('current_password', 'password')->press('Save settings')->assertPathIs('/developer/apps/'.$client->id)->assertNoSmoke();
     expect($client->fresh()->redirect_uris)->toBe(['https://other.example/callback']);
+});
+
+it('deletes an app, restores it and shows its new secret', function (): void {
+    $this->withSession(['auth.password_confirmed_at' => now()->timestamp]);
+    $client = oauthClientFixture($this->owner, true);
+    $oldSecret = $client->plainSecret;
+
+    openStill('/developer/apps')->assertDontSee('Recently deleted')
+        ->click('[aria-label="Delete Test application"]')->type('confirm', 'Test application')->click('.dialog [type=submit]')
+        ->assertSee('Recently deleted')->assertSee('You can restore it until')
+        ->resize(320, 800)->assertScript('document.documentElement.scrollWidth <= document.documentElement.clientWidth')->resize(1280, 900)
+        ->click('[aria-label="Restore Test application"]')->assertSee('Your app returns to Testing')->click('.dialog [type=submit]')
+        ->assertPathIs('/developer/apps/'.$client->id)->assertSee('Your app is restored.')->assertPresent('#client-secret')->assertSee('Testing')->assertNoSmoke();
+    expect($client->fresh()->revoked)->toBeFalse()->and($client->fresh()->acceptsSecret($oldSecret))->toBeFalse();
 });

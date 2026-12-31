@@ -5,7 +5,7 @@ defineProps({ status: { type: String, required: true } });
 const tones = {
     Live: 'success', On: 'success', Ready: 'success', Verified: 'success', 'This session': 'success',
     Testing: 'warning', Unverified: 'warning', Preparing: 'warning',
-    Suspended: 'danger', Revoked: 'danger', Failed: 'danger', Unavailable: 'danger',
+    Suspended: 'danger', Deleted: 'danger', Failed: 'danger', Unavailable: 'danger',
 };
 </script>
 

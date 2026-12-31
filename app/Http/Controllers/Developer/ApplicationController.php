@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Developer;
 
 use App\Actions\Developer\ListApplications;
+use App\Actions\Developer\ListDeletedApplications;
 use App\Actions\Developer\RegisterApplication;
 use App\Actions\Developer\UpdateApplication;
 use App\Http\Controllers\Controller;
@@ -90,19 +91,30 @@ class ApplicationController extends Controller
         return to_route('developer.apps.show', $application)->with('status', 'Your app settings have been saved.');
     }
 
-    public function index(Request $request, ListApplications $action): InertiaResponse
+    public function index(Request $request, ListApplications $action, ListDeletedApplications $deleted): InertiaResponse
     {
         Gate::authorize('viewAny', OAuthClient::class);
         /** @var User $user */
         $user = $request->user();
-        $applications = $action->handle($user);
+        // Each list keeps the page of the other one.
+        $applications = $action->handle($user)->withQueryString();
         $applications->through(fn (OAuthClient $client): array => [
             ...(new DeveloperApplicationResource($client))->resolve($request),
             'canUpdate' => Gate::allows('update', $client),
             'canDelete' => Gate::allows('delete', $client),
         ]);
+        $deletedApplications = $deleted->handle($user)->withQueryString();
+        $deletedApplications->through(fn (OAuthClient $client): array => [
+            ...(new DeveloperApplicationResource($client))->resolve($request),
+            'restorable_until' => $client->restorableUntil()?->toIso8601String(),
+            'canUndelete' => Gate::allows('undelete', $client),
+        ]);
 
-        return Inertia::render('developer/Index', ['applications' => $applications, 'appLimitReached' => ApplicationLimit::reachedBy($user)]);
+        return Inertia::render('developer/Index', [
+            'applications' => $applications,
+            'deletedApplications' => $deletedApplications,
+            'appLimitReached' => ApplicationLimit::reachedBy($user),
+        ]);
     }
 
     private function appLimitReached(Request $request): ?int

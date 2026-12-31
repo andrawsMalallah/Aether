@@ -7,6 +7,7 @@ use App\Actions\Maintenance\DeleteOldRecords;
 use App\Actions\Maintenance\DeleteUnusedFiles;
 use App\Actions\Maintenance\DeleteUnverifiedAccounts;
 use App\Actions\Maintenance\EraseDeletedAccounts;
+use App\Actions\Maintenance\EraseDeletedApplications;
 use Illuminate\Console\Command;
 use Throwable;
 
@@ -17,11 +18,12 @@ class CleanUp extends Command
 
     protected $description = 'Remove old records, abandoned and deleted accounts, and unused files';
 
-    public function handle(EraseDeletedAccounts $deletedAccounts, DeleteUnverifiedAccounts $unverifiedAccounts,
+    public function handle(EraseDeletedAccounts $deletedAccounts, EraseDeletedApplications $deletedApplications, DeleteUnverifiedAccounts $unverifiedAccounts,
         DeleteExpiredExports $exports, DeleteOldRecords $records, DeleteUnusedFiles $files): int
     {
         $steps = [
             'Deleted accounts erased' => $deletedAccounts->handle(...),
+            'Deleted apps' => $deletedApplications->handle(...),
             'Accounts never verified' => $unverifiedAccounts->handle(...),
             'Expired data exports' => $exports->handle(...),
             'Expired sessions' => $records->sessions(...),

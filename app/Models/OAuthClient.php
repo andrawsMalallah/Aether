@@ -20,9 +20,14 @@ use Laravel\Passport\Scope;
  * @property string|null $previous_secret
  * @property CarbonInterface|null $previous_secret_expires_at
  * @property CarbonInterface|null $verified_at
+ * @property CarbonInterface|null $deleted_at
+ * @property int|null $deleted_by
  */
 class OAuthClient extends Client
 {
+    /** After that the weekly cleanup removes the app. The pages and emails state this number too. */
+    public const DAYS_TO_RESTORE = 30;
+
     // Trust and lifecycle flags are assigned only by privileged application actions.
     /** @var list<string> */
     protected $fillable = ['name', 'redirect_uris', 'logo_path', 'homepage_url'];
@@ -42,6 +47,8 @@ class OAuthClient extends Client
         'app_type' => OAuthAppType::class,
         'verified_at' => 'datetime',
         'previous_secret_expires_at' => 'datetime',
+        'deleted_at' => 'datetime',
+        'deleted_by' => 'integer',
     ];
 
     protected static function booted(): void
@@ -148,6 +155,12 @@ class OAuthClient extends Client
     public function ownerSuspended(): bool
     {
         return $this->owner instanceof User && $this->owner->suspended_at !== null;
+    }
+
+    /** Null for an app that is not deleted, or that was deleted before Aether kept the date. */
+    public function restorableUntil(): ?CarbonInterface
+    {
+        return $this->revoked ? $this->deleted_at?->toImmutable()->addDays(self::DAYS_TO_RESTORE) : null;
     }
 
     public function supportsDeveloperManagement(): bool

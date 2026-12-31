@@ -21,7 +21,7 @@ class DeleteUnusedFiles
     public function handle(): int
     {
         return $this->sweep('avatars', fn (Collection $paths): Collection => User::whereIn('avatar_path', $paths)->pluck('avatar_path'))
-            // Deleted apps keep their record, and with it their logo.
+            // A deleted app keeps its record, and with it its logo, for as long as it can be restored.
             + $this->sweep('oauth-client-logos', fn (Collection $paths): Collection => OAuthClient::query()->whereIn('logo_path', $paths)->pluck('logo_path'))
             + $this->sweep('account-exports', $this->exportFilesInUse(...));
     }

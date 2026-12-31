@@ -29,7 +29,7 @@ class OAuthClientPolicy
         return $this->administer($user, $client) && $client->available();
     }
 
-    /** Deleting is final, so it covers only what a developer could have deleted themselves. */
+    /** Covers only what a developer could have deleted themselves. */
     public function deleteAsAdministrator(User $user, OAuthClient $client): bool
     {
         return $this->administer($user, $client) && ! $client->revoked && $client->supportsDeveloperManagement();
@@ -38,6 +38,12 @@ class OAuthClientPolicy
     public function restore(User $user, OAuthClient $client): bool
     {
         return $this->administer($user, $client) && ! $client->revoked && $client->status === OAuthClientStatus::Suspended;
+    }
+
+    /** Undoes a deletion. "restore" above ends a suspension. */
+    public function undeleteAsAdministrator(User $user, OAuthClient $client): bool
+    {
+        return $this->administer($user, $client) && $this->canComeBack($client);
     }
 
     public function create(User $user): bool
@@ -98,8 +104,7 @@ class OAuthClientPolicy
 
     public function view(User $user, OAuthClient $client): bool
     {
-        return $this->viewAny($user) && ! $client->revoked && $client->owner_type === $user->getMorphClass()
-            && (string) $client->owner_id === (string) $user->getKey();
+        return ! $client->revoked && $this->owns($user, $client);
     }
 
     public function update(User $user, OAuthClient $client): bool
@@ -115,6 +120,12 @@ class OAuthClientPolicy
     public function delete(User $user, OAuthClient $client): bool
     {
         return $this->view($user, $client) && $client->supportsDeveloperManagement();
+    }
+
+    /** An app that an administrator deleted stays deleted until an administrator restores it. */
+    public function undelete(User $user, OAuthClient $client): bool
+    {
+        return $this->owns($user, $client) && $client->deleted_by === $user->id && $this->canComeBack($client);
     }
 
     public function publish(User $user, OAuthClient $client): bool
@@ -147,5 +158,21 @@ class OAuthClientPolicy
     public function viewLogo(User $user, OAuthClient $client): bool
     {
         return ($client->verified() && $this->authorize($user, $client)) || $this->view($user, $client) || $this->administer($user, $client);
+    }
+
+    private function owns(User $user, OAuthClient $client): bool
+    {
+        return $this->viewAny($user) && $client->owner_type === $user->getMorphClass()
+            && (string) $client->owner_id === (string) $user->getKey();
+    }
+
+    private function canComeBack(OAuthClient $client): bool
+    {
+        if ($client->restorableUntil()?->isFuture() !== true || ! $client->supportsDeveloperManagement()) {
+            return false;
+        }
+
+        // An account cannot be erased while it has an app, so none may return to one that is being deleted.
+        return ! $client->owner instanceof User || ($client->owner->deletion_requested_at === null && $client->owner->anonymized_at === null);
     }
 }

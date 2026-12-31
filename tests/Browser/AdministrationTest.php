@@ -163,10 +163,24 @@ it('views, revokes and deletes an application from the icons in its row', functi
     $page = openStill('/admin/apps')->click('[aria-label="Revoke the tokens of Notes"]')->type('confirm', 'Notes')->click('.dialog [type=submit]')
         ->assertSee('Tokens revoked.')->assertPathIs('/admin/apps');
 
-    $page->click('[aria-label="Delete Notes"]')->assertSee('This cannot be undone.')->type('confirm', 'Notes')->click('.dialog [type=submit]')
-        ->assertSee('Application deleted.')->assertSeeIn('.table tbody tr', 'Revoked')->assertPathIs('/admin/apps')
+    $page->click('[aria-label="Delete Notes"]')->assertSee('You can restore it on its page for 30 days')->type('confirm', 'Notes')->click('.dialog [type=submit]')
+        ->assertSee('Application deleted.')->assertSeeIn('.table tbody tr', 'Deleted')->assertPathIs('/admin/apps')
         ->assertPresent('.table__actions button[disabled][aria-label="Delete Notes: not available"]')->assertNoSmoke();
     expect($client->fresh()->revoked)->toBeTrue();
+});
+
+it('deletes and restores an application on its own page', function (): void {
+    Notification::fake();
+    $owner = User::factory()->create(['name' => 'Ada Owner', 'is_developer' => true]);
+    $client = oauthClientFixture($owner, true);
+    $client->forceFill(['name' => 'Notes'])->save();
+
+    openStill('/admin/apps/'.$client->id)->press('Delete application')->assertDisabled('.dialog [type=submit]')->fill('confirm', 'Notes')->click('.dialog [type=submit]')
+        ->assertSee('Application deleted.')->assertPathIs('/admin/apps/'.$client->id)->assertSee('This app is deleted. You can restore it until')->assertDontSee('First-party app')
+        ->press('Restore application')->assertSee('Its old client secret no longer works.')->click('.dialog [type=submit]')
+        ->assertSee('Deletion undone.')->assertSee('Suspend application')->assertDontSee('This app is deleted')
+        ->click('.facts a')->assertPathIs('/admin/users/'.$owner->id)->assertNoSmoke();
+    expect($client->fresh()->revoked)->toBeFalse();
 });
 
 it('shows each person with their photo and email, and views them from the row', function (): void {
