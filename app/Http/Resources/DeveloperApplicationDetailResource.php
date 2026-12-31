@@ -18,6 +18,7 @@ class DeveloperApplicationDetailResource extends JsonResource
             'confidential' => $this->confidential(),
             'machine' => $this->app_type === OAuthAppType::Machine,
             'mobile' => $this->app_type === OAuthAppType::Mobile,
+            'first_party' => $this->first_party,
             'homepage_url' => $this->homepage_url,
             'redirect_uris' => $this->redirect_uris,
             'scopes' => array_intersect_key(config('oauth.scopes'), array_flip($this->allowed_scopes ?? [])),

@@ -47,6 +47,12 @@ class ApplicationController extends Controller
             'canRevokeTokens' => Gate::allows('revokeTokens', $application),
             'canRestore' => Gate::allows('restore', $application),
             'canApproveMachine' => Gate::allows('approveMachine', $application),
+            'canTurnOnApi' => Gate::allows('turnOnApi', $application),
+            'canTurnOffApi' => Gate::allows('turnOffApi', $application),
+            'canAddFirstParty' => Gate::allows('addFirstParty', $application),
+            'canRemoveFirstParty' => Gate::allows('removeFirstParty', $application),
+            // Deleted services stay in the list, but have nothing to lose.
+            'servicesUsingApi' => OAuthClient::query()->whereKey($application->introspection_client_ids ?? [])->where('revoked', false)->count(),
         ]);
     }
 

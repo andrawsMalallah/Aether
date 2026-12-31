@@ -63,6 +63,28 @@ class OAuthClientPolicy
             && $resource->app_type === OAuthAppType::Web && $resource->confidential() && is_array($resource->introspection_client_ids);
     }
 
+    public function turnOnApi(User $user, OAuthClient $client): bool
+    {
+        // Only a web app has a server that can keep the secret it needs to check tokens.
+        return $this->administer($user, $client) && $client->available() && $client->app_type === OAuthAppType::Web
+            && $client->confidential() && $client->introspection_client_ids === null;
+    }
+
+    public function turnOffApi(User $user, OAuthClient $client): bool
+    {
+        return $this->administer($user, $client) && ! $client->revoked && $client->introspection_client_ids !== null;
+    }
+
+    public function addFirstParty(User $user, OAuthClient $client): bool
+    {
+        return $this->administer($user, $client) && ! $client->first_party && $client->canBeFirstParty();
+    }
+
+    public function removeFirstParty(User $user, OAuthClient $client): bool
+    {
+        return $this->administer($user, $client) && ! $client->revoked && $client->first_party;
+    }
+
     public function view(User $user, OAuthClient $client): bool
     {
         return $this->viewAny($user) && ! $client->revoked && $client->owner_type === $user->getMorphClass()

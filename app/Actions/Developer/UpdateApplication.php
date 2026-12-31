@@ -22,7 +22,7 @@ class UpdateApplication
     /** How the audit log names each setting. */
     private const SETTINGS = [
         'name' => 'name', 'homepage_url' => 'homepage', 'redirect_uris' => 'return addresses',
-        'allowed_scopes' => 'permissions', 'logo_path' => 'logo',
+        'allowed_scopes' => 'permissions', 'logo_path' => 'logo', 'first_party' => 'first-party mark',
     ];
 
     /** @param array{name: string, homepage_url?: string|null, redirect_uris?: list<string>, scopes?: list<string>, logo?: UploadedFile|null} $data */
@@ -44,6 +44,13 @@ class UpdateApplication
                 throw ValidationException::withMessages(['current_password' => 'Enter your password to change the return addresses.'])
                     ->redirectTo(route('developer.apps.edit', $client));
             }
+            // An administrator trusted the app as it was. Otherwise whoever gets into the owner's account could
+            // collect sign-ins, or read more about people, without anybody being asked.
+            $permissionsAdded = array_diff($client->allowed_scopes ?? [], $client->getOriginal('allowed_scopes') ?? []) !== [];
+            $firstPartyLost = $client->first_party && ($addressesChanged || $permissionsAdded);
+            if ($firstPartyLost) {
+                $client->first_party = false;
+            }
             if (isset($data['logo'])) {
                 $logoPath = $data['logo']->store('oauth-client-logos', PrivateStorage::name());
                 abort_if($logoPath === false, 500, 'The logo could not be stored. Please try again.');
@@ -59,8 +66,13 @@ class UpdateApplication
                 $details = $this->describeChange($client);
                 $client->save();
                 AuditLog::create(['user_id' => auth()->id(), 'client_id' => $client->id, 'event' => OAuthAuditEvent::ClientUpdated, 'details' => $details]);
-                if ($addressesChanged) {
-                    User::find($client->owner_id)?->notify(new ApplicationSecurityChanged(ApplicationChange::ReturnAddressesChanged, $client->id, $client->name, FriendlyDate::inUtc(now())));
+                $changes = [
+                    ...($addressesChanged ? [ApplicationChange::ReturnAddressesChanged] : []),
+                    ...($firstPartyLost ? [ApplicationChange::FirstPartyLost] : []),
+                ];
+                $owner = $changes === [] ? null : User::find($client->owner_id);
+                foreach ($changes as $change) {
+                    $owner?->notify(new ApplicationSecurityChanged($change, $client->id, $client->name, FriendlyDate::inUtc(now())));
                 }
             }
         });

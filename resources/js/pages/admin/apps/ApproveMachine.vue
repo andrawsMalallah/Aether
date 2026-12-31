@@ -34,7 +34,7 @@ const approve = () => form.post(route('admin.apps.machine.approve', { applicatio
 
         <AlertBox tone="warning">Approving turns this service on with the access you choose here. Its earlier access and tokens stop working. Choose only what it needs.</AlertBox>
 
-        <EmptyState v-if="resources.data.length === 0">No APIs to choose from here. An operator must first set one up, as a Live web app with a client secret.</EmptyState>
+        <EmptyState v-if="resources.data.length === 0">No APIs to choose from yet. Open the web app that is your API and choose “Turn on API access”. The app must be Live. <Link :href="route('admin.apps.index')" :data="{ type: 'web' }">Choose a web app</Link></EmptyState>
         <PagePanel v-else>
             <div class="stack">
                 <fieldset class="fieldset">

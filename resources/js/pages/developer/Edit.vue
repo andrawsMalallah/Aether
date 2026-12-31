@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { useForm } from '@inertiajs/vue3';
 import AppLayout from '../../layouts/AppLayout.vue';
+import AlertBox from '../../components/AlertBox.vue';
 import ApplicationFields from '../../components/ApplicationFields.vue';
 import ApplicationLogo from '../../components/ApplicationLogo.vue';
 import BaseButton from '../../components/BaseButton.vue';
@@ -56,6 +57,7 @@ async function save() {
                 </div>
             </PagePanel>
             <p v-if="!application.machine" class="muted">If you remove a permission, people may have to sign in again. If you change a return address, change it in your app too, or sign-in stops working.</p>
+            <AlertBox v-if="application.first_party" tone="warning">This is a first-party app: people sign in without being asked. If you change a return address or add a permission, it loses its first-party mark until an administrator gives it back.</AlertBox>
             <PagePanel v-if="needsPassword" id="confirm-addresses" title="Confirm the new return addresses">
                 <TextField v-model="form.current_password" name="current_password" label="Your Aether password" type="password" autocomplete="current-password" required help="Return addresses decide where people's sign-ins go." :error="form.errors.current_password" />
             </PagePanel>

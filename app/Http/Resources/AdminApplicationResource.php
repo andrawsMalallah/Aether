@@ -14,6 +14,7 @@ class AdminApplicationResource extends JsonResource
     {
         return [
             ...(new DeveloperApplicationDetailResource($this->resource))->resolve($request),
+            'api' => $this->introspection_client_ids !== null,
             'owner_id' => $this->owner_id,
             'owner_type' => $this->owner_type,
         ];

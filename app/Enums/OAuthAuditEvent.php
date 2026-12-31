@@ -34,6 +34,10 @@ enum OAuthAuditEvent: string
     case ClientSecretRegenerated = 'client.secret_regenerated';
     case ClientPublished = 'client.published';
     case MachineApproved = 'client.machine_approved';
+    case MachineApiTurnedOn = 'client.api_turned_on';
+    case MachineApiTurnedOff = 'client.api_turned_off';
+    case FirstPartyAdded = 'client.first_party_added';
+    case FirstPartyRemoved = 'client.first_party_removed';
     case ClientSuspended = 'client.suspended';
     case ClientTokensRevoked = 'client.tokens_revoked';
     case ClientRestored = 'client.restored';

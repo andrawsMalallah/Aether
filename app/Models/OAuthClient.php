@@ -38,6 +38,17 @@ class OAuthClient extends Client
         return $this->first_party;
     }
 
+    /**
+     * People are not asked before they sign in to a first-party app, so its answers must reach that app only.
+     * Any program on someone's computer can listen on a localhost address, which is why only https counts.
+     */
+    public function canBeFirstParty(): bool
+    {
+        return ! $this->revoked && $this->status === OAuthClientStatus::Live && $this->app_type !== OAuthAppType::Machine
+            && $this->redirect_uris !== []
+            && collect($this->redirect_uris)->every(fn (string $address): bool => str_starts_with(strtolower($address), 'https://'));
+    }
+
     /** @param Scope[] $scopes */
     public function skipsAuthorization(Authenticatable $user, array $scopes): bool
     {

@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Enums\ApplicationChange;
+use App\Support\SuspendedAccount;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -32,12 +33,17 @@ class ApplicationSecurityChanged extends Notification implements ShouldBeEncrypt
 
     public function toMail(object $notifiable): MailMessage
     {
-        return (new MailMessage)->subject($this->change->subject())
+        $message = (new MailMessage)->subject($this->change->subject())
             ->line($this->change->description())
             // Escaped, in one HTML block on one line: see ApplicationApproved.
             ->line(new HtmlString('<p>Application: '.e(Str::squish($this->applicationName)).'</p>'))
-            ->line('Time: '.$this->changedAt)
-            ->line('If this was you, there is nothing to do.')
+            ->line('Time: '.$this->changedAt);
+        if ($this->change->byAdministrator()) {
+            return $message->action('Review your app', route('developer.apps.show', $this->applicationId))
+                ->line(SuspendedAccount::contact('Questions? Contact the Aether operator'));
+        }
+
+        return $message->line('If this was you, there is nothing to do.')
             ->action('Review your app', route('developer.apps.show', $this->applicationId))
             ->line('If this was not you, reset your Aether password right away, then check the settings of your app.');
     }

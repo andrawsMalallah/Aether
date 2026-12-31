@@ -69,6 +69,44 @@ it('approves a machine application with the chosen access only', function (): vo
         ->and($resource->fresh()->introspection_client_ids)->toBe([$machine->id]);
 });
 
+it('turns an app into an API and back, and says who loses access', function (): void {
+    $client = oauthClientFixture(User::factory()->create(['is_developer' => true]), true);
+    $service = oauthClientFixture(confidential: true);
+    $service->forceFill(['app_type' => OAuthAppType::Machine])->save();
+
+    $page = openStill(route('admin.apps.show', $client))->press('Turn on API access')
+        ->assertSee('Nothing can call it yet')->click('.dialog [type=submit]')->assertSee('This app is now an API.');
+    expect($client->fresh()->introspection_client_ids)->toBe([]);
+
+    $client->fresh()->forceFill(['introspection_client_ids' => [$service->id]])->save();
+    $page->navigate(route('admin.apps.show', $client))->press('Turn off API access')->assertSee('1 machine app loses its access')
+        ->type('confirm', 'Test application')->click('.dialog [type=submit]')->assertSee('This app is no longer an API.')->assertNoSmoke();
+    expect($client->fresh()->introspection_client_ids)->toBeNull();
+});
+
+it('makes a Live app first-party and warns its owner what ends that', function (): void {
+    $client = oauthClientFixture($this->administrator, true);
+    $this->administrator->forceFill(['is_developer' => true])->save();
+    $client->forceFill(['status' => OAuthClientStatus::Testing])->save();
+
+    $page = openStill(route('admin.apps.show', $client))->assertSee('Only a Live app')->assertDontSee('Make first-party');
+    $client->forceFill(['status' => OAuthClientStatus::Live])->save();
+
+    $page->navigate(route('admin.apps.show', $client))->press('Make first-party')->type('confirm', 'Test application')
+        ->click('.dialog [type=submit]')->assertSee('This is now a first-party app.')->assertSee('Remove first-party mark');
+    expect($client->fresh()->first_party)->toBeTrue();
+    $page->resize(320, 800)->assertScript('document.documentElement.scrollWidth <= document.documentElement.clientWidth')
+        ->navigate(route('developer.apps.edit', $client))->assertSee('loses its first-party mark')->assertNoSmoke();
+});
+
+it('says where to set up an API when there is none to approve', function (): void {
+    $machine = oauthClientFixture(User::factory()->create(['is_developer' => true]), true);
+    $machine->forceFill(['app_type' => OAuthAppType::Machine, 'status' => OAuthClientStatus::Testing, 'grant_types' => ['client_credentials'], 'redirect_uris' => [], 'allowed_scopes' => []])->save();
+
+    openStill(route('admin.apps.machine.approve.confirm', $machine))->assertSee('Turn on API access')->click('Choose a web app')
+        ->assertPathIs('/admin/apps')->assertQueryStringHas('type', 'web')->assertNoSmoke();
+});
+
 it('names missing people and applications in the audit log', function (): void {
     DB::table('audit_logs')->insert([
         ['event' => 'historical.event', 'user_id' => 99999, 'client_id' => null, 'created_at' => now()],

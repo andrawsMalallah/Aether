@@ -9,6 +9,7 @@ use App\Http\Controllers\Account\SessionController;
 use App\Http\Controllers\Account\TwoFactorController;
 use App\Http\Controllers\Admin\ApplicationController as AdminApplicationController;
 use App\Http\Controllers\Admin\ApplicationTokenRevocationController;
+use App\Http\Controllers\Admin\ApplicationTrustController;
 use App\Http\Controllers\Admin\AuditLogController;
 use App\Http\Controllers\Admin\MachineApprovalController;
 use App\Http\Controllers\Admin\UserAccessController;
@@ -66,6 +67,12 @@ Route::middleware(['auth', 'verified', RequireAdministrator::class])
             Route::get('/{application}/approve-machine', [MachineApprovalController::class, 'show'])->name('machine.approve.confirm');
             Route::post('/{application}/approve-machine', [MachineApprovalController::class, 'store'])
                 ->middleware('throttle:account-changes')->name('machine.approve');
+            Route::middleware('throttle:account-changes')->group(function (): void {
+                Route::post('/{application}/turn-on-api', [ApplicationTrustController::class, 'turnOnApi'])->name('api.turn-on');
+                Route::post('/{application}/turn-off-api', [ApplicationTrustController::class, 'turnOffApi'])->name('api.turn-off');
+                Route::post('/{application}/add-first-party', [ApplicationTrustController::class, 'addFirstParty'])->name('first-party.add');
+                Route::post('/{application}/remove-first-party', [ApplicationTrustController::class, 'removeFirstParty'])->name('first-party.remove');
+            });
             Route::delete('/{application}', [AdminApplicationController::class, 'destroy'])
                 ->middleware('throttle:account-changes')->name('destroy');
             Route::post('/{application}/suspend', [AdminApplicationController::class, 'suspend'])

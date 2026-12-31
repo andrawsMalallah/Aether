@@ -17,6 +17,12 @@ const props = defineProps({
     canRevokeTokens: Boolean,
     canRestore: Boolean,
     canApproveMachine: Boolean,
+    canTurnOnApi: Boolean,
+    canTurnOffApi: Boolean,
+    canAddFirstParty: Boolean,
+    canRemoveFirstParty: Boolean,
+    // How many machine apps would lose access if this app stopped being an API.
+    servicesUsingApi: { type: Number, default: 0 },
 });
 
 const applicationRoute = (name) => route(name, { application: props.application.id });
@@ -56,6 +62,35 @@ const applicationRoute = (name) => route(name, { application: props.application.
                 <li v-for="(label, scope) in application.scopes" :key="scope">{{ scope }} · {{ label }}</li>
                 <li v-if="Object.keys(application.scopes).length === 0">No permissions.</li>
             </ul>
+        </PagePanel>
+
+        <PagePanel v-if="canTurnOnApi || canTurnOffApi" title="API for machine apps">
+            <template #aside><StatusBadge :status="application.api ? 'On' : 'Off'" /></template>
+            <p class="muted">Turn this on if this app is an API that machine apps may call. You can then choose it when you approve a machine app.</p>
+            <AlertBox v-if="application.api && application.status !== 'Live'" tone="warning">This app is not Live, so you cannot choose it for a machine app yet.</AlertBox>
+            <ConfirmDialog v-if="canTurnOnApi" :action="applicationRoute('admin.apps.api.turn-on')" :title="`Make ${application.name} an API?`" button="Turn on API access" variant="secondary">
+                <p>Machine apps can then be approved for it. Nothing can call it yet: you approve each machine app yourself.</p>
+            </ConfirmDialog>
+            <ConfirmDialog v-else :action="applicationRoute('admin.apps.api.turn-off')" :title="`Turn off API access for ${application.name}?`" :phrase="application.name" button="Turn off API access">
+                <p v-if="servicesUsingApi === 0">No machine app uses this API.</p>
+                <template v-else>
+                    <p>{{ servicesUsingApi === 1 ? '1 machine app loses its access' : `${servicesUsingApi} machine apps lose their access` }} to this API right away.</p>
+                    <p>Turning it on again does not bring that back. To give a machine app access again, suspend it, restore it and approve it again.</p>
+                </template>
+            </ConfirmDialog>
+        </PagePanel>
+
+        <PagePanel v-if="!application.machine && application.status !== 'Revoked'" title="First-party app">
+            <template #aside><StatusBadge :status="application.first_party ? 'On' : 'Off'" /></template>
+            <p class="muted">People sign in to a first-party app without being asked to allow it. Use this only for apps you run yourself.</p>
+            <ConfirmDialog v-if="canAddFirstParty" :action="applicationRoute('admin.apps.first-party.add')" :title="`Make ${application.name} first-party?`" :phrase="application.name" button="Make first-party" variant="secondary">
+                <p>Everyone who opens this app while signed in to Aether is signed in there at once. The app gets the permissions listed on this page, and nobody is asked.</p>
+                <p>This ends when a return address changes, a permission is added or the app is suspended. Aether emails the owner.</p>
+            </ConfirmDialog>
+            <ConfirmDialog v-else-if="canRemoveFirstParty" :action="applicationRoute('admin.apps.first-party.remove')" :title="`Remove the first-party mark from ${application.name}?`" button="Remove first-party mark">
+                <p>The app keeps working, but people are asked to allow it before they sign in. Aether emails the owner.</p>
+            </ConfirmDialog>
+            <p v-else>Only a Live app whose return addresses all start with https:// can be first-party.</p>
         </PagePanel>
 
         <PagePanel v-if="canSuspend || canRestore || canRevokeTokens" title="Administrative actions" tone="danger">
