@@ -44,11 +44,11 @@ Render ignores `sync: false` variables inside environment groups, so secret plac
 | `QUEUE_CONNECTION` | `database` |
 | `DB_QUEUE` | `default` |
 | `DB_QUEUE_RETRY_AFTER` | `90` |
-| `MAIL_MAILER` | `smtp` |
+| `MAIL_MAILER` | `brevo`, or `smtp` for any other mail server |
 | `AETHER_PRIVATE_DISK` | `private_s3` |
 | `TRUSTED_PROXIES` | `*`, if visitors can reach the container only through the host's proxy |
 
-Supply the environment-specific `APP_URL`, existing approved `APP_KEY`, `PASSPORT_PRIVATE_KEY`, `PASSPORT_PUBLIC_KEY`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION`, `AWS_BUCKET` and `AETHER_STORAGE_PREFIX` in that same group. Use the canonical HTTPS issuer for `APP_URL`. Keep actual values out of source control; do not generate or rotate real keys during setup without separate approval. Any optional trusted-key ring, Passport payload-encryption key, SMTP scheme or S3-compatible endpoint settings also belong to the same reviewed group when applicable.
+Supply the environment-specific `APP_URL`, existing approved `APP_KEY`, `PASSPORT_PRIVATE_KEY`, `PASSPORT_PUBLIC_KEY`, `BREVO_API_KEY` (for `smtp` instead `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME` and `MAIL_PASSWORD`), `MAIL_FROM_ADDRESS`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION`, `AWS_BUCKET` and `AETHER_STORAGE_PREFIX` in that same group. Use the canonical HTTPS issuer for `APP_URL`. Keep actual values out of source control; do not generate or rotate real keys during setup without separate approval. Any optional trusted-key ring, Passport payload-encryption key, SMTP scheme or S3-compatible endpoint settings also belong to the same reviewed group when applicable.
 
 The template supplies `DB_URL` separately to each service from the same managed database. Do not override it with a different database in the group or a service. Group creation, actual values, resources and activation remain separately approved deployment work; this documentation does not perform that setup.
 

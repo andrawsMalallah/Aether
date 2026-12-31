@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Http\Responses\ErrorPage;
 use Illuminate\Foundation\Console\ServeCommand;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Mail\MailManager;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
@@ -12,8 +13,13 @@ use Inertia\ExceptionResponse;
 use Inertia\Inertia;
 use Inertia\Support\Header;
 use Laravel\Fortify\Fortify;
+use Symfony\Component\HttpClient\HttpClient;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
+use Symfony\Component\Mailer\Bridge\Brevo\Transport\BrevoTransportFactory;
+use Symfony\Component\Mailer\Transport\Dsn;
+use Symfony\Component\Mailer\Transport\TransportInterface;
+use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -24,6 +30,8 @@ class AppServiceProvider extends ServiceProvider
     {
         // Explicit routes keep Form Requests and enumeration-safe responses under our control.
         Fortify::ignoreRoutes();
+        // Used only to send email through Brevo. Without limits, a hanging answer would hold up the queue.
+        $this->app->bind(HttpClientInterface::class, fn (): HttpClientInterface => HttpClient::create(['timeout' => 10, 'max_duration' => 20]));
     }
 
     /**
@@ -43,6 +51,10 @@ class AppServiceProvider extends ServiceProvider
             }
 
             return ErrorPage::for($failure->request, $failure->statusCode(), $expected ? $failure->exception->getHeaders() : [], $failure->exception);
+        });
+        $this->app->afterResolving('mail.manager', function (MailManager $manager): void {
+            $manager->extend('brevo', fn (array $configuration): TransportInterface => (new BrevoTransportFactory(client: $this->app->make(HttpClientInterface::class)))
+                ->create(new Dsn('brevo+api', 'default', $configuration['key'])));
         });
         Password::defaults(fn (): Password => Password::min(8)->uncompromised());
     }
