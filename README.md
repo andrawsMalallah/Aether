@@ -97,7 +97,7 @@ Do not switch a populated environment's backend without an approved file cutover
 - Password changes require the current password, revoke other database sessions and remember-me credentials, cancel pending email changes and end unused reset links. Connected apps keep their access. Password resets also end every session and disconnect every app. Both send a security email.
 - Email changes require the current password. The original address remains active until the new address is confirmed using a signed, expiring link while signed in as the account owner. Both addresses receive queued notifications. Confirming it signs out other sessions, ends reset links for the old address and tells the old address.
 - Auth pages load fonts and other assets from this application. Password validation contacts Have I Been Pwned using Laravel's k-anonymity verifier; tests fake those responses and block unexpected HTTP calls.
-- Terms and privacy pages are clearly marked draft placeholders and need real text before launch.
+- The terms and the privacy policy name Aether Support as the operator. Set `AETHER_CONTACT_EMAIL`, or they show no address. They repeat the numbers in `config/retention.php` and name the services Aether uses, so change them together.
 
 ## Manual verification
 

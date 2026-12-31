@@ -143,11 +143,17 @@ it('opens the public pages without loading a new document', function (): void {
         ->assertScript('window.sameDocument', true)->assertNoSmoke();
 });
 
+it('names who runs Aether in the terms and the privacy policy, with the address once it is set', function (string $path): void {
+    openStill($path)->assertDontSee('Draft')->assertSee('run')->assertSee('Aether Support')->assertDontSee('Aether Support (');
+    config(['app.contact_email' => 'help@example.test']);
+    openStill($path)->assertSee('Aether Support (help@example.test)')->assertPresent('a[href="mailto:help@example.test"]')->assertNoSmoke();
+})->with(['/terms', '/privacy']);
+
 it('shows every public page without script or security policy errors', function (string $path, string $text, string $theme, int $width): void {
     $page = $theme === 'dark' ? visit($path)->inDarkMode() : visit($path)->inLightMode();
 
     $page->resize($width, 900)->assertSee($text)->assertScript('document.documentElement.scrollWidth <= document.documentElement.clientWidth')->assertNoSmoke();
-})->with([['/', 'Sign in once.'], ['/terms', 'Draft placeholder'], ['/privacy', 'Draft placeholder']])->with([['light', 1280], ['dark', 375]]);
+})->with([['/', 'Sign in once.'], ['/terms', 'Last changed on'], ['/privacy', 'Last changed on']])->with([['light', 1280], ['dark', 375]]);
 
 it('plays the home page demonstrations', function (): void {
     $page = openStill('/')->assertSee('Can read your name and email address.')

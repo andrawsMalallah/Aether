@@ -83,19 +83,19 @@ it('guides each application type with its own instructions and exact example cod
         '/.well-known/openid-configuration', 'From your server, with the client ID and secret', 'Check the RS256 signature, iss, aud, expiry and nonce.',
         'Encrypt any tokens you keep', 'never reuse an old refresh token', 'socialiteproviders/openidconnect', 'openid-client', 'jumbojett/openid-connect-php',
         'Authlib', 'Turn on PKCE (S256)', 'open the Set up tab', 'what your library calls the permissions',
-    ], ['Show Vue code', 'Show Laravel code', '<your private client secret>', 'Aether operator', '/oauth/introspect', 'azp']],
+    ], ['Show Vue code', 'Show Laravel code', '<your private client secret>', 'Aether Support', '/oauth/introspect', 'azp']],
     'Browser' => [OAuthAppType::Spa, [
         'This kind of app has no secret, so never add one.', 'Your app can connect from the web addresses of its return addresses.',
         'Keep sign-in tokens in memory only.', 'openid-client', 'Turn on PKCE (S256)',
         'From the browser with client_id only: no secret, no cookies.', 'It must check the access token itself.', 'never reuse an old refresh token',
         'Show Vue code', 'npm install --save-exact openid-client@6.8.8',
         'This example needs all three permissions', 'src/auth.js', 'src/App.vue',
-    ], ['Show Laravel code', 'From your server, with the client ID and secret', 'Get a new secret', 'VITE_AETHER_CLIENT_SECRET', 'Encrypt any tokens you keep', 'Aether operator', 'azp']],
+    ], ['Show Laravel code', 'From your server, with the client ID and secret', 'Get a new secret', 'VITE_AETHER_CLIENT_SECRET', 'Encrypt any tokens you keep', 'Aether Support', 'azp']],
     'Mobile' => [OAuthAppType::Mobile, [
         'to your phone or desktop app', 'This kind of app has no secret, so never add one.', 'never in a web view inside your app',
         'secure storage', 'Aether cannot do it for you or check it.', 'Authorization code with PKCE (S256)', 'Custom schemes such as myapp:// do not work.',
         'never reuse an old refresh token', 'AppAuth', 'Turn on PKCE (S256)',
-    ], ['Get a new secret', 'Aether operator', 'From the browser with client_id only', 'azp']],
+    ], ['Get a new secret', 'Aether Support', 'From the browser with client_id only', 'azp']],
     'Machine' => [OAuthAppType::Machine, [
         'Nobody signs in, so there is no button to add.', 'Approved API permissions', 'stats:read', 'Get a new secret',
         'Connect your service', 'grant_type=client_credentials', 'The API itself must also accept your service.', '/oauth/revoke',

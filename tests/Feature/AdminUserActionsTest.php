@@ -22,7 +22,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 
 uses(RefreshDatabase::class);
 
-const SUSPENDED_MESSAGE = 'Your account is suspended. Contact the Aether operator at help@aether.example.';
+const SUSPENDED_MESSAGE = 'Your account is suspended. Contact Aether Support at help@aether.example.';
 
 beforeEach(function (): void {
     config(['session.driver' => 'database', 'session.connection' => null, 'app.contact_email' => 'help@aether.example']);

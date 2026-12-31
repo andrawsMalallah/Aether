@@ -22,7 +22,7 @@ class PublicPageController extends Controller
     {
         return Inertia::render('legal/Terms')->withViewData([
             'title' => 'Terms of service',
-            'summary' => 'How to use Aether during development and testing.',
+            'summary' => 'The rules for using Aether, for people and for developers.',
         ]);
     }
 
@@ -30,7 +30,7 @@ class PublicPageController extends Controller
     {
         return Inertia::render('legal/Privacy')->withViewData([
             'title' => 'Privacy policy',
-            'summary' => 'What Aether stores about your account and how it is used.',
+            'summary' => 'What Aether stores about you, why, for how long, and who receives it.',
         ]);
     }
 

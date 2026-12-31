@@ -19,13 +19,13 @@ class AccountSecurityChanged extends QueuedEmail
             ->line($this->change->description())
             ->line('Time: '.$this->changedAt);
         if ($this->change->byAdministrator()) {
-            return $message->line(SuspendedAccount::contact('Questions? Contact the Aether operator'));
+            return $message->line(SuspendedAccount::contact('Questions? Contact Aether Support'));
         }
         $message->line('If this was you, there is nothing to do.');
 
-        // The old address can no longer reset the password, so only the operator can help there.
+        // The old address can no longer reset the password, so only Aether Support can help there.
         if ($this->change === AccountChange::EmailChanged) {
-            return $message->line(SuspendedAccount::contact('If this was not you, contact the Aether operator right away'));
+            return $message->line(SuspendedAccount::contact('If this was not you, contact Aether Support right away'));
         }
 
         return $message->action('Review account security', route('account.security'))

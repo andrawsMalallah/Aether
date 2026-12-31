@@ -8,5 +8,5 @@ const email = computed(() => page.props.operatorEmail);
 </script>
 
 <template>
-    <span>the Aether operator<template v-if="email">{{ ' (' }}<a :href="`mailto:${email}`">{{ email }}</a>)</template></span>
+    <span>Aether Support<template v-if="email">{{ ' (' }}<a :href="`mailto:${email}`">{{ email }}</a>)</template></span>
 </template>

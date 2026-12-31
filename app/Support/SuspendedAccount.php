@@ -6,7 +6,7 @@ final class SuspendedAccount
 {
     public static function message(): string
     {
-        return 'Your account is suspended. '.self::contact('Contact the Aether operator');
+        return 'Your account is suspended. '.self::contact('Contact Aether Support');
     }
 
     /** Ends a sentence with the operator's address, when one is set. */
