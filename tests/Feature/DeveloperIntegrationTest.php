@@ -42,6 +42,7 @@ it('shows saved web integration settings using the canonical issuer without cred
                 'issuer' => 'https://identity.example',
                 'token_endpoint' => 'https://identity.example/oauth/token',
                 'revocation_endpoint' => 'https://identity.example/oauth/revoke',
+                'end_session_endpoint' => 'https://identity.example/oauth/logout',
             ]));
     expect(array_keys(inertiaProps($response)['application']['scopes']))->toBe(['openid', 'email']);
     assertPageLacks($response, $client->plainSecret, $client->secret, 'stats:read', '/oauth/introspect', 'client_credentials');
@@ -65,35 +66,22 @@ it('keeps integration instructions behind verified owner access', function (): v
     expect(inertiaPage($refused)['component'])->toBe('Error')->and(inertiaProps($refused))->not->toHaveKeys(['application', 'examples']);
 });
 
-it('sends the example files byte for byte and only for the application\'s own type', function (OAuthAppType $type, string $folder, array $filenames): void {
+it('sends the example files byte for byte, and only to Browser applications', function (OAuthAppType $type): void {
     $owner = User::factory()->create(['is_developer' => true]);
     $client = integrationClient($owner, $type);
     $response = $this->actingAs($owner)->get(route('developer.apps.show', $client))->assertOk();
 
-    $examples = inertiaProps($response)['examples'];
-    expect(array_keys($examples))->toBe($filenames)->and($examples)->toBe(IntegrationExamples::for($type));
-    foreach ($filenames as $filename) {
-        expect($examples[$filename])->toBe(file_get_contents(resource_path("examples/$folder/$filename")));
-        if (str_starts_with($examples[$filename], '<?php')) {
-            expect(token_get_all($examples[$filename], TOKEN_PARSE))->not->toBeEmpty();
-        }
-    }
+    $files = ['auth.js', 'App.vue', 'example.css'];
+    expect(inertiaProps($response)['examples'])->toBe($type !== OAuthAppType::Spa ? null
+        : array_combine($files, array_map(fn (string $file): string => file_get_contents(resource_path('examples/browser/'.$file)), $files)));
     assertPageLacks($response, ...array_filter([$client->plainSecret, $client->secret]));
     // Inside the document the source is data: none of its tags may reach the page as markup.
     $response->assertDontSee('<script setup>', false);
-})->with([
-    'Web' => [OAuthAppType::Web, 'laravel', ['oidc.php', 'AetherExampleCallbackRequest.php', 'RevokeAetherExampleToken.php', 'AetherExampleController.php', 'web.php', 'aether-example.blade.php']],
-    'Browser' => [OAuthAppType::Spa, 'browser', ['auth.js', 'App.vue', 'example.css']],
-    'Mobile' => [OAuthAppType::Mobile, 'mobile', []],
-    'Machine' => [OAuthAppType::Machine, 'machine', ['aether-machine.php', 'ReadAetherStats.php']],
-]);
+})->with(OAuthAppType::cases());
 
-it('keeps the security measures in the published examples', function (): void {
-    $laravel = implode("\n", IntegrationExamples::for(OAuthAppType::Web));
-    $browser = implode("\n", IntegrationExamples::for(OAuthAppType::Spa));
-
-    expect($laravel)->toContain('ShouldBeEncrypted', 'aether_attempt_expires', '@csrf', "{{ \$identity['subject'] }}")
-        ->and($browser)->toContain('credentials: "omit"', 'protocol.None()', 'expectedNonce: attempt.nonce', 'expectedState: attempt.state', 'enableNonRepudiationChecks')
+it('keeps the security measures in the published example', function (): void {
+    expect(implode("\n", IntegrationExamples::browser()))
+        ->toContain('credentials: "omit"', 'protocol.None()', 'expectedNonce: attempt.nonce', 'expectedState: attempt.state', 'enableNonRepudiationChecks')
         ->not->toContain('VITE_AETHER_CLIENT_SECRET');
 });
 
@@ -101,7 +89,7 @@ it('sends no integration settings for unavailable applications beyond their refe
     $owner = User::factory()->create(['is_developer' => true]);
     $client = integrationClient($owner, OAuthAppType::Web, ['status' => OAuthClientStatus::Suspended]);
     $this->actingAs($owner)->get(route('developer.apps.show', $client))->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->where('application.status', 'Suspended')
+        ->assertInertia(fn (Assert $page) => $page->where('application.status', 'suspended')
             ->where('canPublish', false)->where('canRegenerate', false));
     $this->get(route('developer.apps.index'))->assertInertia(fn (Assert $page) => $page->where('applications.data.0.canUpdate', false));
 });

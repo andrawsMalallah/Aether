@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\AuditLog;
 use App\Models\Consent;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -39,6 +40,20 @@ it('signs in from an app and returns to it after Allow', function (): void {
     expect(Consent::count())->toBe(1);
 });
 
+it('lets someone answer again when something in between refuses Allow or Deny', function (string $button, int $status, string $message): void {
+    Route::middleware('web')->match(['post', 'delete'], '/_test/refused', fn () => response('<h1>Refused by the web server</h1>', $status));
+    $this->actingAs($this->user);
+
+    $page = openStill(clientSignIn($this->user))->assertSee('Continue to Notes');
+    $page->script("(() => { const open = XMLHttpRequest.prototype.open; XMLHttpRequest.prototype.open = function (method, url, ...rest) { XMLHttpRequest.prototype.open = open; return open.call(this, method, '/_test/refused', ...rest); }; })()");
+    // The first answer is refused and explained; the second one arrives.
+    $page->press($button)->assertSee($message)->assertDontSee('Processing…')
+        ->press($button)->assertHostIs('localhost')->assertPathIs('/privacy');
+})->with([
+    ['Allow', 413, 'Aether could not accept this request.'],
+    ['Deny', 502, 'Aether cannot complete this request right now.'],
+]);
+
 it('leads from the Allow page to the report page and back', function (): void {
     config(['app.contact_email' => 'help@aether.example']);
     $this->actingAs($this->user);
@@ -70,6 +85,27 @@ it('signs in with a second step and returns to the app after Deny', function ():
         ->press('Deny')->assertHostIs('localhost')->assertPathIs('/privacy')->assertQueryStringHas('error', 'access_denied');
 
     expect(Consent::count())->toBe(0);
+});
+
+it('asks before an app signs someone out of Aether, and returns to the app either way', function (string $button, bool $signedOut): void {
+    $this->actingAs($this->user);
+    $client = oauthClientFixture($this->user, true);
+    $address = str_replace('127.0.0.1', 'localhost', ServerManager::instance()->http()->rewrite('/privacy'));
+    $client->forceFill(['name' => 'Notes', 'verified_at' => now(), 'post_logout_redirect_uris' => [$address]])->save();
+
+    openStill('/oauth/logout?'.http_build_query(['client_id' => $client->id, 'post_logout_redirect_uri' => $address, 'state' => 'mine']))
+        ->assertSee('Notes asks if you want to sign out of Aether too.')->assertSee('Signed in as '.$this->user->email)
+        ->assertScript('document.documentElement.scrollWidth <= document.documentElement.clientWidth')->assertNoSmoke()->assertNoAccessibilityIssues()
+        ->click($button)->assertHostIs('localhost')->assertPathIs('/privacy')->assertQueryStringHas('state', 'mine');
+
+    expect(AuditLog::query()->where('event', 'logout')->exists())->toBe($signedOut);
+})->with([['Sign out', true], ['Stay signed in', false]]);
+
+it('says so when an app gives an address that Aether does not know', function (): void {
+    $this->actingAs($this->user);
+    openStill('/oauth/logout?post_logout_redirect_uri=https://unknown.example')->assertSee('An app asks if you want to sign out of Aether too.')
+        ->assertSee('an address that Aether does not know')->press('Sign out')->assertPathIs('/')->assertNoSmoke();
+    openStill('/oauth/logout')->assertSee('You are signed out')->click('Go to Aether')->assertPathIs('/');
 });
 
 it('shows nothing from the account after signing out and pressing Back', function (): void {

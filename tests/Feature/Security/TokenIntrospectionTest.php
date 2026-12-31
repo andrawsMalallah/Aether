@@ -58,9 +58,14 @@ it('supports Basic authentication and rejects mixed or incorrect credentials', f
     $this->getJson('/oauth/introspect')->assertStatus(405);
 });
 
-it('requires explicit permission even with valid confidential client credentials', function (): void {
+it('says nothing about a machine to an app that is no API, and refuses apps without a secret', function (): void {
     $resource = oauthClientFixture(confidential: true);
-    $this->postJson('/oauth/introspect', introspectionCredentials($resource, 'invalid'))->assertUnauthorized()->assertJsonPath('error', 'access_denied');
+    $machine = introspectionMachine();
+    $token = $this->postJson('/oauth/token', ['client_id' => $machine->getKey(), 'client_secret' => $machine->plainSecret, 'grant_type' => 'client_credentials', 'scope' => 'stats:read'])->assertOk()->json('access_token');
+    $this->postJson('/oauth/introspect', introspectionCredentials($resource, $token))->assertOk()->assertExactJson(['active' => false]);
+    $this->postJson('/oauth/introspect', introspectionCredentials($machine, $token))->assertUnauthorized()->assertJsonPath('error', 'access_denied');
+    $resource->forceFill(['status' => OAuthClientStatus::Suspended])->save();
+    $this->postJson('/oauth/introspect', introspectionCredentials($resource, $token))->assertUnauthorized();
     $public = oauthClientFixture();
     $this->postJson('/oauth/introspect', ['client_id' => $public->getKey(), 'token' => 'invalid'])->assertUnauthorized();
 });
@@ -89,7 +94,7 @@ it('rechecks machine lifecycle scopes type and resource permission', function (s
     $token = $this->postJson('/oauth/token', ['client_id' => $machine->getKey(), 'client_secret' => $machine->plainSecret, 'grant_type' => 'client_credentials', 'scope' => 'stats:read'])->assertOk()->json('access_token');
     if ($condition === 'permission') {
         $resource->forceFill(['introspection_client_ids' => []])->save();
-        $this->postJson('/oauth/introspect', introspectionCredentials($resource, $token))->assertUnauthorized();
+        $this->postJson('/oauth/introspect', introspectionCredentials($resource, $token))->assertExactJson(['active' => false]);
 
         return;
     }
@@ -102,13 +107,46 @@ it('rechecks machine lifecycle scopes type and resource permission', function (s
     $this->postJson('/oauth/introspect', introspectionCredentials($resource, $token))->assertExactJson(['active' => false]);
 })->with(['suspended', 'scopes', 'type', 'grant', 'permission']);
 
-it('never reveals user or refresh token metadata to a machine resource', function (): void {
+it('never reveals user or refresh token metadata to an API of another developer', function (): void {
     $client = oauthClientFixture(confidential: true);
     $resource = introspectionResource($client);
     $tokens = $this->postJson('/oauth/token', oauthExchange($client, oauthCode($this, User::factory()->create(), $client)))->assertOk();
     foreach (['access_token', 'refresh_token'] as $field) {
         $this->postJson('/oauth/introspect', introspectionCredentials($resource, $tokens->json($field)))->assertExactJson(['active' => false]);
     }
+});
+
+it('tells a web app about people\'s tokens from the apps of the same developer only', function (): void {
+    $developer = User::factory()->create(['is_developer' => true]);
+    $person = User::factory()->create();
+    $app = oauthClientFixture($developer);
+    $api = oauthClientFixture($developer, confidential: true);
+    $stranger = oauthClientFixture(User::factory()->create(['is_developer' => true]), confidential: true);
+    $withoutOwner = oauthClientFixture(confidential: true);
+    $tokens = $this->postJson('/oauth/token', oauthExchange($app, oauthCode($this, $person, $app, 'openid email')))->assertOk();
+    $token = $tokens->json('access_token');
+
+    $answer = $this->postJson('/oauth/introspect', introspectionCredentials($api, $token))->assertOk()
+        ->assertJsonPath('active', true)->assertJsonPath('sub', $person->public_id)->assertJsonPath('client_id', $app->id)
+        ->assertJsonPath('scope', 'openid email')->assertJsonPath('grant_type', 'authorization_code')->json();
+    expect(json_encode($answer))->not->toContain($person->email)->and($answer)->not->toHaveKeys(['username', 'email', 'name']);
+    foreach ([$stranger, $withoutOwner] as $other) {
+        $this->postJson('/oauth/introspect', introspectionCredentials($other, $token))->assertExactJson(['active' => false]);
+    }
+    // Neither of these gives access to anything.
+    foreach (['refresh_token', 'id_token'] as $field) {
+        $this->postJson('/oauth/introspect', introspectionCredentials($api, $tokens->json($field)))->assertExactJson(['active' => false]);
+    }
+
+    $person->forceFill(['suspended_at' => now()])->save();
+    $this->postJson('/oauth/introspect', introspectionCredentials($api, $token))->assertExactJson(['active' => false]);
+});
+
+it('lets two apps without an owner check only their own tokens', function (): void {
+    [$app, $other] = [oauthClientFixture(confidential: true), oauthClientFixture(confidential: true)];
+    $token = $this->postJson('/oauth/token', oauthExchange($app, oauthCode($this, User::factory()->create(), $app)))->json('access_token');
+    $this->postJson('/oauth/introspect', introspectionCredentials($app, $token))->assertJsonPath('active', true);
+    $this->postJson('/oauth/introspect', introspectionCredentials($other, $token))->assertExactJson(['active' => false]);
 });
 
 it('rejects malformed protocol input without reflecting or flashing it', function (): void {

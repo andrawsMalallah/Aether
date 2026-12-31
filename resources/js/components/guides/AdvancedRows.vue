@@ -3,20 +3,15 @@ import { computed, ref } from 'vue';
 import BaseButton from '../BaseButton.vue';
 import PagePanel from '../PagePanel.vue';
 import SettingRow from '../SettingRow.vue';
-import MachineReference from './MachineReference.vue';
-import MobileReference from './MobileReference.vue';
-import WebReference from './WebReference.vue';
+import IntegrationRules from './IntegrationRules.vue';
 
 // The less used facts about an app, in rows like those on the Keys tab.
 const props = defineProps({
     application: { type: Object, required: true },
     // Null for applications that cannot be connected with a guide.
     integration: { type: Object, default: null },
-    kind: { type: String, required: true },
 });
 
-const references = { machine: MachineReference, mobile: MobileReference, web: WebReference };
-const referenceProps = computed(() => props.kind === 'web' ? { application: props.application } : {});
 const permissions = computed(() => Object.values(props.application.scopes));
 const rulesShown = ref(false);
 </script>
@@ -41,7 +36,7 @@ const rulesShown = ref(false);
                 </template>
             </div>
             <div v-if="integration" id="expert-rules" class="expert-rules stack" :hidden="!rulesShown">
-                <component :is="references[kind]" v-bind="referenceProps" />
+                <IntegrationRules :application="application" />
             </div>
         </div>
     </PagePanel>

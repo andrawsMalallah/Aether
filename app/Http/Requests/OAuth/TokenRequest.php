@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests\OAuth;
 
+use Illuminate\Contracts\Validation\Validator;
+
 class TokenRequest extends OAuthRequest
 {
     /** @return array<string, mixed> */
@@ -17,5 +19,10 @@ class TokenRequest extends OAuthRequest
             'refresh_token' => ['required_if:grant_type,refresh_token', 'string', 'max:8192'],
             'scope' => ['sometimes', 'string', 'max:500'],
         ];
+    }
+
+    protected function errorCode(Validator $validator): string
+    {
+        return isset($validator->failed()['grant_type']['In']) ? 'unsupported_grant_type' : parent::errorCode($validator);
     }
 }

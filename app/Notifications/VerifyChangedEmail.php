@@ -3,29 +3,17 @@
 namespace App\Notifications;
 
 use Carbon\CarbonImmutable;
-use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldBeEncrypted;
-use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
-use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\URL;
 
-class VerifyChangedEmail extends Notification implements ShouldBeEncrypted, ShouldQueue
+class VerifyChangedEmail extends QueuedEmail
 {
-    use Queueable;
-
     public function __construct(
         public readonly int $userId,
         public readonly string $email,
         public readonly CarbonImmutable $expiresAt,
     ) {
-        $this->afterCommit();
-    }
-
-    /** @return list<string> */
-    public function via(object $notifiable): array
-    {
-        return ['mail'];
+        parent::__construct();
     }
 
     public function toMail(object $notifiable): MailMessage

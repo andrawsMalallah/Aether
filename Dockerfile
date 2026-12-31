@@ -6,10 +6,14 @@ COPY resources/ resources/
 COPY vite.config.js ./
 RUN npm run build
 
-FROM php:8.3.38-apache-trixie@sha256:358bdcd2649e07dd0a5f77e0e2790d55665685c313c138e9d3e9cd8183e3ebdc AS platform
+# Only the nginx program and its two standard files are taken from here. Debian's own nginx gets security fixes later.
+FROM nginx:1.30.9-trixie@sha256:3365b0811db5367912f2591c660ec6b4ec3795f3a9e02f675104d1bd25bbb652 AS nginx
+
+# Same Debian release as the nginx image, so that its program finds the libraries it was built with.
+FROM php:8.3.38-fpm-trixie@sha256:87e2c4f16c3e4d4a3a12221098a129aae5fee2f4ce703728818ead0e8926a3dc AS platform
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libpq5 libonig5 libxml2 libcurl4t64 libsodium23 libpng16-16t64 libjpeg62-turbo libwebp7 libzip5 \
-    apache2 apache2-bin libssl3t64 openssl libexpat1 \
+    libssl3t64 openssl libpcre2-8-0 zlib1g libcrypt1 \
     libpq-dev libonig-dev libxml2-dev libcurl4-openssl-dev libsodium-dev \
     libpng-dev libjpeg62-turbo-dev libwebp-dev libzip-dev \
     && docker-php-ext-configure gd --with-jpeg --with-webp \
@@ -17,14 +21,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && apt-get purge -y --auto-remove libpq-dev libonig-dev libxml2-dev libcurl4-openssl-dev libsodium-dev libpng-dev libjpeg62-turbo-dev libwebp-dev libzip-dev \
     && apt-get clean \
     # Fail closed if the configured repositories cannot supply reviewed security fixes.
-    && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' apache2-bin)" ge '2.4.69-1~deb13u1' \
     && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' libssl3t64)" ge '3.5.7-1~deb13u3' \
-    && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' libexpat1)" ge '2.9.0-1~deb13u1' \
-    && a2enmod rewrite headers \
-    && a2dissite 000-default \
-    && a2disconf other-vhosts-access-log \
-    && mkdir -p /var/run/aether /var/lock/aether \
-    && chown www-data:www-data /var/run/aether /var/lock/aether
+    && mkdir -p /var/run/aether \
+    && chown www-data:www-data /var/run/aether
 WORKDIR /var/www/html
 
 # Composer is copied from an official pinned builder; never installed on the host.
@@ -49,7 +48,7 @@ COPY public/ public/
 COPY tests/ tests/
 COPY artisan phpunit.xml ./
 COPY .env.example ./
-COPY docker/database-probe.php docker/database-probe.php
+COPY docker/database-probe.php docker/nginx.conf docker/
 COPY --from=assets /build/public/build/ public/build/
 RUN mkdir -p bootstrap/cache storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs storage/app/private
 
@@ -65,24 +64,30 @@ COPY config/ config/
 COPY database/ database/
 COPY routes/ routes/
 COPY resources/views/ resources/views/
-# Developer guides read these files at render time, beyond the compiled Vite assets.
+# The guide for Browser apps reads these files when the page is shown.
 COPY resources/examples/ resources/examples/
 COPY public/ public/
 COPY artisan composer.json composer.lock ./
-COPY docker/apache.conf /etc/apache2/sites-enabled/aether.conf
+COPY --from=nginx /usr/sbin/nginx /usr/local/bin/nginx
+COPY --from=nginx /etc/nginx/mime.types /etc/nginx/fastcgi_params /etc/nginx/
+COPY docker/nginx.conf /etc/nginx/aether.conf
+COPY docker/php-fpm.conf /usr/local/etc/aether-php-fpm.conf
 COPY docker/php.ini /usr/local/etc/php/conf.d/aether.ini
-COPY docker/entrypoint.sh docker/web.sh /usr/local/bin/
+COPY docker/entrypoint.sh docker/run-role.sh /usr/local/bin/
 COPY docker/database-probe.php docker/database-probe.php
 RUN apt-get purge -y --auto-remove $PHPIZE_DEPS \
     && apt-get clean \
-    && printf 'Listen ${PORT}\n' > /etc/apache2/ports.conf \
     && mkdir -p bootstrap/cache storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs storage/app/private \
-    && chown -R www-data:www-data bootstrap/cache storage /var/run/apache2 /var/lock/apache2 \
+    && chown -R www-data:www-data bootstrap/cache storage \
     && chmod 700 bootstrap/cache storage \
-    && chmod 755 /usr/local/bin/entrypoint.sh /usr/local/bin/web.sh \
+    && chmod 755 /usr/local/bin/entrypoint.sh /usr/local/bin/run-role.sh \
     && php -r 'exit(in_array("argon2id", password_algos(), true) && extension_loaded("pcntl") ? 0 : 1);'
-ENV PORT=10000 APACHE_RUN_USER=www-data APACHE_RUN_GROUP=www-data APACHE_PID_FILE=/var/run/aether/apache.pid APACHE_RUN_DIR=/var/run/aether APACHE_LOCK_DIR=/var/lock/aether APACHE_LOG_DIR=/tmp
+ENV PORT=10000
 USER www-data
+# A mistake in either configuration, or a library that nginx misses, stops the build.
+RUN sed 's/__PORT__/10000/' /etc/nginx/aether.conf > /tmp/nginx-check.conf \
+    && { result=$(nginx -t -e stderr -c /tmp/nginx-check.conf 2>&1 && php-fpm --test --fpm-config /usr/local/etc/aether-php-fpm.conf 2>&1) || { echo "$result"; exit 1; }; } \
+    && rm -rf /tmp/nginx-* /var/run/aether/*
 STOPSIGNAL SIGTERM
 EXPOSE 10000
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

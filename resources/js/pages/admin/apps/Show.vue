@@ -13,6 +13,7 @@ import FriendlyDate from '../../../components/FriendlyDate.vue';
 import PagePanel from '../../../components/PagePanel.vue';
 import StatusBadge from '../../../components/StatusBadge.vue';
 import { route } from '../../../routes';
+import { applicationStatuses, applicationTypes } from '../../../utils/applicationWords';
 
 const props = defineProps({
     application: { type: Object, required: true },
@@ -38,7 +39,7 @@ const props = defineProps({
     servicesUsingApi: { type: Number, default: 0 },
 });
 
-const deleted = computed(() => props.application.status === 'Deleted');
+const deleted = computed(() => props.application.status === 'deleted');
 const applicationRoute = (name) => route(name, { application: props.application.id });
 </script>
 
@@ -46,7 +47,7 @@ const applicationRoute = (name) => route(name, { application: props.application.
     <AppLayout :title="application.name">
         <template #media><ApplicationLogo :name="application.name" :url="application.logo_url" /></template>
         <template #subtitle>
-            <p class="muted text-with-status">{{ application.type }} <StatusBadge :status="application.status" /></p>
+            <p class="muted text-with-status">{{ applicationTypes[application.type] }} <StatusBadge :status="applicationStatuses[application.status]" /></p>
         </template>
         <template v-if="application.machine && canApproveMachine" #action>
             <BaseButton :href="applicationRoute('admin.apps.machine.approve.confirm')">Approve</BaseButton>
@@ -60,8 +61,8 @@ const applicationRoute = (name) => route(name, { application: props.application.
         <PagePanel title="Details">
             <FactList columns>
                 <FactItem label="Client ID">{{ application.id }}</FactItem>
-                <FactItem label="Type">{{ application.type }}</FactItem>
-                <FactItem label="Status">{{ application.status }}</FactItem>
+                <FactItem label="Type">{{ applicationTypes[application.type] }}</FactItem>
+                <FactItem label="Status">{{ applicationStatuses[application.status] }}</FactItem>
                 <FactItem label="Owner">
                     <Link v-if="application.owner" :href="route('admin.users.show', { user: application.owner.id })">{{ application.owner.name }}</Link>
                     <template v-else>No owner</template>
@@ -73,6 +74,12 @@ const applicationRoute = (name) => route(name, { application: props.application.
             <ul class="breakable">
                 <li v-for="callback in application.redirect_uris" :key="callback">{{ callback }}</li>
                 <li v-if="application.redirect_uris.length === 0">No callbacks.</li>
+            </ul>
+        </PagePanel>
+
+        <PagePanel v-if="application.post_logout_redirect_uris.length > 0" title="Sign-out addresses">
+            <ul class="breakable">
+                <li v-for="address in application.post_logout_redirect_uris" :key="address">{{ address }}</li>
             </ul>
         </PagePanel>
 
@@ -98,7 +105,7 @@ const applicationRoute = (name) => route(name, { application: props.application.
         <PagePanel v-if="canTurnOnApi || canTurnOffApi" title="API for machine apps">
             <template #aside><StatusBadge :status="application.api ? 'On' : 'Off'" /></template>
             <p class="muted">Turn this on if this app is an API that machine apps may call. You can then choose it when you approve a machine app.</p>
-            <AlertBox v-if="application.api && application.status !== 'Live'" tone="warning">This app is not Live, so you cannot choose it for a machine app yet.</AlertBox>
+            <AlertBox v-if="application.api && application.status !== 'live'" tone="warning">This app is not Live, so you cannot choose it for a machine app yet.</AlertBox>
             <ConfirmDialog v-if="canTurnOnApi" :action="applicationRoute('admin.apps.api.turn-on')" :title="`Make ${application.name} an API?`" button="Turn on API access" variant="secondary">
                 <p>Machine apps can then be approved for it. Nothing can call it yet: you approve each machine app yourself.</p>
             </ConfirmDialog>

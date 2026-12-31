@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue';
 import CopyButton from '../CopyButton.vue';
+import { tabFromKey } from '../../utils/tabFromKey';
 
 // The issuer is the address of this Aether, with its scheme: https everywhere except on a developer's own computer.
 const props = defineProps({ issuer: { type: String, required: true } });
@@ -41,9 +42,14 @@ const tabButtons = ref([]);
 const fullValue = (value) => (value.startsWith('/') ? props.issuer + value : value);
 
 // The tabs are one stop for the Tab key, so the arrow keys move between them.
-function moveBy(step) {
-    chosenIndex.value = (chosenIndex.value + step + kinds.length) % kinds.length;
-    tabButtons.value[chosenIndex.value].focus();
+function move(event, index) {
+    const target = tabFromKey(event.key, index, kinds.length);
+
+    if (target !== undefined) {
+        event.preventDefault();
+        chosenIndex.value = target;
+        tabButtons.value[target].focus();
+    }
 }
 
 // Copied as columns, so the lines stay readable wherever they are pasted.
@@ -56,7 +62,7 @@ const copiedDetails = computed(() => kind.value.details.map(([name, value]) => n
             <div class="integrate__kinds" role="tablist" aria-label="Kind of application">
                 <button v-for="({ id, label }, index) in kinds" :id="`integrate-tab-${id}`" :key="id" ref="tabButtons" type="button" role="tab"
                     aria-controls="integrate-panel" :aria-selected="chosenIndex === index" :tabindex="chosenIndex === index ? 0 : -1"
-                    @click="chosenIndex = index" @keydown.right.prevent="moveBy(1)" @keydown.left.prevent="moveBy(-1)">
+                    @click="chosenIndex = index" @keydown="move($event, index)">
                     {{ label }}
                 </button>
             </div>

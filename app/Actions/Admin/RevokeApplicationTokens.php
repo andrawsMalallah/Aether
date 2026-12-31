@@ -5,13 +5,13 @@ namespace App\Actions\Admin;
 use App\Enums\OAuthAuditEvent;
 use App\Models\AuditLog;
 use App\Models\OAuthClient;
-use App\Services\OAuth\RevokeClientCredentials;
+use App\Services\OAuth\RevokeCredentials;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 class RevokeApplicationTokens
 {
-    public function __construct(private RevokeClientCredentials $revoke) {}
+    public function __construct(private RevokeCredentials $revoke) {}
 
     public function handle(OAuthClient $application): void
     {
@@ -19,7 +19,7 @@ class RevokeApplicationTokens
             $client = OAuthClient::query()->whereKey($application->id)->lockForUpdate()->firstOrFail();
             Gate::authorize('revokeTokens', $client);
             // Share issuance's client lock without changing availability or future grants.
-            $this->revoke->handle($client);
+            $this->revoke->forClient($client);
             AuditLog::create(['user_id' => auth()->id(), 'client_id' => $client->id, 'event' => OAuthAuditEvent::ClientTokensRevoked]);
         });
     }

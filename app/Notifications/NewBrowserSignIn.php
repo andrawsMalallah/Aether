@@ -2,28 +2,16 @@
 
 namespace App\Notifications;
 
-use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldBeEncrypted;
-use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
-use Illuminate\Notifications\Notification;
 
-class NewBrowserSignIn extends Notification implements ShouldBeEncrypted, ShouldQueue
+class NewBrowserSignIn extends QueuedEmail
 {
-    use Queueable;
-
     public function __construct(
         public readonly string $browser,
         public readonly string $ipAddress,
         public readonly string $signedInAt,
     ) {
-        $this->afterCommit();
-    }
-
-    /** @return list<string> */
-    public function via(object $notifiable): array
-    {
-        return ['mail'];
+        parent::__construct();
     }
 
     public function toMail(object $notifiable): MailMessage
@@ -35,7 +23,7 @@ class NewBrowserSignIn extends Notification implements ShouldBeEncrypted, Should
             ->line('IP address: '.$this->ipAddress)
             ->line('Time: '.$this->signedInAt)
             ->line('Was this you? If so, no action is needed. Browser and device details are estimates.')
-            ->action('Review active sessions', url('/security/sessions'))
+            ->action('Review active sessions', route('account.sessions.index'))
             ->line('If this was not you, reset your password and revoke unfamiliar sessions.');
     }
 }

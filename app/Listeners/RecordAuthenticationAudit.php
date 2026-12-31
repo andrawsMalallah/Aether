@@ -41,7 +41,7 @@ class RecordAuthenticationAudit
     public function handleLogout(Logout $event): void
     {
         if ($event->guard === 'web' && $event->user instanceof User
-            && request()->isMethod('POST') && request()->routeIs('logout')) {
+            && request()->isMethod('POST') && request()->routeIs('logout', 'passport.logout.confirm')) {
             $this->record(OAuthAuditEvent::Logout, $event->user);
         }
     }

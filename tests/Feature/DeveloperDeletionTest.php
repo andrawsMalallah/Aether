@@ -73,7 +73,7 @@ it('permanently revokes credentials and preserves other apps and audit history',
     $this->post(route('developer.apps.delete.store', $client), ['confirm' => true])->assertForbidden();
     $admin = User::factory()->create(['is_admin' => true, 'two_factor_secret' => Crypt::encryptString('test-only'), 'two_factor_confirmed_at' => now()]);
     $this->actingAs($admin)->get(route('admin.apps.show', $client))->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->where('application.status', 'Deleted')->where('canRestore', false));
+        ->assertInertia(fn (Assert $page) => $page->where('application.status', 'deleted')->where('canRestore', false));
     $this->post(route('admin.apps.restore', $client), ['confirm' => true])->assertForbidden();
     $this->get(route('admin.audit.index', ['event' => 'client.deleted', 'client_id' => $client->id]))->assertOk()
         ->assertInertia(fn (Assert $page) => $page->where('logs.data.0.event', 'client.deleted'));

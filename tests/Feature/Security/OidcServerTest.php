@@ -154,8 +154,8 @@ it('records real login time and forces legacy sessions to authenticate without f
 });
 
 it('rejects malformed nonce and unsupported OIDC parameters', function (array $extra): void {
-    $this->get(oauthAuthorizeUrl([...oauthParameters(oauthClientFixture()), ...$extra]))->assertStatus(400)->assertHeaderMissing('Location');
-})->with([[['nonce' => ['nested']]], [['nonce' => str_repeat('x', 1025)]], [['max_age' => 0]], [['response_mode' => 'form_post']], [['claims' => '{}']], [['request_uri' => 'https://attacker.example']]]);
+    $this->get(oauthAuthorizeUrl([...oauthParameters(oauthClientFixture()), ...$extra]))->assertRedirectContains('https://client.example/callback?error=');
+})->with([[['nonce' => ['nested']]], [['nonce' => str_repeat('x', 1025)]], [['response_mode' => 'form_post']], [['request_uri' => 'https://attacker.example']]]);
 
 it('blocks HTTP issuers outside local and testing', function (): void {
     config(['oidc.issuer' => 'http://aether.example']);

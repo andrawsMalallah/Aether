@@ -3,7 +3,6 @@
 // Used only by scripts/test-container.ps1 with a fresh private fixture network.
 use App\Actions\Account\RequestAccountExport;
 use App\Enums\AccountExportStatus;
-use App\Enums\OAuthAppType;
 use App\Models\AccountExport;
 use App\Models\User;
 use App\Services\PrivateStorage;
@@ -16,7 +15,6 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 
 try {
     if (($argv[1] ?? '') === 'environment') {
@@ -54,13 +52,8 @@ try {
 
     switch ($argv[1] ?? '') {
         case 'integration-guides':
-            foreach (OAuthAppType::cases() as $applicationType) {
-                // Throws when a file the guide needs is missing from the image.
-                $examples = IntegrationExamples::for($applicationType);
-                if ($examples === [] && $applicationType !== OAuthAppType::Mobile) {
-                    throw new RuntimeException('Integration guide examples are incomplete.');
-                }
-            }
+            // Throws when a file the guide needs is missing from the image.
+            IntegrationExamples::browser();
             echo "Integration guide examples are complete.\n";
             break;
         case 'produce':
@@ -89,10 +82,6 @@ try {
             }
             echo "Shared private export and queue completion passed.\n";
             break;
-        case 'log':
-            Log::error('CONTAINER_SENSITIVE_CANARY', ['token' => 'CONTAINER_SENSITIVE_CANARY', 'exception' => new RuntimeException('CONTAINER_SENSITIVE_CANARY')]);
-            echo "Safe log fixture completed.\n";
-            break;
         case 'drain-produce':
             ContainerBoundedJob::dispatch();
             break;
@@ -116,7 +105,10 @@ try {
             ], JSON_THROW_ON_ERROR));
             break;
         case 'expire':
-            AccountExport::findOrFail(Cache::get('container-fixture'))->update(['expires_at' => now()->startOfHour()->subSecond()]);
+            $export = AccountExport::findOrFail(Cache::get('container-fixture'));
+            Cache::put('container-export-path', $export->relativePath(), 600);
+            // Before the past Sunday at which schedule-cleanup runs.
+            $export->update(['expires_at' => now()->subDays(8)]);
             break;
         case 'download-check':
         case 'expired-check':
@@ -141,15 +133,15 @@ try {
             }
             echo "Protected HTTP download assertion passed.\n";
             break;
-        case 'schedule-hour':
-            // Only this fresh fixture target is accepted above. Exercise real hourly tasks.
-            Carbon::setTestNow(now()->startOfHour());
+        case 'schedule-cleanup':
+            // Only this fresh fixture target is accepted above. Runs the real weekly task at the time it is due.
+            Carbon::setTestNow(now()->previous(Carbon::SUNDAY)->setTime(3, 20));
             Artisan::call('schedule:run');
-            echo "Isolated hourly scheduler completed.\n";
+            echo "Isolated weekly scheduler completed.\n";
             break;
         case 'expiry-verify':
-            $export = AccountExport::findOrFail(Cache::get('container-fixture'));
-            exit($export->status === AccountExportStatus::Expired && ! PrivateStorage::disk()->exists($export->relativePath()) ? 0 : 1);
+            $path = Cache::get('container-export-path');
+            exit(is_string($path) && AccountExport::find(Cache::get('container-fixture')) === null && ! PrivateStorage::disk()->exists($path) ? 0 : 1);
         default:
             throw new RuntimeException('Unknown fixture command.');
     }

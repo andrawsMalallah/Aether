@@ -1,5 +1,6 @@
 <script setup>
 import { nextTick, ref } from 'vue';
+import { tabFromKey } from '../utils/tabFromKey';
 
 // Parts of one page, one shown at a time. Each tab has a slot named after its id. All stay in the page,
 // so a half-read guide or a secret that was just shown is still there on coming back.
@@ -17,10 +18,8 @@ async function open(id) {
     document.getElementById(`tab-${id}`).focus();
 }
 
-// The arrow keys move between tabs, as screen reader and keyboard users expect of a tab list.
 function move(event, index) {
-    const last = props.tabs.length - 1;
-    const target = { ArrowRight: index === last ? 0 : index + 1, ArrowLeft: index === 0 ? last : index - 1, Home: 0, End: last }[event.key];
+    const target = tabFromKey(event.key, index, props.tabs.length);
 
     if (target !== undefined) {
         event.preventDefault();

@@ -49,7 +49,7 @@ it('lists only owned applications with escaped names and no credentials', functi
     $response = $this->actingAs($user)->get('/developer/apps')->assertOk()
         ->assertDontSee('<script>alert(1)</script>', false)
         ->assertInertia(fn (Assert $page) => $page->where('applications.total', 1)
-            ->where('applications.data.0', ['id' => $own->id, 'name' => '<script>alert(1)</script>', 'logo_url' => null, 'type' => 'Web app', 'status' => 'Live', 'canUpdate' => true, 'canDelete' => true]));
+            ->where('applications.data.0', ['id' => $own->id, 'name' => '<script>alert(1)</script>', 'logo_url' => null, 'type' => 'web', 'status' => 'live', 'canUpdate' => true, 'canDelete' => true]));
     assertPageLacks($response, 'Other private application', 'Unowned provider application', 'Different owner type application', $own->plainSecret, $own->secret);
 });
 

@@ -24,7 +24,7 @@ class RestrictDeletingAccount
         if ($user?->accountAvailable()) {
             return $next($request);
         }
-        if ($request->routeIs('logout')) {
+        if ($request->routeIs('logout', 'passport.logout', 'passport.logout.confirm')) {
             return $next($request);
         }
         $suspended = $user?->suspended_at !== null;

@@ -2,7 +2,7 @@
 
 use App\Http\Controllers\Account\AccountDeletionController;
 use App\Http\Controllers\Account\AccountExportController;
-use App\Http\Controllers\Account\ConnectedAppsController;
+use App\Http\Controllers\Account\ConnectedAppController;
 use App\Http\Controllers\Account\OverviewController;
 use App\Http\Controllers\Account\ProfileController;
 use App\Http\Controllers\Account\SessionController;
@@ -40,8 +40,10 @@ use Laravel\Fortify\Http\Controllers\TwoFactorAuthenticatedSessionController;
 // Reject malformed identifiers before PostgreSQL UUID route-model lookups.
 Route::pattern('application', '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}');
 
-Route::middleware(['auth', 'verified', RequireAdministrator::class])
-    ->prefix('admin/users')->name('admin.users.')->group(function (): void {
+Route::middleware(['auth', 'verified', RequireAdministrator::class])->prefix('admin')->name('admin.')->group(function (): void {
+    Route::get('/audit', [AuditLogController::class, 'index'])->name('audit.index');
+
+    Route::prefix('users')->name('users.')->group(function (): void {
         Route::get('/', [AdminUserController::class, 'index'])->name('index');
         Route::get('/{user}', [AdminUserController::class, 'show'])->whereNumber('user')->name('show');
         Route::get('/{user}/avatar', [AdminUserController::class, 'avatar'])->whereNumber('user')->name('avatar');
@@ -55,43 +57,33 @@ Route::middleware(['auth', 'verified', RequireAdministrator::class])
         });
     });
 
-Route::middleware(['auth', 'verified', RequireAdministrator::class, 'password.confirm', 'throttle:account-changes'])
-    ->prefix('admin/registration')->name('admin.registration.')->group(function (): void {
-        Route::post('/close', [RegistrationSwitchController::class, 'close'])->name('close');
-        Route::post('/open', [RegistrationSwitchController::class, 'open'])->name('open');
-    });
+    Route::middleware(['password.confirm', 'throttle:account-changes'])
+        ->prefix('registration')->name('registration.')->group(function (): void {
+            Route::post('/close', [RegistrationSwitchController::class, 'close'])->name('close');
+            Route::post('/open', [RegistrationSwitchController::class, 'open'])->name('open');
+        });
 
-Route::middleware(['auth', 'verified', RequireAdministrator::class])
-    ->get('/admin/audit', [AuditLogController::class, 'index'])->name('admin.audit.index');
-
-Route::middleware(['auth', 'verified', RequireAdministrator::class])
-    ->prefix('admin/apps')->name('admin.apps.')->group(function (): void {
+    Route::prefix('apps')->name('apps.')->group(function (): void {
         Route::get('/', [AdminApplicationController::class, 'index'])->name('index');
         Route::get('/{application}', [AdminApplicationController::class, 'show'])->name('show');
-        Route::middleware('password.confirm')->group(function (): void {
-            Route::post('/{application}/revoke-tokens', [ApplicationTokenRevocationController::class, 'store'])
-                ->middleware('throttle:account-changes')->name('tokens.revoke');
-            Route::get('/{application}/approve-machine', [MachineApprovalController::class, 'show'])->name('machine.approve.confirm');
-            Route::post('/{application}/approve-machine', [MachineApprovalController::class, 'store'])
-                ->middleware('throttle:account-changes')->name('machine.approve');
-            Route::middleware('throttle:account-changes')->group(function (): void {
-                Route::post('/{application}/verify', [ApplicationTrustController::class, 'verify'])->name('verify');
-                Route::post('/{application}/remove-verification', [ApplicationTrustController::class, 'removeVerification'])->name('verification.remove');
-                Route::post('/{application}/turn-on-api', [ApplicationTrustController::class, 'turnOnApi'])->name('api.turn-on');
-                Route::post('/{application}/turn-off-api', [ApplicationTrustController::class, 'turnOffApi'])->name('api.turn-off');
-                Route::post('/{application}/add-first-party', [ApplicationTrustController::class, 'addFirstParty'])->name('first-party.add');
-                Route::post('/{application}/remove-first-party', [ApplicationTrustController::class, 'removeFirstParty'])->name('first-party.remove');
-            });
-            Route::delete('/{application}', [AdminApplicationController::class, 'destroy'])
-                ->middleware('throttle:account-changes')->name('destroy');
-            Route::post('/{application}/undelete', [AdminApplicationController::class, 'undelete'])
-                ->middleware('throttle:account-changes')->name('undelete');
-            Route::post('/{application}/suspend', [AdminApplicationController::class, 'suspend'])
-                ->middleware('throttle:account-changes')->name('suspend');
-            Route::post('/{application}/restore', [AdminApplicationController::class, 'restore'])
-                ->middleware('throttle:account-changes')->name('restore');
+        Route::get('/{application}/approve-machine', [MachineApprovalController::class, 'show'])
+            ->middleware('password.confirm')->name('machine.approve.confirm');
+        Route::middleware(['password.confirm', 'throttle:account-changes'])->group(function (): void {
+            Route::post('/{application}/approve-machine', [MachineApprovalController::class, 'store'])->name('machine.approve');
+            Route::post('/{application}/revoke-tokens', [ApplicationTokenRevocationController::class, 'store'])->name('tokens.revoke');
+            Route::post('/{application}/verify', [ApplicationTrustController::class, 'verify'])->name('verify');
+            Route::post('/{application}/remove-verification', [ApplicationTrustController::class, 'removeVerification'])->name('verification.remove');
+            Route::post('/{application}/turn-on-api', [ApplicationTrustController::class, 'turnOnApi'])->name('api.turn-on');
+            Route::post('/{application}/turn-off-api', [ApplicationTrustController::class, 'turnOffApi'])->name('api.turn-off');
+            Route::post('/{application}/add-first-party', [ApplicationTrustController::class, 'addFirstParty'])->name('first-party.add');
+            Route::post('/{application}/remove-first-party', [ApplicationTrustController::class, 'removeFirstParty'])->name('first-party.remove');
+            Route::delete('/{application}', [AdminApplicationController::class, 'destroy'])->name('destroy');
+            Route::post('/{application}/undelete', [AdminApplicationController::class, 'undelete'])->name('undelete');
+            Route::post('/{application}/suspend', [AdminApplicationController::class, 'suspend'])->name('suspend');
+            Route::post('/{application}/restore', [AdminApplicationController::class, 'restore'])->name('restore');
         });
     });
+});
 
 Route::get('/', [PublicPageController::class, 'home'])->name('home');
 Route::get('/terms', [PublicPageController::class, 'terms'])->name('terms');
@@ -131,7 +123,7 @@ Route::middleware(['auth', 'verified'])->name('account.')->group(function (): vo
         Route::post('/delete-account/cancel', [AccountDeletionController::class, 'cancel'])->middleware('throttle:account-changes')->block(10, 5)->name('deletion.cancel');
         // Open without a password: only their actions, in the group below, ask for one.
         Route::get('/sessions', [SessionController::class, 'index'])->name('sessions.index');
-        Route::get('/connected-apps', [ConnectedAppsController::class, 'index'])->name('connected-apps.index');
+        Route::get('/connected-apps', [ConnectedAppController::class, 'index'])->name('connected-apps.index');
         Route::middleware('password.confirm')->group(function (): void {
             Route::get('/delete-account', [AccountDeletionController::class, 'show'])->name('deletion.show');
             Route::post('/delete-account', [AccountDeletionController::class, 'store'])->middleware('throttle:account-changes')->block(10, 5)->name('deletion.store');
@@ -139,7 +131,7 @@ Route::middleware(['auth', 'verified'])->name('account.')->group(function (): vo
             Route::post('/data', [AccountExportController::class, 'store'])->middleware('throttle:account-changes')->name('export.store');
             Route::get('/data/{accountExport}/download', [AccountExportController::class, 'download'])->whereUuid('accountExport')->name('export.download');
             Route::get('/2fa', [TwoFactorController::class, 'show'])->name('security');
-            Route::post('/connected-apps/{consent}/disconnect', [ConnectedAppsController::class, 'disconnect'])
+            Route::post('/connected-apps/{consent}/disconnect', [ConnectedAppController::class, 'disconnect'])
                 ->whereNumber('consent')->middleware('throttle:account-changes')->name('connected-apps.disconnect');
             Route::post('/sessions/revoke', [SessionController::class, 'revoke'])->middleware('throttle:account-changes')->name('sessions.revoke');
             Route::post('/sessions/revoke-others', [SessionController::class, 'revokeOthers'])->middleware('throttle:account-changes')->name('sessions.revoke-others');
@@ -156,6 +148,7 @@ Route::middleware(['auth', 'verified'])->name('account.')->group(function (): vo
         // The theme is kept in the browser, so the server only shows the page.
         Route::inertia('/preferences', 'settings/Preferences')->name('preferences');
         Route::get('/avatar', [ProfileController::class, 'avatar'])->name('avatar');
+        Route::delete('/avatar', [ProfileController::class, 'removeAvatar'])->middleware('throttle:account-changes')->name('avatar.remove');
         Route::put('/profile', [ProfileController::class, 'update'])->middleware('throttle:account-changes')->name('profile.update');
         Route::put('/password', [ProfileController::class, 'password'])->middleware('throttle:account-changes')->name('password.update');
         Route::put('/email', [ProfileController::class, 'email'])->middleware('throttle:account-changes')->name('email.update');
@@ -163,8 +156,8 @@ Route::middleware(['auth', 'verified'])->name('account.')->group(function (): vo
     });
 });
 
-Route::middleware(['auth', 'verified'])->get('/developer/apps', [ApplicationController::class, 'index'])->name('developer.apps.index');
 Route::middleware(['auth', 'verified'])->prefix('developer/apps')->name('developer.apps.')->group(function (): void {
+    Route::get('/', [ApplicationController::class, 'index'])->name('index');
     Route::get('/create', [ApplicationController::class, 'create'])->name('create');
     Route::get('/create-machine', [ApplicationController::class, 'createMachine'])->name('machine.create');
     Route::post('/', [ApplicationController::class, 'store'])->middleware('throttle:account-changes')->name('store');

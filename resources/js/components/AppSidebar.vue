@@ -3,9 +3,9 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import { Link, usePage } from '@inertiajs/vue3';
 import AppIcon from './AppIcon.vue';
 import AppMark from './AppMark.vue';
+import UserAvatar from './UserAvatar.vue';
 import { useSignOut } from '../composables/useSignOut';
 import { route } from '../routes';
-import { initials } from '../utils/initials';
 
 // The navigation of signed-in pages. "open" only matters on a phone, where the sidebar slides over the page.
 const props = defineProps({ open: Boolean });
@@ -14,7 +14,6 @@ const emit = defineEmits(['update:open']);
 const page = usePage();
 const { form: signOutForm, signOut } = useSignOut();
 const user = computed(() => page.props.auth.user);
-const userInitials = computed(() => initials(user.value.name));
 
 // Each link lists the pages it stands for; a trailing slash means a whole folder. Overview stands alone, above the areas.
 const overviewPages = ['Overview'];
@@ -138,8 +137,7 @@ onBeforeUnmount(() => {
         </nav>
         <div class="sidebar__account">
             <p class="sidebar__person">
-                <img v-if="user.avatarUrl" class="sidebar__face" :src="user.avatarUrl" alt="Your profile photo" width="36" height="36">
-                <span v-else class="sidebar__face sidebar__face--initials" aria-hidden="true">{{ userInitials }}</span>
+                <UserAvatar :name="user.name" :url="user.avatarUrl" label="Your profile photo" :size="36" />
                 <span class="sidebar__name">{{ user.name }}</span>
             </p>
             <form @submit.prevent="signOut">

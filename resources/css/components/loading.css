@@ -1,0 +1,85 @@
+/* ---------- Loader for the first load: the sun circles the peak until the page is drawn ---------- */
+.boot-loader {
+    position: fixed;
+    inset: 0;
+    display: none;
+    pointer-events: none;
+}
+
+/* Only CSS decides: Vue fills the element before it, and the loader goes. */
+#app:empty + .boot-loader {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    /* A fast connection draws the page before the loader has faded in, so it does not flash. */
+    animation: boot-loader-in 0.3s 0.2s both;
+}
+
+/* Without scripts no page is coming; the message in the document says why. */
+@media (scripting: none) {
+    #app:empty + .boot-loader {
+        display: none;
+    }
+}
+
+.boot-loader svg {
+    width: 7rem;
+    height: 7rem;
+}
+
+.boot-loader__ring,
+.boot-loader__peak {
+    fill: none;
+}
+
+.boot-loader__ring {
+    stroke: var(--line);
+    stroke-width: 1.5;
+}
+
+.boot-loader__peak {
+    stroke: var(--ink);
+    stroke-width: 3.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.boot-loader__centre {
+    fill: var(--ink);
+}
+
+.boot-loader__sun {
+    fill: var(--sun-deep);
+    /* The centre of the ring, in the drawing's own units. */
+    transform-origin: 24px 24px;
+    animation: boot-loader-orbit 1.4s linear infinite;
+}
+
+@keyframes boot-loader-in {
+    from {
+        opacity: 0;
+    }
+}
+
+@keyframes boot-loader-orbit {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* ---------- Loading bar between pages ---------- */
+#nprogress {
+    pointer-events: none;
+}
+
+#nprogress .bar {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 60;
+    height: 3px;
+    background: var(--sun-deep);
+}
+
+h1[tabindex="-1"]:focus {
+    outline: none;
+}

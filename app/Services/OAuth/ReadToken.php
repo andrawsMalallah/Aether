@@ -38,6 +38,32 @@ class ReadToken
 
     public function access(string $token): ?string
     {
+        $identifier = $this->signedByAether($token)?->claims()->get('jti');
+
+        return is_string($identifier) ? $identifier : null;
+    }
+
+    /**
+     * Who an ID token was about, and for which app. It only says whom an app means and opens nothing,
+     * so an old one is as good as a new one.
+     *
+     * @return array{client_id: string, user_id: string}|null
+     */
+    public function identity(string $token): ?array
+    {
+        $claims = $this->signedByAether($token)?->claims();
+        // Access tokens are signed with the same key, but name no issuer.
+        if ($claims?->get('iss') !== app(OidcMetadata::class)->issuer()) {
+            return null;
+        }
+        $clientId = $claims->get('aud')[0] ?? null;
+        $userId = $claims->get('sub');
+
+        return is_string($clientId) && is_string($userId) ? ['client_id' => $clientId, 'user_id' => $userId] : null;
+    }
+
+    private function signedByAether(string $token): ?UnencryptedToken
+    {
         $keys = app(OidcKeys::class)->publicKeys();
         try {
             $parsed = (new Parser(new JoseEncoder))->parse($token);
@@ -46,9 +72,7 @@ class ReadToken
             }
             foreach ($keys as $pem) {
                 if ((new Validator)->validate($parsed, new SignedWith(new Sha256, InMemory::plainText($pem)))) {
-                    $identifier = $parsed->claims()->get('jti');
-
-                    return is_string($identifier) ? $identifier : null;
+                    return $parsed;
                 }
             }
 

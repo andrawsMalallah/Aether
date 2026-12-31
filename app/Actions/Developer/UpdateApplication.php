@@ -22,11 +22,12 @@ class UpdateApplication
     /** How the audit log names each setting. */
     private const SETTINGS = [
         'name' => 'name', 'homepage_url' => 'homepage', 'redirect_uris' => 'return addresses',
+        'post_logout_redirect_uris' => 'sign-out addresses',
         'allowed_scopes' => 'permissions', 'logo_path' => 'logo', 'first_party' => 'first-party mark',
         'verified_at' => 'verification',
     ];
 
-    /** @param array{name: string, homepage_url?: string|null, redirect_uris?: list<string>, scopes?: list<string>, logo?: UploadedFile|null} $data */
+    /** @param array{name: string, homepage_url?: string|null, redirect_uris?: list<string>, post_logout_redirect_uris?: list<string>, scopes?: list<string>, logo?: UploadedFile|null} $data */
     public function handle(OAuthClient $application, array $data, bool $passwordConfirmed): void
     {
         DB::transaction(function () use ($application, $data, $passwordConfirmed): void {
@@ -37,7 +38,11 @@ class UpdateApplication
             ]);
             // Machine API permissions belong to administrators, never owner settings.
             if ($client->app_type !== OAuthAppType::Machine) {
-                $client->forceFill(['redirect_uris' => $data['redirect_uris'] ?? [], 'allowed_scopes' => $data['scopes'] ?? []]);
+                $client->forceFill([
+                    'redirect_uris' => $data['redirect_uris'] ?? [], 'allowed_scopes' => $data['scopes'] ?? [],
+                    // No sign-in goes there, so these need no password and do not end the verification.
+                    'post_logout_redirect_uris' => ($data['post_logout_redirect_uris'] ?? []) ?: null,
+                ]);
             }
             $addressesChanged = $client->isDirty('redirect_uris');
             // Someone at an unlocked computer could otherwise send people's sign-ins to an address of their own.

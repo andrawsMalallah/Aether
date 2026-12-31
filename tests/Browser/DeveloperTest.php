@@ -55,7 +55,7 @@ it('guides each application type with its own instructions and exact example cod
     ])->save();
 
     // Only Browser applications show a code example on the page.
-    $examples = $type === OAuthAppType::Spa ? IntegrationExamples::for($type) : [];
+    $examples = $type === OAuthAppType::Spa ? IntegrationExamples::browser() : [];
     $page = openStill(route('developer.apps.show', $client))->assertPresent('#integration-title');
     // The example arrives after the page itself, and stays folded.
     $page->script('new Promise((resolve) => { const giveUp = Date.now() + 5000; const check = () => '
@@ -92,7 +92,7 @@ it('guides each application type with its own instructions and exact example cod
         'This example needs all three permissions', 'src/auth.js', 'src/App.vue',
     ], ['Show Laravel code', 'From your server, with the client ID and secret', 'Get a new secret', 'VITE_AETHER_CLIENT_SECRET', 'Encrypt any tokens you keep', 'Aether operator', 'azp']],
     'Mobile' => [OAuthAppType::Mobile, [
-        'to your phone or tablet app', 'This kind of app has no secret, so never add one.', 'never in a web view inside your app',
+        'to your phone or desktop app', 'This kind of app has no secret, so never add one.', 'never in a web view inside your app',
         'secure storage', 'Aether cannot do it for you or check it.', 'Authorization code with PKCE (S256)', 'Custom schemes such as myapp:// do not work.',
         'never reuse an old refresh token', 'AppAuth', 'Turn on PKCE (S256)',
     ], ['Get a new secret', 'Aether operator', 'From the browser with client_id only', 'azp']],
@@ -169,7 +169,7 @@ it('shows one step at a time and offers to go live on the last one', function ()
     $client->forceFill(['status' => OAuthClientStatus::Testing])->save();
 
     $page = openStill(route('developer.apps.show', $client))->click('#tab-setup')->assertSee('Your app needs these details to talk to Aether.')
-        ->assertDontSee('Two rules that keep people safe')->assertDontSee('Go live')
+        ->assertDontSee('Two rules that keep people safe')->assertMissing('.timeline .button--primary')
         ->assertDontSee('Next')->assertDontSee('Show my keys');
     $page->click('Add the button')->assertSee('Two rules that keep people safe')->assertDontSee('Your app needs these details to talk to Aether.');
     expect($page->script('document.querySelector(".timeline [aria-current=step]").textContent.trim()'))->toBe('2Add the button');
@@ -177,11 +177,24 @@ it('shows one step at a time and offers to go live on the last one', function ()
     // A step can be opened again by its name.
     $page->click('Copy your keys')->assertSee('Your app needs these details to talk to Aether.')->assertDontSee('Two rules that keep people safe')
         ->click('Try it')->assertSee('Check these three things in your app:')
-        ->press('Go live')->assertSee('You cannot switch back to Testing yourself.')
+        ->click('.timeline .button--primary')->assertSee('You cannot switch back to Testing yourself.')
         ->type('confirm', 'Test application')->click('.dialog [type=submit]')
         ->assertSee('Your app is live. Everyone with a verified Aether account can now sign in.')->assertNoSmoke();
     expect($client->fresh()->status)->toBe(OAuthClientStatus::Live);
 });
+
+it('says that only the owner can sign in to a new app, and lets them go live from there', function (int $width): void {
+    $this->withSession(['auth.password_confirmed_at' => now()->timestamp]);
+    $client = oauthClientFixture($this->owner, true);
+    $client->forceFill(['status' => OAuthClientStatus::Testing])->save();
+
+    openStill(route('developer.apps.show', $client))->resize($width, 800)->assertSeeIn('.alert--action', 'Only you can sign in to this app while it is in Testing.')
+        ->assertSee('Once it is live, people see')
+        ->assertScript('document.documentElement.scrollWidth <= document.documentElement.clientWidth')->assertNoAccessibilityIssues()
+        ->click('.alert--action .button')->type('confirm', 'Test application')->click('.dialog [type=submit]')
+        ->assertSee('Your app is live.')->assertMissing('.alert--action')->assertSee('It works, but people see')->assertNoSmoke();
+    expect($client->fresh()->status)->toBe(OAuthClientStatus::Live);
+})->with([1280, 375]);
 
 it('marks the guide of a suspended application as reference only', function (): void {
     $client = oauthClientFixture($this->owner, true);
@@ -222,17 +235,31 @@ it('takes return addresses one field at a time', function (): void {
         // Its title reads as a field label like the others, not as the heading of a section.
         ->assertScript("(() => { const size = (part) => getComputedStyle(document.querySelector(part)).fontSize; return size('.address-list legend') === size('label[for=name]'); })()")
         ->fill('name', 'Notes')->fill('redirect_urls', 'https://notes.example/callback')
-        ->press('Add another address')->assertScript('document.activeElement.id', 'redirect_urls_2')
+        ->press('Add another return address')->assertScript('document.activeElement.id', 'redirect_urls_2')
         ->fill('redirect_urls_2', 'http://notes.example/other')->press('Register app')
         // The message sits under the address that is wrong.
         ->assertPresent('#redirect_urls_2[aria-invalid="true"]')->assertPresent('#redirect_urls[aria-invalid="false"]');
     expect(OAuthClient::count())->toBe(0);
 
     $page->click('[aria-label="Remove return address 2"]')->assertMissing('#redirect_urls_2')
-        ->press('Add another address')->fill('redirect_urls_2', 'https://notes.example/second')
+        ->press('Add another return address')->fill('redirect_urls_2', 'https://notes.example/second')
         ->assertScript('document.documentElement.scrollWidth <= document.documentElement.clientWidth')
         ->press('Register app')->assertSee('Your app has been registered.')->assertNoSmoke();
     expect(OAuthClient::sole()->redirect_uris)->toBe(['https://notes.example/callback', 'https://notes.example/second']);
+});
+
+it('takes sign-out addresses in their own list and shows them with the keys', function (): void {
+    $page = openStill(route('developer.apps.create'))->select('app_type', 'mobile')
+        ->fill('name', 'Desk notes')->fill('redirect_urls', 'http://127.0.0.1/callback')->fill('logout_urls', 'http://localhost/out')->press('Register app')
+        ->assertPresent('#logout_urls[aria-invalid="true"]')->assertPresent('#redirect_urls[aria-invalid="false"]')->assertSee('Write 127.0.0.1 instead of localhost.')
+        ->fill('logout_urls', 'http://127.0.0.1/out')->press('Add another sign-out address')->assertPresent('#logout_urls_2')->press('Register app')
+        ->assertSee('Your app has been registered.')->assertSee('Mobile or desktop app')->assertSee('http://127.0.0.1/out')->assertSee('/oauth/logout')->assertNoSmoke();
+    $client = OAuthClient::sole();
+    expect($client->post_logout_redirect_uris)->toBe(['http://127.0.0.1/out']);
+
+    $page->navigate(route('developer.apps.edit', $client))->assertValue('logout_urls', 'http://127.0.0.1/out')->clear('logout_urls')->press('Save settings')
+        ->assertSee('Your app settings have been saved.');
+    expect($client->fresh()->post_logout_redirect_uris)->toBeNull();
 });
 
 it('starts a new form when switching to a machine application', function (): void {

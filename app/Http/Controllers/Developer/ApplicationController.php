@@ -6,6 +6,7 @@ use App\Actions\Developer\ListApplications;
 use App\Actions\Developer\ListDeletedApplications;
 use App\Actions\Developer\RegisterApplication;
 use App\Actions\Developer\UpdateApplication;
+use App\Enums\OAuthAppType;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Developer\RegisterApplicationRequest;
 use App\Http\Requests\Developer\UpdateApplicationRequest;
@@ -65,9 +66,10 @@ class ApplicationController extends Controller
             'canPublish' => Gate::allows('publish', $application),
             'oldSecretWorksUntil' => $application->previousSecretWorks() ? $application->previous_secret_expires_at?->toIso8601String() : null,
             'integration' => $managed ? array_intersect_key($metadata->discovery(), array_flip([
-                'issuer', 'token_endpoint', 'revocation_endpoint',
+                'issuer', 'token_endpoint', 'revocation_endpoint', 'end_session_endpoint',
             ])) : null,
-            'examples' => $managed ? IntegrationExamples::for($application->app_type) : [],
+            // Only the guide for Browser apps shows code.
+            'examples' => $managed && $application->app_type === OAuthAppType::Spa ? IntegrationExamples::browser() : null,
             // The page fetches the secret itself: a prop would be saved in the browser's history.
             'secretReady' => $application->confidential() && $request->session()->has('developer.credentials.'.$application->id),
         ]);

@@ -159,3 +159,16 @@ it('lets a new browser app call at once, and a suspended one no longer', functio
     OAuthClient::findOrFail($app->id)->forceFill(['revoked' => true])->save();
     $asks()->assertHeaderMissing('Access-Control-Allow-Origin');
 });
+
+it('counts app logos apart from sign-ins, for each person', function (): void {
+    $person = User::factory()->create();
+    $logo = route('passport.client.logo', $this->client);
+    $this->get($logo)->assertRedirect('/login');
+    // More than the sign-in limit of 30. There is no picture, which counts all the same.
+    $this->actingAs($person);
+    for ($request = 0; $request < 31; $request++) {
+        $this->get($logo)->assertForbidden()->assertHeader('X-RateLimit-Limit', '240');
+    }
+
+    $this->get(oauthAuthorizeUrl(oauthParameters($this->client)))->assertOk()->assertHeader('X-RateLimit-Limit', '30')->assertHeader('X-RateLimit-Remaining', '29');
+});

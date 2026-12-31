@@ -23,6 +23,7 @@ class DeveloperApplicationDetailResource extends JsonResource
             'first_party' => $this->first_party,
             'homepage_url' => $this->homepage_url,
             'redirect_uris' => $this->redirect_uris,
+            'post_logout_redirect_uris' => $this->post_logout_redirect_uris ?? [],
             'scopes' => array_intersect_key(config('oauth.scopes'), array_flip($this->allowed_scopes ?? [])),
         ];
     }

@@ -12,6 +12,7 @@ import PaginationNav from '../../components/PaginationNav.vue';
 import RecordItem from '../../components/RecordItem.vue';
 import StatusBadge from '../../components/StatusBadge.vue';
 import { route } from '../../routes';
+import { applicationStatuses, applicationTypes } from '../../utils/applicationWords';
 
 defineProps({
     applications: { type: Object, required: true },
@@ -21,8 +22,8 @@ defineProps({
     appLimitReached: { type: Number, default: null },
 });
 
-// The picture beside each type, by the words the server sends for it.
-const typeIcons = { 'Web app': 'globe', 'Browser app': 'window', 'Mobile app': 'phone', 'Machine client': 'server' };
+// The picture beside each type.
+const typeIcons = { web: 'globe', spa: 'window', mobile: 'phone', m2m: 'server' };
 </script>
 
 <template>
@@ -38,14 +39,14 @@ const typeIcons = { 'Web app': 'globe', 'Browser app': 'window', 'Mobile app': '
                         <h2 class="record__title app-card__name">
                             <Link :href="route('developer.apps.show', { application: application.id })" class="app-card__link">{{ application.name }}</Link>
                         </h2>
-                        <p class="record__meta app-card__type"><AppIcon :name="typeIcons[application.type]" />{{ application.type }}</p>
+                        <p class="record__meta app-card__type"><AppIcon :name="typeIcons[application.type]" />{{ applicationTypes[application.type] }}</p>
                     </div>
-                    <StatusBadge :status="application.status" />
+                    <StatusBadge :status="applicationStatuses[application.status]" />
                 </div>
                 <div v-if="application.canUpdate || application.canDelete" class="app-card__actions">
                     <BaseButton v-if="application.canUpdate" variant="secondary" :href="route('developer.apps.edit', { application: application.id })" :aria-label="`Edit ${application.name}`">Edit</BaseButton>
                     <ConfirmDialog v-if="application.canDelete" :action="route('developer.apps.delete.store', { application: application.id })" :title="`Delete ${application.name}?`" :phrase="application.name" button="Delete" :label="`Delete ${application.name}`">
-                        <p v-if="application.type === 'Machine client'">Your service can no longer get a token, and all current tokens stop working.</p>
+                        <p v-if="application.type === 'm2m'">Your service can no longer get a token, and all current tokens stop working.</p>
                         <p v-else>Nobody can sign in through this app any more. Sign-ins in progress stop, and all current tokens end. People already signed in to your app may stay signed in.</p>
                         <p>You can restore it on this page for 30 days. After that it is gone for good.</p>
                     </ConfirmDialog>
@@ -62,12 +63,12 @@ const typeIcons = { 'Web app': 'globe', 'Browser app': 'window', 'Mobile app': '
         <PagePanel v-if="deletedApplications.total > 0" title="Recently deleted">
             <ul class="records">
                 <RecordItem v-for="application in deletedApplications.data" :key="application.id" :title="application.name" :level="3">
-                    <p class="record__meta">{{ application.type }}</p>
+                    <p class="record__meta">{{ applicationTypes[application.type] }}</p>
                     <p v-if="application.canUndelete" class="record__meta">You can restore it until <FriendlyDate :value="application.restorable_until" inline />.</p>
                     <p v-else class="record__meta">An administrator deleted this app and can restore it until <FriendlyDate :value="application.restorable_until" inline />. For help, contact <OperatorContact />.</p>
                     <template v-if="application.canUndelete" #side>
                         <ConfirmDialog :action="route('developer.apps.undelete', { application: application.id })" :title="`Restore ${application.name}?`" button="Restore" :label="`Restore ${application.name}`" variant="secondary">
-                            <p v-if="application.type === 'Machine client'">Your service returns to Testing. An administrator has to approve it again before it can call APIs.</p>
+                            <p v-if="application.type === 'm2m'">Your service returns to Testing. An administrator has to approve it again before it can call APIs.</p>
                             <p v-else>Your app returns to Testing, where only you can sign in. You can then go live again.</p>
                             <p>If your app was suspended, it is still suspended. Old tokens stay invalid. If it uses a client secret, you get a new one and the old one no longer works.</p>
                         </ConfirmDialog>

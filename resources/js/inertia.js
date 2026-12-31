@@ -76,7 +76,7 @@ const showOldPosition = preferFreshPage();
 createInertiaApp({
     title: (title) => `${title} · Aether`,
     resolve: async (name) => (await pages[`./pages/${name}.vue`]()).default,
-    // The security policy forbids injected styles, so the bar is styled in components.css.
+    // The security policy forbids injected styles, so the bar is styled in components/loading.css.
     progress: { includeCSS: false, showSpinner: false, popover: false },
     defaults: {
         visitOptions: (href, options) => ({

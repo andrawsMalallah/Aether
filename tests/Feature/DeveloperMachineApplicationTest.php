@@ -135,7 +135,8 @@ it('issues only approved machine tokens and still requires resource specific per
     $this->postJson('/oauth/token', [...machineTokenData($client, $secret), 'grant_type' => 'authorization_code', 'code' => 'invalid'])->assertStatus(400);
     $resource = oauthClientFixture(confidential: true);
     $request = ['client_id' => $resource->id, 'client_secret' => $resource->plainSecret, 'token' => $tokens['access_token']];
-    $this->postJson('/oauth/introspect', $request)->assertUnauthorized();
+    // An app may ask about any token, but learns nothing about a machine it was not approved for.
+    $this->postJson('/oauth/introspect', $request)->assertOk()->assertExactJson(['active' => false]);
     $resource->forceFill(['introspection_client_ids' => [$client->id]])->save();
     $this->postJson('/oauth/introspect', $request)->assertOk()->assertJsonPath('active', true)->assertJsonPath('scope', 'stats:read');
     $client->forceFill(['allowed_scopes' => []])->save();
@@ -212,7 +213,7 @@ it('restores suspended machine clients to blocked testing without owner activati
     $this->post(route('admin.apps.suspend', $client), ['confirm' => true])->assertRedirect();
     expect(oauthBearerWorks($tokens['access_token']))->toBeFalse();
     $this->get(route('admin.apps.show', $client))->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->where('application.machine', true)->where('application.status', 'Suspended')->where('canRestore', true));
+        ->assertInertia(fn (Assert $page) => $page->where('application.machine', true)->where('application.status', 'suspended')->where('canRestore', true));
     $this->post(route('admin.apps.restore', $client), ['confirm' => true])->assertRedirect();
     expect($client->fresh()->status)->toBe(OAuthClientStatus::Testing)->and(oauthBearerWorks($tokens['access_token']))->toBeFalse();
     $this->postJson('/oauth/token', machineTokenData($client, $secret))->assertStatus(400)->assertJsonPath('error', 'unauthorized_client');

@@ -7,7 +7,14 @@ use Illuminate\Contracts\Validation\ValidationRule;
 
 class WebApplicationUrl implements ValidationRule
 {
-    public function __construct(private bool $allowLoopbackHttp = false) {}
+    /** The person's own computer by number. The name "localhost" can be pointed elsewhere, so installed apps cannot use it. */
+    public const LOCAL_ADDRESSES = ['127.0.0.1', '[::1]'];
+
+    /** For apps that a developer still runs on their own computer. */
+    public const LOCAL_HOSTS = ['localhost', ...self::LOCAL_ADDRESSES];
+
+    /** @param list<string> $httpHosts where http:// is allowed too */
+    public function __construct(private array $httpHosts = []) {}
 
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
@@ -21,17 +28,18 @@ class WebApplicationUrl implements ValidationRule
         $parts = parse_url($value);
         $host = strtolower($parts['host'] ?? '');
         $scheme = strtolower($parts['scheme'] ?? '');
-        $loopback = in_array($host, ['localhost', '127.0.0.1', '[::1]'], true);
 
         if (isset($parts['user']) || isset($parts['pass'])) {
             $fail('Remove the user name and password from this address.');
         } elseif (isset($parts['fragment'])) {
             $fail('Remove the # and everything after it.');
-        } elseif ($scheme !== 'https' && ! ($this->allowLoopbackHttp && $scheme === 'http' && $loopback)) {
+        } elseif ($scheme !== 'https' && ! ($scheme === 'http' && in_array($host, $this->httpHosts, true))) {
             $fail(match (true) {
                 $scheme !== 'http' => 'Start the address with https://. Other kinds of links are not supported.',
-                $this->allowLoopbackHttp => 'Use https://. Plain http:// works only for localhost.',
-                default => 'Use https:// instead of http://.',
+                $this->httpHosts === [] => 'Use https:// instead of http://.',
+                in_array('localhost', $this->httpHosts, true) => 'Use https://. Plain http:// works only for localhost.',
+                $host === 'localhost' => 'Write 127.0.0.1 instead of localhost.',
+                default => 'Use https://. Plain http:// works only for 127.0.0.1.',
             });
         }
     }

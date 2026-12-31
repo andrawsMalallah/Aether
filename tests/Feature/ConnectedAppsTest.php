@@ -203,3 +203,21 @@ it('holds a transaction during automatic authorization code issuance from saved 
         $codeClass::flushEventListeners();
     }
 });
+
+it('shows the logo of a checked app that works, and of no other', function (): void {
+    $user = User::factory()->create();
+    foreach (['Checked' => [now(), OAuthClientStatus::Live], 'Unchecked' => [null, OAuthClientStatus::Live], 'Paused' => [now(), OAuthClientStatus::Suspended]] as $name => [$verifiedAt, $status]) {
+        $client = oauthClientFixture(User::factory()->create());
+        $client->forceFill(['name' => $name, 'verified_at' => $verifiedAt, 'status' => $status, 'logo_path' => "oauth-client-logos/{$name}.png"])->save();
+        connectedAppConsent($user, $client);
+    }
+    $checked = OAuthClient::firstWhere('name', 'Checked');
+    $expected = [$checked->logoUrl(), null, null];
+    $this->actingAs($user);
+
+    $listed = collect(inertiaProps($this->get(route('account.connected-apps.index'))->assertOk())['applications']['data']);
+    $summary = collect(inertiaProps($this->get(route('account.overview'))->assertOk())['connectedApps']['items']);
+    // The newest is first.
+    expect($listed->reverse()->pluck('logo_url')->values()->all())->toBe($expected)
+        ->and($summary->reverse()->pluck('logo_url')->values()->all())->toBe($expected);
+});

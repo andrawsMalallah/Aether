@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Actions\Admin\ApproveMachineApplication;
+use App\Actions\Admin\ListEarlierMachineAccess;
 use App\Actions\Admin\ListMachineResources;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\ApproveMachineApplicationRequest;
@@ -15,7 +16,7 @@ use Inertia\Response;
 
 class MachineApprovalController extends Controller
 {
-    public function show(ApproveMachineApplicationRequest $request, OAuthClient $application, ListMachineResources $list): Response
+    public function show(ApproveMachineApplicationRequest $request, OAuthClient $application, ListMachineResources $list, ListEarlierMachineAccess $earlier): Response
     {
         $resources = $list->handle($application);
         $resources->through(fn (OAuthClient $resource): array => (new DeveloperApplicationResource($resource))->resolve($request));
@@ -23,6 +24,7 @@ class MachineApprovalController extends Controller
         return Inertia::render('admin/apps/ApproveMachine', [
             'application' => (new AdminApplicationResource($application))->resolve($request),
             'resources' => $resources,
+            'earlier' => $earlier->handle($application),
             'scopes' => array_intersect_key(config('oauth.scopes'), array_flip(config('oauth.machine_scopes'))),
         ]);
     }

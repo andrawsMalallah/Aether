@@ -4,6 +4,7 @@ namespace App\Services\OAuth;
 
 use App\Models\OAuthClient;
 use App\Models\User;
+use App\Support\ReturnAddress;
 use Illuminate\Support\Facades\Gate;
 use Laravel\Passport\Bridge\Client;
 use League\OAuth2\Server\Entities\ClientEntityInterface;
@@ -40,7 +41,7 @@ class AuthorizationCodeGrant extends AuthCodeGrant
         $client = OAuthClient::query()->find($authorization->getClient()->getIdentifier());
         foreach ($authorization->getScopes() as $scope) {
             if (! $client?->hasScope($scope->getIdentifier()) || ! array_key_exists($scope->getIdentifier(), config('oauth.scopes'))) {
-                throw OAuthServerException::invalidScope($scope->getIdentifier());
+                throw OAuthServerException::invalidScope($scope->getIdentifier(), ReturnAddress::with($parameters['redirect_uri'], ['state' => $authorization->getState()]));
             }
         }
 
@@ -49,8 +50,8 @@ class AuthorizationCodeGrant extends AuthCodeGrant
 
     protected function validateRedirectUri(string $redirectUri, ClientEntityInterface $client, ServerRequestInterface $request): void
     {
-        // League permits variable loopback ports; Aether's contract requires exact strings.
-        if (! in_array($redirectUri, (array) $client->getRedirectUri(), true)) {
+        // League lets the port differ on local addresses for every app. Aether decides per kind of app.
+        if (OAuthClient::query()->find($client->getIdentifier())?->acceptsReturnAddress($redirectUri) !== true) {
             throw OAuthServerException::invalidClient($request);
         }
     }
@@ -66,7 +67,7 @@ class AuthorizationCodeGrant extends AuthCodeGrant
         if (! $currentEntity instanceof Client || ! $currentEntity->supportsGrantType('authorization_code')) {
             throw OAuthServerException::unauthorizedClient();
         }
-        if (! in_array($authorizationRequest->getRedirectUri(), $client->redirect_uris, true)) {
+        if (! $client->acceptsReturnAddress((string) $authorizationRequest->getRedirectUri())) {
             throw OAuthServerException::invalidRequest('redirect_uri');
         }
         foreach ($authorizationRequest->getScopes() as $scope) {

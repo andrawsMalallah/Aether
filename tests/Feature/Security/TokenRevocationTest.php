@@ -74,9 +74,10 @@ it('supports Basic authentication and rejects stale secrets without revoking cre
     $this->post('/oauth/revoke', ['token' => $tokens['access_token']], ['Authorization' => 'Basic '.base64_encode($client->id.':'.$oldSecret)])->assertUnauthorized();
     expect(oauthBearerWorks($tokens['access_token']))->toBeTrue();
     $headers = ['Authorization' => 'Basic '.base64_encode($client->id.':'.$newSecret)];
-    $this->post('/oauth/revoke', ['client_id' => $client->id, 'token' => $tokens['access_token']], $headers)->assertStatus(400);
+    $this->post('/oauth/revoke', ['client_id' => $client->id, 'client_secret' => $newSecret, 'token' => $tokens['access_token']], $headers)->assertStatus(400);
     expect(oauthBearerWorks($tokens['access_token']))->toBeTrue();
-    $this->post('/oauth/revoke', ['token' => $tokens['access_token']], $headers)->assertOk()->assertContent('');
+    // Naming the same app twice is allowed. Two proofs are not.
+    $this->post('/oauth/revoke', ['client_id' => $client->id, 'token' => $tokens['access_token']], $headers)->assertOk()->assertContent('');
     expect(oauthBearerWorks($tokens['access_token']))->toBeFalse();
 });
 

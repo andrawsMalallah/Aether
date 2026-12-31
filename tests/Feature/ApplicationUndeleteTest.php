@@ -228,7 +228,7 @@ describe('what people see', function (): void {
             ->where('application.owner', ['id' => $this->owner->id, 'name' => $this->owner->name])->missing('application.owner_type'));
         ($this->deleteAsAdmin)();
         $this->get(route('admin.apps.show', $this->client))->assertInertia(fn (Assert $page) => $page
-            ->where('application.status', 'Deleted')->where('canDelete', false)->where('canUndelete', true)->where('canRestore', false)
+            ->where('application.status', 'deleted')->where('canDelete', false)->where('canUndelete', true)->where('canRestore', false)
             ->where('restorableUntil', now()->addDays(30)->toIso8601String()));
     });
 
@@ -236,7 +236,7 @@ describe('what people see', function (): void {
         oauthClientFixture($this->owner);
         ($this->deleteAsOwner)();
         ($this->as)($this->admin)->get(route('admin.apps.index', ['status' => 'deleted']))->assertInertia(fn (Assert $page) => $page
-            ->where('applications.total', 1)->where('applications.data.0.id', $this->client->id)->where('applications.data.0.status', 'Deleted'));
+            ->where('applications.total', 1)->where('applications.data.0.id', $this->client->id)->where('applications.data.0.status', 'deleted'));
     });
 
     it('tells the owner about every deletion and restore', function (): void {

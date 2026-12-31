@@ -16,7 +16,7 @@ class TrustedBearerTokenValidator implements AuthorizationValidatorInterface
 
     public function validateAuthorization(ServerRequestInterface $request): ServerRequestInterface
     {
-        // Existing Passport JWTs have no kid. Try only this bounded trusted ring;
+        // Tokens made before Aether named the key have no kid. Try only this bounded trusted ring;
         // every attempt retains League's time, signature and repository checks.
         foreach ($this->keys->publicKeys() as $pem) {
             $validator = new BearerTokenValidator($this->repository);

@@ -12,7 +12,7 @@ import SelectField from '../../../components/SelectField.vue';
 import StatusBadge from '../../../components/StatusBadge.vue';
 import TextField from '../../../components/TextField.vue';
 import SuspendUserText from '../../../components/SuspendUserText.vue';
-import { initials } from '../../../utils/initials';
+import UserAvatar from '../../../components/UserAvatar.vue';
 import { route } from '../../../routes';
 
 defineProps({
@@ -53,8 +53,7 @@ const verificationStates = { verified: 'Verified', unverified: 'Unverified', sus
                 <th scope="row" class="table__long">
                     <span class="table__name">
                         <!-- Decorative: the name stands right beside it. -->
-                        <img v-if="user.avatar_url" class="avatar" :src="user.avatar_url" alt="" width="36" height="36">
-                        <span v-else class="avatar avatar--initials" aria-hidden="true">{{ initials(user.name) }}</span>
+                        <UserAvatar :name="user.name" :url="user.avatar_url" :size="36" />
                         <span>{{ user.name }}<span class="table__sub">{{ user.email }}</span></span>
                     </span>
                 </th>

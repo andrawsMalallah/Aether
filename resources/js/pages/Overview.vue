@@ -29,7 +29,7 @@ const greetingName = computed(() => firstName(props.user.name));
                 <template v-else>
                     <ul class="records">
                         <RecordItem v-for="application in connectedApps.items" :key="application.id" :title="application.name" :level="3">
-                            <template #media><ApplicationLogo :name="application.name" /></template>
+                            <template #media><ApplicationLogo :name="application.name" :url="application.logo_url" /></template>
                             <p class="record__meta">{{ application.permissions.join(', ') || 'No permissions recorded.' }}</p>
                         </RecordItem>
                     </ul>

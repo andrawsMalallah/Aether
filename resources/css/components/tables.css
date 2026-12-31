@@ -1,0 +1,232 @@
+/* ---------- Empty state ---------- */
+.empty {
+    padding: 2.5rem 1.5rem;
+    border: 1px dashed var(--line-strong);
+    border-radius: var(--radius-panel);
+    text-align: center;
+}
+
+.empty > * + * {
+    margin-top: 0.6rem;
+}
+
+/* ---------- Pagination ---------- */
+.pagination {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1rem;
+}
+
+.pagination__count {
+    color: var(--ink-soft);
+    font-size: 0.9rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.pagination__steps {
+    display: flex;
+    gap: 0.5rem;
+    margin-inline-start: auto;
+}
+
+/* An arrow sits in the middle third of its box; without this its side of the button looks wider than the other. */
+.pagination .button .icon {
+    margin-inline: -0.3rem;
+}
+
+.pagination .button:disabled {
+    cursor: default;
+    opacity: 0.45;
+}
+
+/* ---------- Tables ---------- */
+.table-card {
+    container-type: inline-size;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-panel);
+    background: var(--surface);
+    box-shadow: var(--shadow-card);
+    transition: background-color 0.5s, border-color 0.5s;
+}
+
+.table {
+    width: 100%;
+    border-collapse: collapse;
+    overflow-wrap: break-word;
+}
+
+.table th,
+.table td {
+    padding: 0.85rem 1rem;
+    text-align: start;
+    vertical-align: middle;
+}
+
+.table tr > :first-child {
+    padding-inline-start: 1.5rem;
+}
+
+.table tr > :last-child {
+    padding-inline-end: 1.5rem;
+}
+
+.table thead th {
+    border-bottom: 1px solid var(--line);
+    background: var(--wash);
+    color: var(--ink-soft);
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.table tbody tr + tr {
+    border-top: 1px solid var(--line);
+}
+
+.table__name {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.table__name > span:last-child {
+    min-width: 0;
+}
+
+.table__name .app-logo,
+.table__name .avatar {
+    width: 2.25rem;
+    height: 2.25rem;
+    font-size: 0.85rem;
+}
+
+.table__name .app-logo {
+    border-radius: 0.7rem;
+}
+
+/* Pulled back by the space around an icon, so the first one starts under the column name. */
+.table__actions {
+    display: flex;
+    align-items: center;
+    gap: 0.15rem;
+    margin-inline-start: -0.675rem;
+}
+
+.table__actions .icon {
+    width: 1.15rem;
+    height: 1.15rem;
+    stroke-width: 1.4;
+}
+
+.icon-button--danger {
+    color: var(--danger);
+}
+
+.table__actions .icon-button[aria-disabled="true"] {
+    cursor: default;
+}
+
+.table__actions .icon-button:disabled {
+    cursor: default;
+    opacity: 0.35;
+    background: transparent;
+}
+
+.table .table__number {
+    width: 1%;
+    color: var(--ink-soft);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+/* Addresses and identifiers have no spaces to break at. */
+.table__long {
+    overflow-wrap: anywhere;
+}
+
+.table__sub {
+    display: block;
+    color: var(--ink-soft);
+    font-size: 0.85rem;
+    font-weight: 400;
+}
+
+/* Too narrow for columns: the name takes a line, and the rest sit under it with their column names. */
+@container (max-width: 36rem) {
+    .table,
+    .table tbody,
+    .table tbody th,
+    .table tbody td {
+        display: block;
+    }
+
+    .table thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    .table tbody tr {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.65rem 1rem;
+        padding: 1rem 1.25rem;
+    }
+
+    .table tbody tr > * {
+        min-width: 0;
+        padding: 0;
+    }
+
+    .table tr > :first-child,
+    .table tr > :last-child {
+        padding-inline: 0;
+    }
+
+    /* The number stands before the name, and the two fill the first line between them. */
+    .table tbody .table__number {
+        flex: none;
+        min-width: 1.5rem;
+        align-self: center;
+    }
+
+    .table tbody th {
+        flex: 1 1 calc(100% - 3rem);
+    }
+
+    .table tbody .table__long:not(th) {
+        flex-basis: 100%;
+    }
+
+    /* Two to a line, for records whose cells are all of equal weight. */
+    .table-card--pairs .table tbody tr {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.85rem 1rem;
+        align-items: start;
+    }
+
+    /* In two columns the number takes a line of its own, above the pair. */
+    .table-card--pairs .table tbody .table__number {
+        grid-column: 1 / -1;
+        margin-bottom: -0.35rem;
+    }
+
+    .table-card--pairs .table tbody .table__number::before {
+        content: "#";
+    }
+
+    .table tbody td:not(.table__number)::before,
+    .table-card--pairs .table tbody th::before {
+        content: attr(data-label);
+        display: block;
+        color: var(--ink-soft);
+        font-size: 0.8rem;
+        font-weight: 400;
+    }
+}

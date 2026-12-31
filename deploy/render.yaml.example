@@ -14,13 +14,14 @@ services:
     autoDeployTrigger: 'off'
     healthCheckPath: /ready
     maxShutdownDelaySeconds: 120
-    # Enable preDeployCommand: release only after target/backup/migration approval.
+    # Migrations are run by hand, before new code takes traffic.
     envVars:
       - fromGroup: aether-runtime
       - key: DB_URL
         fromDatabase:
           name: aether-db
           property: connectionString
+  # The queue worker and the scheduler. Never more than one instance.
   - type: worker
     name: aether-worker
     runtime: docker
@@ -31,22 +32,6 @@ services:
     dockerCommand: worker
     autoDeployTrigger: 'off'
     maxShutdownDelaySeconds: 120
-    envVars:
-      - fromGroup: aether-runtime
-      - key: DB_URL
-        fromDatabase:
-          name: aether-db
-          property: connectionString
-  - type: cron
-    name: aether-scheduler
-    runtime: docker
-    region: REPLACE_REGION
-    plan: REPLACE_CRON_PLAN
-    schedule: '* * * * *'
-    dockerfilePath: ./Dockerfile
-    dockerContext: .
-    dockerCommand: scheduler
-    autoDeployTrigger: 'off'
     envVars:
       - fromGroup: aether-runtime
       - key: DB_URL

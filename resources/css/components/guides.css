@@ -1,0 +1,241 @@
+/* ---------- Values to copy into another app ---------- */
+.setting,
+.settings__secret {
+    padding: 0.9rem 0;
+    border-top: 1px solid var(--line);
+}
+
+.setting {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+}
+
+.settings > :last-child {
+    border-bottom: 1px solid var(--line);
+}
+
+.setting__main {
+    /* A long button moves below the text on a phone instead of squeezing it. */
+    flex: 1 1 9rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.setting__name {
+    color: var(--ink-soft);
+    font-size: 0.875rem;
+}
+
+.setting__name strong {
+    color: var(--ink);
+    font-weight: 600;
+}
+
+.setting .button {
+    flex: none;
+}
+
+/* ---------- Short rules: a label, one sentence and a line below ---------- */
+.rules > div {
+    display: grid;
+    gap: 0.2rem 1.5rem;
+    padding: 0.75rem 0;
+    border-top: 1px solid var(--line);
+}
+
+.rules + p {
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--line);
+}
+
+.rules dt {
+    font-weight: 600;
+}
+
+.rules dd {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+@media (min-width: 640px) {
+    .rules > div {
+        grid-template-columns: 9rem minmax(0, 1fr);
+    }
+}
+
+/* ---------- Step-by-step guide: a line of numbered steps, one open at a time ---------- */
+.timeline {
+    margin-top: 1.25rem;
+    list-style: none;
+}
+
+.stack .timeline,
+.stack .sign-in-path,
+.timeline__body .scopes {
+    padding-left: 0;
+}
+
+.timeline__step {
+    position: relative;
+    padding: 0 0 1.5rem 3rem;
+}
+
+/* The line that joins one number to the next. */
+.timeline__step::before {
+    content: "";
+    position: absolute;
+    top: 2.35rem;
+    bottom: 0.35rem;
+    left: calc(1rem - 1px);
+    width: 2px;
+    background: var(--line);
+}
+
+.timeline__step:last-child {
+    padding-bottom: 0;
+}
+
+.timeline__step:last-child::before {
+    display: none;
+}
+
+.timeline__button {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 2rem;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--ink-soft);
+    font: 600 1rem/1.3 var(--font-body);
+    text-align: left;
+    cursor: pointer;
+    transition: color 0.25s;
+}
+
+.timeline__button:hover,
+.timeline__button[aria-current] {
+    color: var(--ink);
+}
+
+.timeline__number {
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border: 1px solid var(--line-strong);
+    border-radius: 50%;
+    background: var(--surface);
+    font-size: 0.85rem;
+    transition: background-color 0.25s, border-color 0.25s, color 0.25s;
+}
+
+/* The warm accent marks only where the reader is now. */
+.timeline__button[aria-current] .timeline__number {
+    border-color: var(--sun);
+    background: var(--sun);
+    color: #2a1d03;
+}
+
+/* Moving to a step must not leave its first line under the floating top bar. */
+.timeline__body {
+    margin-top: 0.75rem;
+    scroll-margin-top: 6rem;
+    animation: guide-step-in 0.35s var(--ease);
+}
+
+@keyframes guide-step-in {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+}
+
+.sign-in-path {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+    list-style: none;
+}
+
+.sign-in-path li {
+    padding: 0.6rem 1rem;
+    border-radius: var(--radius-field);
+    background: var(--wash);
+    font-weight: 500;
+}
+
+.sign-in-path li + li {
+    position: relative;
+    margin-left: 1.5rem;
+}
+
+.sign-in-path li + li::before {
+    content: "→";
+    position: absolute;
+    right: calc(100% + 0.55rem);
+    color: var(--ink-soft);
+}
+
+@media (max-width: 640px) {
+    .sign-in-path {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .sign-in-path li + li {
+        margin: 1.25rem 0 0;
+    }
+
+    .sign-in-path li + li::before {
+        content: "↓";
+        right: auto;
+        bottom: calc(100% + 0.3rem);
+    }
+}
+
+/* ---------- A code example that opens only when asked for ---------- */
+.guide-fold > * + * {
+    margin-top: 1rem;
+}
+
+.guide-fold > * + h3 {
+    margin-top: 1.75rem;
+}
+
+.guide-fold--code > summary {
+    display: inline-flex;
+    list-style: none;
+}
+
+.guide-fold--code > summary::-webkit-details-marker {
+    display: none;
+}
+
+@media (min-width: 800px) {
+    .grid--halves {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+/* Cards side by side share the height of the taller one. */
+.grid--even {
+    align-items: stretch;
+}
+
+.grid__full {
+    grid-column: 1 / -1;
+}
+
+/* A badge beside a panel title stays on the title's line. */
+.panel__header h2 {
+    flex: 1;
+    min-width: 0;
+}

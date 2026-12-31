@@ -8,7 +8,7 @@ use App\Models\AuditLog;
 use App\Models\OAuthClient;
 use App\Models\User;
 use App\Notifications\AccountSecurityChanged;
-use App\Services\OAuth\RevokeClientCredentials;
+use App\Services\OAuth\RevokeCredentials;
 use App\Services\RevokeAccountAccess;
 use App\Support\FriendlyDate;
 use Illuminate\Support\Facades\DB;
@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Gate;
 
 class SuspendUser
 {
-    public function __construct(private RevokeAccountAccess $access, private RevokeClientCredentials $credentials) {}
+    public function __construct(private RevokeAccountAccess $access, private RevokeCredentials $credentials) {}
 
     public function handle(User $user): void
     {
@@ -30,7 +30,7 @@ class SuspendUser
             $this->access->handle($locked);
             // The apps keep their own status: OAuthClient::usable() stops them for as long as the owner is suspended.
             foreach ($applications as $application) {
-                $this->credentials->handle($application);
+                $this->credentials->forClient($application);
             }
             AuditLog::create(['user_id' => auth()->id(), 'target_user_id' => $locked->id, 'event' => OAuthAuditEvent::UserSuspended]);
             $locked->notify(new AccountSecurityChanged(AccountChange::AccountSuspended, FriendlyDate::inUtc(now())));

@@ -16,6 +16,7 @@ const props = defineProps({
 
 // Stays set after a successful answer, because the browser is then already leaving for the application.
 const answer = ref(null);
+const letAnswerAgain = () => { answer.value = null; };
 
 function send(choice) {
     if (answer.value) {
@@ -27,7 +28,9 @@ function send(choice) {
         method: choice === 'approve' ? 'post' : 'delete',
         data: { auth_token: props.authToken },
         preserveState: true,
-        onNetworkError: () => { answer.value = null; },
+        onNetworkError: letAnswerAgain,
+        // A proxy or the web server refused the answer. The message comes from inertia.js.
+        onHttpException: letAnswerAgain,
     });
 }
 </script>

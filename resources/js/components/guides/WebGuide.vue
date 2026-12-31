@@ -10,7 +10,8 @@ import SignInCheck from './SignInCheck.vue';
 defineProps({
     application: { type: Object, required: true },
     integration: { type: Object, required: true },
-    examples: { type: Object, required: true },
+    // Null unless this is a Browser app.
+    examples: { type: Object, default: null },
     canPublish: Boolean,
 });
 
@@ -38,7 +39,7 @@ const VueExample = defineAsyncComponent(() => import('./VueExample.vue'));
             </ul>
             <p>Give it these from the Keys tab: the Discovery URL or the issuer, the client ID, {{ application.confidential ? 'the client secret, ' : '' }}the return address and the scopes.</p>
             <p>Turn on PKCE (<code>S256</code>). Aether refuses a sign-in without it, and not every library turns it on by itself.</p>
-            <VueExample v-if="!application.confidential" :application="application" :integration="integration" :examples="examples" />
+            <VueExample v-if="examples" :application="application" :integration="integration" :examples="examples" />
             <h3>Two rules that keep people safe</h3>
             <ul>
                 <li v-if="application.confidential">Keep the client secret on your server. Never put it in browser code or shared code.</li>

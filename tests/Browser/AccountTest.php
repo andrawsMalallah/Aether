@@ -5,7 +5,9 @@ use App\Models\AccountExport;
 use App\Models\Consent;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 uses(RefreshDatabase::class);
 
@@ -48,6 +50,31 @@ it('sets the photo to the right of the fields, and shows a chosen one before it 
 
     expect($this->user->fresh()->avatar_path)->toBeNull();
 })->with([[1280, true], [375, false]]);
+
+it('removes the photo after asking, and keeps a name that was not saved yet', function (int $width): void {
+    Storage::fake('local');
+    $this->user->forceFill(['avatar_path' => UploadedFile::fake()->image('photo.png', 64, 64)->store('avatars', 'local')])->save();
+    $photo = '.profile-split__photo img.avatar';
+
+    openStill('/settings/profile')->resize($width, 900)->assertVisible($photo)->fill('name', 'Typed name')
+        ->assertScript('document.documentElement.scrollWidth <= document.documentElement.clientWidth')->assertNoAccessibilityIssues()
+        ->press('Remove photo')->assertSee('Aether shows your initials instead.')->press('Cancel')->assertVisible($photo)
+        ->press('Remove photo')->click('.dialog [type=submit]')->assertSee('Your photo has been removed.')
+        ->assertMissing($photo)->assertVisible('.profile-split__photo .avatar--initials')->assertDontSee('Remove photo')
+        ->assertValue('name', 'Typed name')->assertNoSmoke();
+    expect($this->user->fresh()->avatar_path)->toBeNull()->and($this->user->fresh()->name)->toBe('Maya Haddad');
+})->with([1280, 375]);
+
+it('shows the logo of a checked app on the overview and in the list', function (): void {
+    Storage::fake('local');
+    $client = oauthClientFixture(User::factory()->create(), true);
+    $client->forceFill(['name' => 'Notes', 'verified_at' => now(), 'logo_path' => UploadedFile::fake()->image('logo.png', 48, 48)->store('oauth-client-logos', 'local')])->save();
+    Consent::create(['user_id' => $this->user->id, 'client_id' => $client->id, 'scopes' => ['openid'], 'granted_at' => now()]);
+
+    foreach (['/overview', '/security/connected-apps'] as $address) {
+        openStill($address)->assertScript('(async () => { const logo = document.querySelector("img.app-logo"); await logo.decode(); return logo.naturalWidth; })()', 48)->assertNoSmoke();
+    }
+});
 
 it('gives each connected app a card of its own', function (): void {
     foreach (['Notes', 'Calendar'] as $name) {

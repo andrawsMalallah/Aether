@@ -15,6 +15,7 @@ import { route } from '../../routes';
 const props = defineProps({
     application: { type: Object, required: true },
     issuer: { type: String, default: null },
+    signOutEndpoint: { type: String, default: null },
     canRegenerate: Boolean,
     oldSecretWorksUntil: { type: String, default: null },
 });
@@ -62,6 +63,9 @@ watch(() => page.props, () => {
         <template v-if="!application.machine">
             <SettingRow v-for="(address, index) in application.redirect_uris" :key="address" :value="address"
                 :name="application.redirect_uris.length > 1 ? `Return address ${index + 1} (callback URL)` : 'Return address (callback URL)'" />
+            <SettingRow v-if="signOutEndpoint" name="Aether’s sign-out address" hint="where your app sends people to sign out of Aether too" :value="signOutEndpoint" />
+            <SettingRow v-for="(address, index) in application.post_logout_redirect_uris" :key="address" :value="address"
+                :name="application.post_logout_redirect_uris.length > 1 ? `Sign-out address ${index + 1} (post-logout URL)` : 'Sign-out address (post-logout URL)'" />
             <SettingRow v-if="scopeNames" name="Scopes" hint="what your library calls the permissions" :value="scopeNames" />
         </template>
     </div>

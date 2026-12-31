@@ -12,13 +12,12 @@ import PaginationNav from '../../../components/PaginationNav.vue';
 import SelectField from '../../../components/SelectField.vue';
 import StatusBadge from '../../../components/StatusBadge.vue';
 import TextField from '../../../components/TextField.vue';
+import { applicationStatuses, applicationTypes } from '../../../utils/applicationWords';
 import { hasFilters } from '../../../utils/hasFilters';
 import { route } from '../../../routes';
 
 defineProps({ applications: { type: Object, required: true }, filters: { type: [Object, Array], required: true } });
 
-const statuses = { testing: 'Testing', live: 'Live', suspended: 'Suspended', deleted: 'Deleted' };
-const applicationTypes = { web: 'Web', spa: 'SPA', mobile: 'Mobile', m2m: 'M2M' };
 const verifications = { unverified: 'Unverified', verified: 'Verified' };
 </script>
 
@@ -27,7 +26,7 @@ const verifications = { unverified: 'Unverified', verified: 'Verified' };
         <FilterPanel v-slot="{ form, errors }" :action="route('admin.apps.index')" :filters="filters" :fields="['search', 'status', 'type', 'verification']">
             <TextField v-model="form.search" name="search" label="Search applications" help="Part of an application name or an exact client ID." maxlength="255" :error="errors.search" />
             <div class="field-row">
-                <SelectField v-model="form.status" name="status" label="Status" placeholder="All statuses" :options="statuses" :error="errors.status" />
+                <SelectField v-model="form.status" name="status" label="Status" placeholder="All statuses" :options="applicationStatuses" :error="errors.status" />
                 <SelectField v-model="form.type" name="type" label="Application type" placeholder="All types" :options="applicationTypes" :error="errors.type" />
                 <SelectField v-model="form.verification" name="verification" label="Verification" placeholder="All" :options="verifications" :error="errors.verification" />
             </div>
@@ -43,8 +42,8 @@ const verifications = { unverified: 'Unverified', verified: 'Verified' };
                         <span>{{ application.name }}<span class="table__sub">{{ application.owner ?? 'No owner' }}</span></span>
                     </span>
                 </th>
-                <td data-label="Type">{{ application.type }}</td>
-                <td data-label="Status"><StatusBadge :status="application.status" /></td>
+                <td data-label="Type">{{ applicationTypes[application.type] }}</td>
+                <td data-label="Status"><StatusBadge :status="applicationStatuses[application.status]" /></td>
                 <td data-label="Actions">
                     <!-- An action that cannot be used keeps its place, so the icons line up from row to row. -->
                     <div class="table__actions">

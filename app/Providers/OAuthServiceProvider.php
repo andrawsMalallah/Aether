@@ -8,6 +8,7 @@ use App\Services\OAuth;
 use DateInterval;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
+use Illuminate\Auth\SessionGuard;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Auth\StatefulGuard;
 use Illuminate\Contracts\Encryption\Encrypter;
@@ -58,8 +59,9 @@ class OAuthServiceProvider extends ServiceProvider
         $this->app->when(AuthorizationController::class)->needs(StatefulGuard::class)->give(fn () => Auth::guard('web'));
         $this->app->extend(AuthorizationServer::class, function (AuthorizationServer $server): AuthorizationServer {
             $grant = new OAuth\AuthorizationCodeGrant(app(Bridge\AuthCodeRepository::class), app(Bridge\RefreshTokenRepository::class), new DateInterval('PT1M'));
-            $grant->setRefreshTokenTTL(new DateInterval('P30D'));
-            $server->enableGrantType($grant, new DateInterval('PT1H'));
+            // The lifetimes set in boot(), which has run by the time this server is needed.
+            $grant->setRefreshTokenTTL(Passport::refreshTokensExpireIn());
+            $server->enableGrantType($grant, Passport::tokensExpireIn());
             $server->revokeRefreshTokens(true);
 
             return $server;
@@ -70,7 +72,13 @@ class OAuthServiceProvider extends ServiceProvider
     {
         Event::listen(Login::class, function (Login $event): void {
             if ($event->guard === 'web' && request()->hasSession()) {
-                request()->session()->put('oidc', ['auth_time' => now()->timestamp, 'user_id' => (string) $event->user->getAuthIdentifier()]);
+                /** @var SessionGuard $guard */
+                $guard = Auth::guard('web');
+                request()->session()->put('oidc', [
+                    'auth_time' => now()->timestamp, 'user_id' => (string) $event->user->getAuthIdentifier(),
+                    // The browser was remembered: the session began now, but nobody entered a password.
+                    'remembered' => $guard->viaRemember(),
+                ]);
             }
         });
         Event::listen(Logout::class, function (Logout $event): void {
@@ -88,7 +96,7 @@ class OAuthServiceProvider extends ServiceProvider
         Passport::authorizationView(fn (array $parameters): Response => Inertia::render('oauth/Consent', [
             'application' => [
                 'name' => $parameters['client']->publicName($parameters['request']->query('redirect_uri')),
-                'logo_url' => $parameters['client']->verified() && $parameters['client']->logo_path ? route('passport.client.logo', $parameters['client']) : null,
+                'logo_url' => $parameters['client']->publicLogoUrl(),
                 // Where this person is sent next. Passport has already matched it with the addresses of the app.
                 'address' => $parameters['client']->webAddress($parameters['request']->query('redirect_uri')),
                 'verified' => $parameters['client']->verified(),
@@ -103,6 +111,11 @@ class OAuthServiceProvider extends ServiceProvider
         Passport::refreshTokensExpireIn(new DateInterval('P30D'));
         Passport::setDefaultScope([]);
         RateLimiter::for('oauth-authorize', fn (Request $request): Limit => Limit::perMinute(30)->by('oauth-authorize:'.$request->session()->getId()));
+        // Counted apart from sign-ins: one page of connected apps loads up to twelve logos.
+        RateLimiter::for('client-logos', fn (Request $request): Limit => Limit::perMinute(240)->by('client-logos:'.$request->user()?->getAuthIdentifier()));
+        RateLimiter::for('oauth-logout', fn (Request $request): Limit => $request->hasSession()
+            ? Limit::perMinute(30)->by('oauth-logout:'.$request->session()->getId())
+            : Limit::perMinute(240)->by('oauth-logout:ip:'.$request->ip()));
         foreach (['oauth-token', 'oauth-revoke', 'oauth-introspect'] as $limiter) {
             RateLimiter::for($limiter, function (Request $request) use ($limiter): array {
                 $clientId = $request->input('client_id', $request->getUser());

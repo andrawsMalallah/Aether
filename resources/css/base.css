@@ -106,12 +106,6 @@ code {
     }
 }
 
-@media (min-width: 781px) {
-    .narrow-only {
-        display: none !important;
-    }
-}
-
 .skip-link {
     position: absolute;
     left: 1rem;

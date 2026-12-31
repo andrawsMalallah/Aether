@@ -16,6 +16,7 @@ class AccountExportApplicationResource extends JsonResource
             'id' => $this->id, 'name' => $this->name, 'type' => $this->app_type->value,
             'status' => $this->status->value, 'deleted' => $this->revoked,
             'homepage_url' => $this->homepage_url, 'redirect_uris' => $this->redirect_uris,
+            'post_logout_redirect_uris' => $this->post_logout_redirect_uris ?? [],
             'allowed_scopes' => $this->allowed_scopes ?? [],
             'created_at' => $this->created_at?->utc()->toIso8601String(),
             'updated_at' => $this->updated_at?->utc()->toIso8601String(),

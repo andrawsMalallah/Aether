@@ -23,7 +23,7 @@ class DatabaseReadiness
             }
             // libpq DNS resolution can outlive connect_timeout. Bound the entire
             // probe in a child process, passing credentials only through stdin.
-            // Under mod_php PHP_BINARY identifies Apache, not the CLI interpreter.
+            // Under PHP-FPM, PHP_BINARY is the FPM program, not the command line one.
             $phpExecutable = PHP_SAPI === 'cli' ? PHP_BINARY
                 : (PHP_OS_FAMILY === 'Windows' ? dirname(PHP_BINARY).DIRECTORY_SEPARATOR.'php.exe' : PHP_BINDIR.'/php');
             $probe = new Process([$phpExecutable, base_path('docker/database-probe.php')]);

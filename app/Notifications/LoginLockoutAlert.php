@@ -5,16 +5,10 @@ namespace App\Notifications;
 use App\Models\User;
 use App\Support\FriendlyDate;
 use Carbon\CarbonImmutable;
-use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldBeEncrypted;
-use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
-use Illuminate\Notifications\Notification;
 
-class LoginLockoutAlert extends Notification implements ShouldBeEncrypted, ShouldQueue
+class LoginLockoutAlert extends QueuedEmail
 {
-    use Queueable;
-
     public int $tries = 3;
 
     public int $timeout = 30;
@@ -25,13 +19,7 @@ class LoginLockoutAlert extends Notification implements ShouldBeEncrypted, Shoul
         public readonly string $email,
         public readonly CarbonImmutable $occurredAt,
     ) {
-        $this->afterCommit();
-    }
-
-    /** @return list<string> */
-    public function via(object $notifiable): array
-    {
-        return ['mail'];
+        parent::__construct();
     }
 
     public function shouldSend(object $notifiable, string $channel): bool
@@ -53,7 +41,7 @@ class LoginLockoutAlert extends Notification implements ShouldBeEncrypted, Shoul
             ->line('Someone tried to sign in to your account too many times, so we paused sign-in for a short while.')
             ->line('Time: '.FriendlyDate::inUtc($this->occurredAt))
             ->line('If this was you, wait a little and try again.')
-            ->action('Review account security', url('/security/2fa'))
+            ->action('Review account security', route('account.security'))
             ->line('If this was not you, reset your password.')
             ->line('We usually send this alert at most once a day.');
     }

@@ -24,11 +24,21 @@ class RegisterApplicationRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        $urls = $this->input('redirect_urls');
-        // Derive the stored list from the visible form field, never a caller-supplied array.
-        $this->merge(['redirect_uris' => is_string($urls) && strlen($urls) <= 22000
-            ? array_values(array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', $urls) ?: []), fn (string $url): bool => $url !== ''))
-            : []]);
+        // Derive the stored lists from the visible form fields, never a caller-supplied array.
+        $this->merge([
+            'redirect_uris' => $this->addressesIn('redirect_urls'),
+            'post_logout_redirect_uris' => $this->addressesIn('logout_urls'),
+        ]);
+    }
+
+    /** @return list<string> the addresses of a field, which holds one per line */
+    private function addressesIn(string $field): array
+    {
+        $addresses = $this->input($field);
+
+        return is_string($addresses) && strlen($addresses) <= 22000
+            ? array_values(array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', $addresses) ?: []), fn (string $address): bool => $address !== ''))
+            : [];
     }
 
     /** @return array<string, mixed> */
@@ -40,9 +50,13 @@ class RegisterApplicationRequest extends FormRequest
                 'name' => ['required', 'string', 'max:255', self::ONE_LINE_NAME, new UnreservedApplicationName($this->currentName())],
                 'homepage_url' => ['nullable', 'string', 'max:255', new WebApplicationUrl],
                 'redirect_urls' => ['prohibited'],
+                'logout_urls' => ['prohibited'],
                 'scopes' => ['prohibited'],
             ];
         }
+
+        // An installed app waits for the answer on the person's own computer.
+        $address = ['required', 'string', 'max:2048', 'distinct:strict', new WebApplicationUrl($this->isMobileApplication() ? WebApplicationUrl::LOCAL_ADDRESSES : WebApplicationUrl::LOCAL_HOSTS)];
 
         return [
             'app_type' => ['required', 'string', Rule::in([OAuthAppType::Web->value, OAuthAppType::Spa->value, OAuthAppType::Mobile->value])],
@@ -50,7 +64,10 @@ class RegisterApplicationRequest extends FormRequest
             'homepage_url' => ['nullable', 'string', 'max:255', new WebApplicationUrl],
             'redirect_urls' => ['required', 'string', 'max:22000'],
             'redirect_uris' => ['required', 'array', 'min:1', 'max:10'],
-            'redirect_uris.*' => ['required', 'string', 'max:2048', 'distinct:strict', new WebApplicationUrl(! $this->isMobileApplication())],
+            'redirect_uris.*' => $address,
+            'logout_urls' => ['nullable', 'string', 'max:22000'],
+            'post_logout_redirect_uris' => ['array', 'max:10'],
+            'post_logout_redirect_uris.*' => $address,
             'scopes' => ['required', 'array', 'min:1', 'max:3', function (string $attribute, mixed $value, \Closure $fail): void {
                 if (is_array($value) && ! in_array('openid', $value, true)) {
                     $fail('Tick “Sign you in”. Aether sign-in needs it.');
@@ -87,7 +104,9 @@ class RegisterApplicationRequest extends FormRequest
         return [
             'name' => 'app name', 'homepage_url' => 'homepage address',
             'redirect_urls' => 'return addresses', 'redirect_uris' => 'return addresses',
-            'redirect_uris.*' => 'return address', 'scopes' => 'permissions', 'scopes.*' => 'permission',
+            'redirect_uris.*' => 'return address', 'logout_urls' => 'sign-out addresses',
+            'post_logout_redirect_uris' => 'sign-out addresses', 'post_logout_redirect_uris.*' => 'sign-out address',
+            'scopes' => 'permissions', 'scopes.*' => 'permission',
         ];
     }
 
@@ -104,6 +123,10 @@ class RegisterApplicationRequest extends FormRequest
             'redirect_uris.max' => 'You can add up to 10 return addresses.',
             'redirect_uris.*.max' => 'This address is too long. Use at most 2048 characters.',
             'redirect_uris.*.distinct' => 'This address is listed twice.',
+            'logout_urls.max' => 'The sign-out addresses are too long.',
+            'post_logout_redirect_uris.max' => 'You can add up to 10 sign-out addresses.',
+            'post_logout_redirect_uris.*.max' => 'This address is too long. Use at most 2048 characters.',
+            'post_logout_redirect_uris.*.distinct' => 'This address is listed twice.',
             'scopes.required' => 'Tick at least “Sign you in”.',
         ];
     }

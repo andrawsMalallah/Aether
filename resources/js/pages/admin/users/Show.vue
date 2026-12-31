@@ -12,6 +12,7 @@ import RecordItem from '../../../components/RecordItem.vue';
 import StatusBadge from '../../../components/StatusBadge.vue';
 import SuspendUserText from '../../../components/SuspendUserText.vue';
 import { route } from '../../../routes';
+import { applicationStatuses, applicationTypes } from '../../../utils/applicationWords';
 
 const props = defineProps({
     user: { type: Object, required: true },
@@ -47,8 +48,8 @@ const hasActions = computed(() => Object.values(props.can).includes(true));
             <p v-if="applications.data.length === 0" class="muted">No owned applications.</p>
             <ul v-else class="records">
                 <RecordItem v-for="application in applications.data" :key="application.id" :title="application.name" :href="route('admin.apps.show', { application: application.id })" :level="3">
-                    <template #badge><StatusBadge :status="application.status" /></template>
-                    <p class="record__meta">{{ application.type }}</p>
+                    <template #badge><StatusBadge :status="applicationStatuses[application.status]" /></template>
+                    <p class="record__meta">{{ applicationTypes[application.type] }}</p>
                 </RecordItem>
             </ul>
             <PaginationNav :paginator="applications" label="Owned application pages" />

@@ -13,7 +13,7 @@ use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
 
-class ConnectedAppsController extends Controller
+class ConnectedAppController extends Controller
 {
     public function index(ListConnectedAppsRequest $request, ListConnectedApps $action): Response
     {

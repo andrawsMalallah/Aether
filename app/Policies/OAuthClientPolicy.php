@@ -138,11 +138,10 @@ class OAuthClientPolicy
         return $user->accountAvailable() && $user->hasVerifiedEmail() && $user->is_developer;
     }
 
+    /** Only a web app has a server that can keep the secret it proves itself with. */
     public function introspectToken(?User $user, OAuthClient $client): bool
     {
-        return $client->usable() && $client->status === OAuthClientStatus::Live
-            && $client->confidential() && $client->app_type === OAuthAppType::Web
-            && ($client->introspection_client_ids ?? []) !== [];
+        return $client->usable() && $client->confidential() && $client->app_type === OAuthAppType::Web;
     }
 
     public function revokeToken(?User $user, OAuthClient $client, string $authenticatedClientId): bool

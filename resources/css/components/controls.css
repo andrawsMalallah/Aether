@@ -1,0 +1,261 @@
+/* ---------- Theme choice (Preferences) ---------- */
+.theme-choices {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+    gap: 0.75rem;
+    border: 0;
+}
+
+.theme-choice {
+    display: grid;
+    gap: 0.6rem;
+    padding: 0.6rem;
+    border: 2px solid var(--line);
+    border-radius: var(--radius-field);
+    cursor: pointer;
+}
+
+.theme-choice:has(input:checked) {
+    border-color: var(--ink);
+}
+
+.theme-choice:has(input:focus-visible) {
+    outline: 3px solid var(--link);
+    outline-offset: 3px;
+}
+
+/*
+ * A small picture of the app: its sidebar and two lines of text. The colours are those of tokens.css,
+ * written out because each picture keeps its own theme whatever theme the page is in.
+ */
+.theme-choice__preview {
+    --preview-page: #ffffff;
+    --preview-side: #e9eef8;
+    --preview-ink: #0e1a2e;
+    position: relative;
+    height: 5rem;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-small);
+    background: linear-gradient(90deg, var(--preview-side) 28%, var(--preview-page) 28%);
+}
+
+.theme-choice__preview::after {
+    content: "";
+    position: absolute;
+    top: 1.1rem;
+    left: 38%;
+    width: 46%;
+    height: 0.5rem;
+    border-radius: var(--radius-pill);
+    background: var(--preview-ink);
+    box-shadow: 0 1.1rem 0 color-mix(in srgb, var(--preview-ink) 40%, transparent);
+}
+
+.theme-choice__preview--dark {
+    --preview-page: #0a0f1c;
+    --preview-side: #1b2540;
+    --preview-ink: #eef2fb;
+}
+
+/* Half of each, split on the slant. */
+.theme-choice__preview--system {
+    background: linear-gradient(115deg, #ffffff 50%, #0a0f1c 50%);
+}
+
+.theme-choice__preview--system::after {
+    --preview-ink: #7d8aa8;
+}
+
+.theme-choice input {
+    accent-color: var(--solid);
+}
+
+.theme-choice__name {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: 600;
+}
+
+/* ---------- Tooltip ---------- */
+/*
+ * A short label above an icon button, drawn by Aether instead of the browser's "title" box. The button
+ * keeps its own aria-label; put "tooltip-anchor" on it. It opens to the left, so it fits at a right edge.
+ */
+.tooltip-anchor {
+    position: relative;
+}
+
+/* The look is shared with the full date that FriendlyDate shows under the pointer. */
+.tooltip,
+time[data-tooltip]:hover::after {
+    position: absolute;
+    bottom: calc(100% + 0.45rem);
+    padding: 0.35rem 0.65rem;
+    border-radius: var(--radius-small);
+    background: var(--solid);
+    color: var(--on-solid);
+    box-shadow: var(--shadow-raised);
+    font-size: 0.8rem;
+    font-weight: 600;
+    line-height: 1.2;
+    pointer-events: none;
+}
+
+.tooltip {
+    right: 0;
+    white-space: nowrap;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(0.25rem);
+    transition: opacity 0.2s var(--ease), transform 0.2s var(--ease), visibility 0.2s;
+}
+
+/* Drawn only while pointed at, so a long date never widens the page while it is out of sight. */
+@media (hover: hover) {
+    time[data-tooltip] {
+        position: relative;
+    }
+
+    time[data-tooltip]:hover::after {
+        content: attr(data-tooltip);
+        left: 0;
+        z-index: 1;
+        width: max-content;
+        max-width: min(15rem, 60vw);
+        text-align: left;
+        white-space: normal;
+    }
+}
+
+/* The pointer under the label, centred on a 2.5rem icon button. */
+.tooltip::after {
+    content: "";
+    position: absolute;
+    top: 100%;
+    right: 0.95rem;
+    border: 0.3rem solid transparent;
+    border-top-color: var(--solid);
+}
+
+/* For a button near a top edge that would cut the tooltip off. */
+.tooltip-anchor--below .tooltip {
+    top: calc(100% + 0.45rem);
+    bottom: auto;
+    z-index: 1;
+}
+
+.tooltip-anchor--below .tooltip::after {
+    top: auto;
+    bottom: 100%;
+    border-top-color: transparent;
+    border-bottom-color: var(--solid);
+}
+
+.tooltip-anchor:focus-visible .tooltip {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+}
+
+/* Not on touch screens, where a "hover" would stay after the tap. */
+@media (hover: hover) {
+    .tooltip-anchor:hover .tooltip {
+        opacity: 1;
+        visibility: visible;
+        transform: none;
+    }
+}
+
+/* ---------- Tabs within a page ---------- */
+.tabs__list {
+    display: flex;
+    gap: 1.5rem;
+    border-bottom: 1px solid var(--line);
+}
+
+.tabs__tab {
+    /* The line under the open tab lies on the line under the list. */
+    margin-bottom: -1px;
+    padding: 0.4rem 0 0.6rem;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: var(--ink-soft);
+    font-weight: 600;
+    cursor: pointer;
+    transition: color 0.25s, border-color 0.25s;
+}
+
+.tabs__tab:hover {
+    color: var(--ink);
+}
+
+.tabs__tab[aria-selected="true"] {
+    border-bottom-color: var(--ink);
+    color: var(--ink);
+}
+
+.tabs__panel {
+    margin-top: 1.25rem;
+}
+
+/* Name, value and button on one line where there is room. */
+@media (min-width: 640px) {
+    .aligned-rows .setting {
+        flex-wrap: nowrap;
+    }
+
+    .aligned-rows .setting__main {
+        display: grid;
+        grid-template-columns: 14rem minmax(0, 1fr);
+        align-items: baseline;
+        gap: 1rem;
+    }
+}
+
+.aligned-rows .settings > :first-child {
+    border-top: 0;
+    padding-top: 0;
+}
+
+.aligned-rows .settings > :last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+}
+
+.permission-tag {
+    display: inline-block;
+    margin: 0 0.35rem 0.35rem 0;
+    padding: 0.15rem 0.7rem;
+    border-radius: 999px;
+    background: var(--wash);
+    font-size: 0.875rem;
+}
+
+/* A heading only for screen readers must not push the first visible line down. */
+.panel > .visually-hidden + * {
+    margin-top: 0;
+}
+
+.expert-rules {
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--line);
+}
+
+/* ---------- Return addresses, one field each ---------- */
+.address-list__row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.address-list__row input {
+    flex: 1;
+    min-width: 0;
+}
+
+.address-list__add {
+    gap: 0.45rem;
+}

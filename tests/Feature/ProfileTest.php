@@ -187,3 +187,21 @@ it('sends only the allowed user fields to the profile page', function (): void {
 
     expect(array_keys(inertiaProps($response)['user']))->toBe(['name', 'email', 'pending_email', 'avatar_url', 'two_factor_enabled']);
 });
+
+it('removes the photo and its file, for the signed-in person only and after confirmation', function (): void {
+    Storage::fake('local');
+    [$user, $other] = User::factory()->count(2)->create()->each(fn (User $person) => $person->forceFill([
+        'avatar_path' => UploadedFile::fake()->image('photo.jpg')->store('avatars', 'local'),
+    ])->save());
+    $path = $user->avatar_path;
+
+    $this->delete('/settings/avatar', ['confirm' => true])->assertRedirect('/login');
+    $this->actingAs($user)->delete('/settings/avatar')->assertRedirect('/settings/profile')->assertSessionHasErrors('confirm');
+    Storage::disk('local')->assertExists($path);
+
+    $this->delete('/settings/avatar', ['confirm' => true])->assertRedirect('/settings/profile')->assertSessionHas('status', 'Your photo has been removed.');
+    expect($user->fresh()->avatar_path)->toBeNull()->and($user->fresh()->name)->toBe($user->name)->and($other->fresh()->avatar_path)->not->toBeNull();
+    Storage::disk('local')->assertMissing($path)->assertExists($other->avatar_path);
+    // A second tab may still show the button.
+    $this->delete('/settings/avatar', ['confirm' => true])->assertRedirect('/settings/profile')->assertSessionHasNoErrors();
+});

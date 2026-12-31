@@ -16,7 +16,7 @@ const props = defineProps({
 // The server refuses callbacks and identity permissions for a Machine application.
 const form = useForm(props.machine
     ? { app_type: 'm2m', name: '', homepage_url: '' }
-    : { app_type: 'web', name: '', homepage_url: '', redirect_urls: '', scopes: ['openid'] });
+    : { app_type: 'web', name: '', homepage_url: '', redirect_urls: '', logout_urls: '', scopes: ['openid'] });
 </script>
 
 <template>

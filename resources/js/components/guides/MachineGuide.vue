@@ -24,7 +24,7 @@ defineProps({
                 <li v-for="(label, scope) in application.scopes" :key="scope">{{ label }}&nbsp;<code>{{ scope }}</code></li>
             </ul>
             <p v-else class="muted">No permissions approved yet.</p>
-            <AlertBox v-if="application.status === 'Testing'">Your service cannot get a token until an administrator approves it.</AlertBox>
+            <AlertBox v-if="application.status === 'testing'">Your service cannot get a token until an administrator approves it.</AlertBox>
             <p class="muted">The API itself must also accept your service. The people who run that API give you its address and tell you whether it does.</p>
         </template>
         <template #step-3>

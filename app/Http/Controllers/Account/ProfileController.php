@@ -4,11 +4,13 @@ namespace App\Http\Controllers\Account;
 
 use App\Actions\Account\ChangePassword;
 use App\Actions\Account\ConfirmEmailChange;
+use App\Actions\Account\RemoveAvatar;
 use App\Actions\Account\RequestEmailChange;
 use App\Actions\Account\UpdateProfile;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Account\ChangeEmailRequest;
 use App\Http\Requests\Account\ChangePasswordRequest;
+use App\Http\Requests\Account\RemoveAvatarRequest;
 use App\Http\Requests\Account\UpdateProfileRequest;
 use App\Http\Resources\AccountUserResource;
 use App\Models\User;
@@ -36,6 +38,15 @@ class ProfileController extends Controller
         $action->handle($user, $request->validated());
 
         return to_route('account.profile')->with('status', 'Your profile has been updated.');
+    }
+
+    public function removeAvatar(RemoveAvatarRequest $request, RemoveAvatar $action): RedirectResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $action->handle($user);
+
+        return to_route('account.profile')->with('status', 'Your photo has been removed.');
     }
 
     public function password(ChangePasswordRequest $request, ChangePassword $action): RedirectResponse

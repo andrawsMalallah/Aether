@@ -4,16 +4,19 @@ namespace App\Models;
 
 use App\Enums\OAuthAppType;
 use App\Enums\OAuthClientStatus;
+use App\Rules\WebApplicationUrl;
 use App\Services\OAuth\BrowserAppOrigins;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\Hash;
 use Laravel\Passport\Client;
 use Laravel\Passport\Scope;
+use League\OAuth2\Server\RedirectUriValidators\RedirectUriValidator;
 
 /**
  * @property string|null $secret
  * @property list<string> $redirect_uris
+ * @property list<string>|null $post_logout_redirect_uris where people may go after they sign out
  * @property list<string> $grant_types
  * @property list<string>|null $allowed_scopes
  * @property list<string>|null $introspection_client_ids
@@ -30,7 +33,7 @@ class OAuthClient extends Client
 
     // Trust and lifecycle flags are assigned only by privileged application actions.
     /** @var list<string> */
-    protected $fillable = ['name', 'redirect_uris', 'logo_path', 'homepage_url'];
+    protected $fillable = ['name', 'redirect_uris', 'post_logout_redirect_uris', 'logo_path', 'homepage_url'];
 
     /** @var list<string> */
     protected $hidden = ['secret', 'previous_secret'];
@@ -39,6 +42,7 @@ class OAuthClient extends Client
     protected $casts = [
         'grant_types' => 'array',
         'redirect_uris' => 'array',
+        'post_logout_redirect_uris' => 'array',
         'revoked' => 'bool',
         'first_party' => 'bool',
         'allowed_scopes' => 'array',
@@ -72,10 +76,64 @@ class OAuthClient extends Client
         return $this->verified() ? $this->name : ($this->webAddress($returnAddress) ?? 'An app without a web address');
     }
 
+    /** The address of the logo, for its owner and administrators. */
+    public function logoUrl(): ?string
+    {
+        // The version changes with the logo; otherwise the browser would keep showing the old one.
+        return $this->logo_path
+            ? route('passport.client.logo', ['client' => $this->id, 'version' => hash('xxh32', $this->logo_path)]) : null;
+    }
+
+    /** What everybody else sees: a logo is as easy to make up as a name, so only a checked app shows one. */
+    public function publicLogoUrl(): ?string
+    {
+        return $this->verified() ? $this->logoUrl() : null;
+    }
+
+    public function acceptsReturnAddress(string $address): bool
+    {
+        return $this->matchesRegistered($address, $this->redirect_uris);
+    }
+
+    public function acceptsLogoutAddress(string $address): bool
+    {
+        return $this->matchesRegistered($address, $this->post_logout_redirect_uris ?? []);
+    }
+
+    /** Whether people come back to a program that listens on their own computer, instead of to a website. */
+    public function returnsToInstalledApp(string $address): bool
+    {
+        return $this->app_type === OAuthAppType::Mobile && in_array(parse_url($address, PHP_URL_HOST), WebApplicationUrl::LOCAL_ADDRESSES, true);
+    }
+
+    /** Whether both belong to one developer, or are one and the same app. */
+    public function sameDeveloperAs(self $other): bool
+    {
+        return $this->is($other) || ($this->owner_id !== null && $this->owner_type === $other->owner_type
+            && (string) $this->owner_id === (string) $other->owner_id);
+    }
+
+    /**
+     * Addresses must be the same, letter for letter. An installed app cannot know in advance which port is free
+     * on someone's computer, so there the library ignores the port, and only on 127.0.0.1 and [::1] (RFC 8252).
+     *
+     * @param  list<string>  $registered
+     */
+    private function matchesRegistered(string $address, array $registered): bool
+    {
+        return in_array($address, $registered, true)
+            || ($this->app_type === OAuthAppType::Mobile && (new RedirectUriValidator($registered))->validateRedirectUri($address));
+    }
+
     /** The part of a return address that says whose website it is. Without one given, the first of the app. */
     public function webAddress(?string $returnAddress = null): ?string
     {
-        $parts = parse_url($returnAddress ?? $this->redirect_uris[0] ?? '');
+        $address = $returnAddress ?? $this->redirect_uris[0] ?? '';
+        if ($this->returnsToInstalledApp($address)) {
+            // The number of this computer says nothing about the app, and looks like a fault.
+            return 'An app on your computer';
+        }
+        $parts = parse_url($address);
         if (! isset($parts['host'])) {
             return null;
         }

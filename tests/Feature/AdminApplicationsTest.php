@@ -7,7 +7,7 @@ use App\Enums\OAuthAuditEvent;
 use App\Enums\OAuthClientStatus;
 use App\Models\AuditLog;
 use App\Models\User;
-use App\Services\OAuth\RevokeClientCredentials;
+use App\Services\OAuth\RevokeCredentials;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Crypt;
@@ -167,7 +167,7 @@ it('rechecks locked restoration state and rolls back if credential cleanup fails
     $client->newQuery()->whereKey($client->id)->update(['revoked' => true]);
     expect(fn () => app(RestoreApplication::class)->handle($client))->toThrow(AuthorizationException::class);
     $client->newQuery()->whereKey($client->id)->update(['revoked' => false]);
-    $this->mock(RevokeClientCredentials::class)->shouldReceive('handle')->once()->andThrow(new RuntimeException('Test cleanup failure'));
+    $this->mock(RevokeCredentials::class)->shouldReceive('forClient')->once()->andThrow(new RuntimeException('Test cleanup failure'));
     expect(fn () => app(RestoreApplication::class)->handle($client))->toThrow(RuntimeException::class);
     expect($client->fresh()->status)->toBe(OAuthClientStatus::Suspended)->and(AuditLog::count())->toBe(0);
 });
@@ -196,7 +196,7 @@ it('suspends machine clients and revokes credentials beyond one batch without af
 it('rolls back status revocations and audit if suspension cleanup fails', function (): void {
     $client = oauthClientFixture(User::factory()->create(), true);
     $this->actingAs(administratorFixture());
-    $this->mock(RevokeClientCredentials::class)->shouldReceive('handle')->once()->andThrow(new RuntimeException('Test cleanup failure'));
+    $this->mock(RevokeCredentials::class)->shouldReceive('forClient')->once()->andThrow(new RuntimeException('Test cleanup failure'));
     expect(fn () => app(SuspendApplication::class)->handle($client))->toThrow(RuntimeException::class);
     expect($client->fresh()->status)->toBe(OAuthClientStatus::Live)->and(AuditLog::count())->toBe(0);
 });

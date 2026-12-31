@@ -258,7 +258,7 @@ it('runs once a week and is the only cleanup there is', function (): void {
     $events = collect(Schedule::events());
 
     expect($events)->toHaveCount(1)
-        ->and($events[0]->command)->toContain('cleanup:run')
+        ->and($events[0]->description)->toBe('cleanup:run')
         ->and($events[0]->expression)->toBe('20 3 * * 0')
         ->and($events[0]->onOneServer)->toBeTrue()->and($events[0]->withoutOverlapping)->toBeTrue()
         ->and($events[0]->filtersPass($this->app))->toBeTrue()

@@ -2,10 +2,11 @@
 
 use App\Rules\WebApplicationUrl;
 
-function urlProblem(string $url, bool $allowLoopbackHttp = true): ?string
+/** @param list<string> $httpHosts */
+function urlProblem(string $url, array $httpHosts = WebApplicationUrl::LOCAL_HOSTS): ?string
 {
     $problem = null;
-    (new WebApplicationUrl($allowLoopbackHttp))->validate('address', $url, function (string $message) use (&$problem): void {
+    (new WebApplicationUrl($httpHosts))->validate('address', $url, function (string $message) use (&$problem): void {
         $problem = $message;
     });
 
@@ -31,7 +32,13 @@ it('says what is wrong with an address', function (string $url, string $problem)
 ]);
 
 it('asks for https where http on localhost is not allowed either', function (): void {
-    expect(urlProblem('http://localhost:3000', allowLoopbackHttp: false))->toBe('Use https:// instead of http://.');
+    expect(urlProblem('http://localhost:3000', []))->toBe('Use https:// instead of http://.');
+});
+
+it('wants installed apps to use the number of the computer', function (): void {
+    expect(urlProblem('http://127.0.0.1:3000/callback', WebApplicationUrl::LOCAL_ADDRESSES))->toBeNull()
+        ->and(urlProblem('http://localhost:3000/callback', WebApplicationUrl::LOCAL_ADDRESSES))->toBe('Write 127.0.0.1 instead of localhost.')
+        ->and(urlProblem('http://example.com/callback', WebApplicationUrl::LOCAL_ADDRESSES))->toBe('Use https://. Plain http:// works only for 127.0.0.1.');
 });
 
 it('accepts addresses as before', function (string $url): void {

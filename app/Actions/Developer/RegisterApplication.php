@@ -18,7 +18,7 @@ class RegisterApplication
 {
     public function __construct(private ClientRepository $clients) {}
 
-    /** @param array{app_type: string, name: string, homepage_url?: string|null, redirect_uris?: list<string>, scopes?: list<string>} $data */
+    /** @param array{app_type: string, name: string, homepage_url?: string|null, redirect_uris?: list<string>, post_logout_redirect_uris?: list<string>, scopes?: list<string>} $data */
     public function handle(User $user, array $data): OAuthClient
     {
         Gate::authorize('create', OAuthClient::class);
@@ -40,6 +40,7 @@ class RegisterApplication
             // Ownership/grants/trust are assigned server-side, independent of form input.
             $client->forceFill([
                 'homepage_url' => $data['homepage_url'] ?? null,
+                'post_logout_redirect_uris' => ($data['post_logout_redirect_uris'] ?? []) ?: null,
                 'app_type' => $appType, 'status' => OAuthClientStatus::Testing,
                 'allowed_scopes' => $appType === OAuthAppType::Machine ? [] : ($data['scopes'] ?? []),
                 'first_party' => false, 'introspection_client_ids' => null,

@@ -7,7 +7,7 @@ use App\Enums\OAuthAuditEvent;
 use App\Enums\OAuthClientStatus;
 use App\Models\AuditLog;
 use App\Models\OAuthClient;
-use App\Services\OAuth\RevokeClientCredentials;
+use App\Services\OAuth\RevokeCredentials;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -15,7 +15,7 @@ use Illuminate\Validation\ValidationException;
 
 class ApproveMachineApplication
 {
-    public function __construct(private RevokeClientCredentials $revoke) {}
+    public function __construct(private RevokeCredentials $revoke) {}
 
     /** @param array{scopes: list<string>, resources: list<string>, confirm?: mixed} $data */
     public function handle(OAuthClient $application, array $data): void
@@ -58,7 +58,7 @@ class ApproveMachineApplication
                 throw ValidationException::withMessages(['resources' => 'A selected resource is no longer available. Review your selection.']);
             }
 
-            $this->revoke->handle($client);
+            $this->revoke->forClient($client);
             $client->forceFill(['allowed_scopes' => array_values(array_unique($data['scopes'])), 'status' => OAuthClientStatus::Live])->save();
             AuditLog::create(['user_id' => auth()->id(), 'client_id' => $client->id, 'event' => OAuthAuditEvent::MachineApproved, 'details' => ['permissions' => $client->allowed_scopes]]);
         });

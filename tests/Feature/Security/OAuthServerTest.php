@@ -80,9 +80,10 @@ it('requires S256 PKCE for every interactive client', function (bool $confidenti
     $client = oauthClientFixture(confidential: $confidential);
     $parameters = oauthParameters($client);
     unset($parameters['code_challenge']);
-    $this->get(oauthAuthorizeUrl($parameters))->assertStatus(400)->assertHeaderMissing('Location');
-    $this->get(oauthAuthorizeUrl([...oauthParameters($client), 'code_challenge_method' => 'plain']))->assertStatus(400)->assertHeaderMissing('Location');
-    $this->get(oauthAuthorizeUrl([...oauthParameters($client), 'code_challenge_method' => []]))->assertStatus(400);
+    foreach ([$parameters, [...oauthParameters($client), 'code_challenge_method' => 'plain'], [...oauthParameters($client), 'code_challenge_method' => ['S256']]] as $wrong) {
+        $this->get(oauthAuthorizeUrl($wrong))->assertRedirectContains('https://client.example/callback?error=invalid_request');
+    }
+    expect(Passport::authCode()->newQuery()->count())->toBe(0);
 })->with([false, true]);
 
 it('rejects wrong missing verifiers and wrong redirect at exchange without consuming a valid code', function (): void {
@@ -192,8 +193,8 @@ it('blocks scope escalation at authorization machine issuance and refresh', func
     $user = User::factory()->create();
     $client = oauthClientFixture();
     $client->forceFill(['allowed_scopes' => ['openid']])->save();
-    $this->actingAs($user)->get(oauthAuthorizeUrl(oauthParameters($client, 'openid email')))->assertStatus(400)->assertHeaderMissing('Location');
-    $this->get(oauthAuthorizeUrl(oauthParameters($client, '*')))->assertStatus(400);
+    $this->actingAs($user)->get(oauthAuthorizeUrl(oauthParameters($client, 'openid email')))->assertRedirectContains('error=invalid_scope');
+    $this->get(oauthAuthorizeUrl(oauthParameters($client, '*')))->assertRedirectContains('error=invalid_scope');
     $tokens = $this->postJson('/oauth/token', oauthExchange($client, oauthCode($this, $user, $client)))->json();
     $this->postJson('/oauth/token', ['grant_type' => 'refresh_token', 'client_id' => $client->getKey(), 'refresh_token' => $tokens['refresh_token'], 'scope' => 'openid email'])->assertStatus(400);
 });
@@ -280,8 +281,16 @@ it('supports Basic client authentication without allowing mixed authentication m
     $data = oauthExchange($client, oauthCode($this, User::factory()->create(), $client));
     unset($data['client_id'], $data['client_secret']);
     $headers = ['Authorization' => 'Basic '.base64_encode($client->getKey().':'.$client->plainSecret)];
-    expect($this->postJson('/oauth/token', $data, $headers)->getStatusCode())->toBe(200);
-    $this->postJson('/oauth/token', [...$data, 'client_id' => $client->getKey()], $headers)->assertStatus(400);
+    // The standard forbids a second proof, and a second name. The same client ID again is neither.
+    $this->postJson('/oauth/token', [...$data, 'client_id' => $client->getKey(), 'client_secret' => $client->plainSecret], $headers)->assertStatus(400);
+    $this->postJson('/oauth/token', [...$data, 'client_secret' => $client->plainSecret], $headers)->assertStatus(400);
+    $this->postJson('/oauth/token', [...$data, 'client_id' => oauthClientFixture()->getKey()], $headers)->assertStatus(400);
+    $wrongSecret = ['Authorization' => 'Basic '.base64_encode($client->getKey().':wrong')];
+    $this->postJson('/oauth/token', [...$data, 'client_id' => $client->getKey()], $wrongSecret)->assertUnauthorized();
+    $this->postJson('/oauth/token', [...$data, 'client_id' => $client->getKey()], $headers)->assertOk();
+    $data = oauthExchange($client, oauthCode($this, User::factory()->create(), $client));
+    unset($data['client_id'], $data['client_secret']);
+    $this->postJson('/oauth/token', $data, $headers)->assertOk();
 });
 
 it('revokes access and associated refresh tokens and treats unknown tokens identically', function (string $hint): void {
@@ -310,7 +319,7 @@ it('does not expose unsupported grants or Passport client management endpoints',
     foreach (['password', 'implicit', 'personal_access', 'urn:ietf:params:oauth:grant-type:device_code'] as $grant) {
         $this->postJson('/oauth/token', ['grant_type' => $grant, 'client_id' => $client->getKey()])->assertStatus(400);
     }
-    $this->get(oauthAuthorizeUrl([...oauthParameters($client), 'response_type' => 'token']))->assertStatus(400)->assertHeaderMissing('Location');
+    $this->get(oauthAuthorizeUrl([...oauthParameters($client), 'response_type' => 'token']))->assertRedirectContains('error=unsupported_response_type');
     foreach (['/oauth/clients', '/oauth/tokens', '/oauth/scopes', '/oauth/device', '/oauth/personal-access-tokens'] as $path) {
         $this->getJson($path)->assertNotFound();
     }
@@ -377,7 +386,7 @@ it('rejects expired refresh tokens and wildcard scopes even if incorrectly regis
     Passport::refreshToken()->newQuery()->update(['expires_at' => now()->subSecond()]);
     $this->postJson('/oauth/token', ['grant_type' => 'refresh_token', 'client_id' => $client->getKey(), 'refresh_token' => $tokens['refresh_token']])->assertStatus(400);
     $client->forceFill(['allowed_scopes' => ['*']])->save();
-    $this->get(oauthAuthorizeUrl(oauthParameters($client, '*')))->assertStatus(400)->assertHeaderMissing('Location');
+    $this->get(oauthAuthorizeUrl(oauthParameters($client, '*')))->assertRedirectContains('error=invalid_scope');
 });
 
 it('serves a consent logo only to an eligible user and rejects active content', function (): void {
@@ -387,7 +396,7 @@ it('serves a consent logo only to an eligible user and rejects active content', 
     $path = UploadedFile::fake()->image('logo.png')->store('oauth-client-logos', 'local');
     $client->forceFill(['status' => OAuthClientStatus::Testing, 'logo_path' => $path, 'verified_at' => now()])->save();
     $this->actingAs($owner)->get(oauthAuthorizeUrl(oauthParameters($client)))->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->where('application.logo_url', route('passport.client.logo', $client)));
+        ->assertInertia(fn (Assert $page) => $page->where('application.logo_url', $client->logoUrl()));
     $this->get('/oauth/clients/'.$client->getKey().'/logo')->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
     $this->actingAs(User::factory()->create())->get('/oauth/clients/'.$client->getKey().'/logo')->assertStatus(403);
     Storage::disk('local')->put('oauth-client-logos/invalid.svg', '<svg xmlns="http://www.w3.org/2000/svg"></svg>');

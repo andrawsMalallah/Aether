@@ -21,9 +21,10 @@ class AccessTokenRepository extends PassportAccessTokenRepository
         $context->issuedCredentialOwner = ['user_id' => $accessTokenEntity->getUserIdentifier(), 'client_id' => $accessTokenEntity->getClient()->getIdentifier()];
     }
 
-    public function isAccessTokenRevoked(string $tokenId): bool
+    /** An ID token is signed with the same key but has no token ID, and it opens nothing. */
+    public function isAccessTokenRevoked(?string $tokenId): bool
     {
-        $token = Passport::token()->newQuery()->find($tokenId);
+        $token = $tokenId === null ? null : Passport::token()->newQuery()->find($tokenId);
         if (! $token || $token->revoked) {
             return true;
         }

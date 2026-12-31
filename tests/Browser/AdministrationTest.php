@@ -69,6 +69,29 @@ it('approves a machine application with the chosen access only', function (): vo
         ->and($resource->fresh()->introspection_client_ids)->toBe([$machine->id]);
 });
 
+it('keeps chosen APIs while changing page, and marks what a service had before', function (): void {
+    $machine = oauthClientFixture(User::factory()->create(['is_developer' => true]), true);
+    $machine->forceFill(['app_type' => OAuthAppType::Machine, 'status' => OAuthClientStatus::Testing, 'grant_types' => ['client_credentials'], 'redirect_uris' => [], 'allowed_scopes' => ['stats:read']])->save();
+    $apis = collect(range(1, 13))->map(function (int $number) use ($machine) {
+        $api = oauthClientFixture(User::factory()->create(), true);
+        $api->forceFill(['name' => "API number {$number}", 'introspection_client_ids' => $number === 13 ? [$machine->id] : []])->save();
+
+        return $api;
+    })->sortBy('id')->values();
+    [$first, $last] = [$apis->first(), $apis->last()];
+
+    openStill(route('admin.apps.machine.approve.confirm', $machine))->assertSee('APIs it had before')->assertCount('.checkbox .muted', $last->name === 'API number 13' ? 1 : 2)
+        ->assertSeeIn('.facts a', $machine->owner->name)->assertCount('input[type=checkbox]:checked', 0)
+        ->check('scopes[]', 'stats:read')->check('resources[]', $first->id)->click('.pagination [rel=next]')
+        ->assertSee('Also chosen, on other pages: '.$first->name)->assertPresent('input[name="scopes[]"]:checked')
+        ->check('resources[]', $last->id)->click('.pagination [rel=prev]')->assertSee('Also chosen, on other pages: '.$last->name)
+        ->assertPresent('input[name="resources[]"]:checked')->assertNoAccessibilityIssues()
+        ->press('Approve and activate')->assertSee('It can call: '.$first->name.', '.$last->name)->click('.dialog [type=submit]')
+        ->assertSee('Service approved and turned on.')->assertNoSmoke();
+    $allowed = $apis->filter(fn ($api): bool => in_array($machine->id, $api->fresh()->introspection_client_ids, true))->pluck('id')->values()->all();
+    expect($allowed)->toBe([$first->id, $last->id]);
+});
+
 it('verifies an app and shows people its name from then on', function (): void {
     $client = oauthClientFixture(User::factory()->create(['is_developer' => true]), true);
     $client->forceFill(['name' => 'Cool Notes'])->save();

@@ -44,12 +44,13 @@ it('registers an owned testing secretless mobile client with native guidance and
     $response = $this->withSession(['developer.credentials.'.$client->id => 'invalid-old-secret'])
         ->get(route('developer.apps.show', $client))->assertOk()->assertHeader('Cache-Control', 'no-store, private')
         ->assertInertia(fn (Assert $page) => $page->where('application.mobile', true)->where('application.confidential', false)
-            ->where('canRegenerate', false)->has('examples', 0));
+            ->where('canRegenerate', false)->where('examples', null));
     assertPageLacks($response, 'invalid-old-secret');
     $this->post(route('developer.apps.secret.reveal', $client))->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertExactJson(['clientSecret' => null]);
     expect(session('developer.credentials.'.$client->id))->toBeNull();
     $this->withSession(['auth.password_confirmed_at' => now()->timestamp])->post(route('developer.apps.secret.store', $client), ['confirm' => true])->assertForbidden();
-    assertPageHas($this->get(route('developer.apps.index'))->assertOk(), 'Mobile app');
+    $this->get(route('developer.apps.index'))->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('applications.data.0.type', 'mobile'));
 });
 
 it('requires verified developer access for mobile registration', function (): void {
@@ -59,18 +60,26 @@ it('requires verified developer access for mobile registration', function (): vo
     expect(OAuthClient::count())->toBe(0);
 });
 
-it('requires exact https callbacks without schemes credentials fragments or wildcards', function (string $callback): void {
+it('accepts the person\'s own computer by number for desktop apps', function (): void {
+    $this->actingAs(User::factory()->create(['is_developer' => true]))
+        ->post(route('developer.apps.store'), mobileRegistrationData(['redirect_urls' => "http://127.0.0.1/callback\nhttp://[::1]:8765/callback"]))->assertSessionHasNoErrors();
+    expect(OAuthClient::sole()->redirect_uris)->toBe(['http://127.0.0.1/callback', 'http://[::1]:8765/callback'])
+        // Any program can answer there, so people must always be asked.
+        ->and(OAuthClient::sole()->canBeFirstParty())->toBeFalse();
+});
+
+it('requires https callbacks without schemes credentials fragments or wildcards', function (string $callback): void {
     $this->actingAs(User::factory()->create(['is_developer' => true]))
         ->post(route('developer.apps.store'), mobileRegistrationData(['redirect_urls' => $callback]))->assertSessionHasErrors('redirect_uris.0');
     expect(OAuthClient::count())->toBe(0);
 })->with([
     'com.example.app:/auth/callback', 'myapp://callback', 'http://native.example/callback',
-    'http://localhost:8765/callback', 'http://127.0.0.1:8765/callback', 'http://[::1]:8765/callback',
+    'http://localhost:8765/callback', 'http://127.0.0.2:8765/callback', 'http://127.0.0.1.native.example/callback',
     'https://native.example/*', 'https://native.example/%2A', 'https://native.example/callback#fragment',
     'https://user:password@native.example/callback',
 ]);
 
-it('preserves the mobile type and https-only callback rule during owner settings changes', function (): void {
+it('preserves the mobile type and its callback rule during owner settings changes', function (): void {
     Storage::fake('local');
     $owner = User::factory()->create(['is_developer' => true]);
     $this->actingAs($owner)->post(route('developer.apps.store'), mobileRegistrationData());
@@ -98,8 +107,8 @@ it('completes mobile pkce identity refresh and revocation with exact callbacks a
     $this->actingAs($owner)->get(oauthAuthorizeUrl([...oauthParameters($client), 'redirect_uri' => 'https://native.example/auth/callback/extra']))->assertStatus(401);
     $parameters = oauthParameters($client);
     unset($parameters['code_challenge']);
-    $this->get(oauthAuthorizeUrl($parameters))->assertStatus(400);
-    $this->get(oauthAuthorizeUrl([...oauthParameters($client), 'code_challenge_method' => 'plain']))->assertStatus(400);
+    $this->get(oauthAuthorizeUrl($parameters))->assertRedirectContains('error=invalid_request');
+    $this->get(oauthAuthorizeUrl([...oauthParameters($client), 'code_challenge_method' => 'plain']))->assertRedirectContains('error=invalid_request');
     $code = oauthCode($this, $owner, $client);
     $exchange = oauthExchange($client, $code);
     $this->postJson('/oauth/token', [...$exchange, 'code_verifier' => Str::random(64)])->assertStatus(400);
@@ -149,7 +158,7 @@ it('blocks foreign suspended and malformed mobile management and rechecks locked
     expect(fn () => app(PublishApplication::class)->handle($client))->toThrow(AuthorizationException::class);
     expect(fn () => app(UpdateApplication::class)->handle($client, ['name' => 'Stale'], true))->toThrow(AuthorizationException::class);
     $this->get(route('developer.apps.show', $client))->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->where('application.status', 'Suspended'));
+        ->assertInertia(fn (Assert $page) => $page->where('application.status', 'suspended'));
     $client->newQuery()->whereKey($client->id)->update(['secret' => 'invalid-confidential-model', 'status' => OAuthClientStatus::Testing]);
     $this->get(route('developer.apps.edit', $client))->assertForbidden();
     expect(fn () => app(DeleteApplication::class)->handle($client))->toThrow(AuthorizationException::class);

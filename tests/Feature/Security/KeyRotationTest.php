@@ -98,7 +98,7 @@ it('supports prepublication promotion rollback and public retirement without cha
     $original = rotationIssue($this, $user, $client);
     $parser = new Parser(new JoseEncoder);
     $oldId = $parser->parse($original['id_token']);
-    expect($parser->parse($original['access_token'])->headers()->has('kid'))->toBeFalse();
+    expect($parser->parse($original['access_token'])->headers()->get('kid'))->toBe($oldId->headers()->get('kid'));
     rotationConfigure($old, [$next['public']]);
     $prepublished = $this->getJson('/.well-known/jwks.json')->assertOk()->assertHeader('Cache-Control', 'no-store, private')->json('keys');
     expect($prepublished)->toHaveCount(2)->and($prepublished[0]['kid'])->toBe($oldId->headers()->get('kid'));
@@ -294,7 +294,7 @@ it('keeps old and new machine tokens introspectable during signing-key overlap',
     }
     $resource->forceFill(['introspection_client_ids' => []])->save();
     $this->postJson('/oauth/introspect', ['client_id' => $resource->id, 'client_secret' => $resource->plainSecret, 'token' => $old])
-        ->assertUnauthorized();
+        ->assertOk()->assertExactJson(['active' => false]);
 });
 
 it('rejects algorithm substitution even when the token uses an actual stored identifier', function (): void {

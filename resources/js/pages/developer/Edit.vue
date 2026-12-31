@@ -23,6 +23,7 @@ const form = useForm({
     // The server refuses callbacks and identity permissions for a Machine application.
     ...(!application.machine && {
         redirect_urls: application.redirect_uris.join('\n'),
+        logout_urls: application.post_logout_redirect_uris.join('\n'),
         scopes: Object.keys(application.scopes),
     }),
     current_password: '',

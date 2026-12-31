@@ -4,11 +4,12 @@ import { useForm } from '@inertiajs/vue3';
 import AppLayout from '../../layouts/AppLayout.vue';
 import AlertBox from '../../components/AlertBox.vue';
 import BaseButton from '../../components/BaseButton.vue';
+import ConfirmDialog from '../../components/ConfirmDialog.vue';
 import FileField from '../../components/FileField.vue';
 import ImagePreview from '../../components/ImagePreview.vue';
 import PagePanel from '../../components/PagePanel.vue';
 import TextField from '../../components/TextField.vue';
-import { initials } from '../../utils/initials';
+import UserAvatar from '../../components/UserAvatar.vue';
 import { preparePicture } from '../../utils/preparePicture';
 import { route } from '../../routes';
 
@@ -51,21 +52,26 @@ function changePassword() {
 <template>
     <AppLayout title="Profile" description="Manage your profile and sign-in details.">
         <PagePanel id="profile" title="Profile">
-            <form class="profile-split" @submit.prevent="saveProfile">
+            <div class="profile-split">
                 <div class="profile-split__photo">
                     <ImagePreview :file="profileForm.avatar" label="Preview of your new profile photo" picture-class="avatar">
-                        <img v-if="user.avatar_url" class="avatar" :src="user.avatar_url" alt="Your current profile photo" width="144" height="144">
-                        <span v-else class="avatar avatar--initials" aria-hidden="true">{{ initials(user.name) }}</span>
+                        <UserAvatar :name="user.name" :url="user.avatar_url" label="Your current profile photo" :size="144" />
                     </ImagePreview>
                 </div>
-                <div class="profile-split__fields stack">
-                    <TextField v-model="profileForm.name" name="name" label="Name" autocomplete="name" required maxlength="255" :error="profileForm.errors.name" />
-                    <FileField :key="fileInputKey" v-model="profileForm.avatar" name="avatar" label="Profile photo" accept="image/jpeg,image/png,image/webp" :error="profileForm.errors.avatar" />
-                </div>
-                <div class="profile-split__actions">
-                    <BaseButton :processing="profileForm.processing">Save profile</BaseButton>
-                </div>
-            </form>
+                <!-- Outside the form below, because a dialog has a form of its own. -->
+                <ConfirmDialog v-if="user.avatar_url && !profileForm.avatar" class="profile-split__remove" :action="route('account.avatar.remove')" method="delete" title="Remove your photo?" button="Remove photo" variant="secondary">
+                    <p>Aether shows your initials instead. You can add a new photo at any time.</p>
+                </ConfirmDialog>
+                <form class="profile-split__form" @submit.prevent="saveProfile">
+                    <div class="profile-split__fields stack">
+                        <TextField v-model="profileForm.name" name="name" label="Name" autocomplete="name" required maxlength="255" :error="profileForm.errors.name" />
+                        <FileField :key="fileInputKey" v-model="profileForm.avatar" name="avatar" label="Profile photo" accept="image/jpeg,image/png,image/webp" :error="profileForm.errors.avatar" />
+                    </div>
+                    <div class="profile-split__actions">
+                        <BaseButton :processing="profileForm.processing">Save profile</BaseButton>
+                    </div>
+                </form>
+            </div>
         </PagePanel>
 
         <div class="grid grid--halves">

@@ -21,7 +21,7 @@ defineProps({ applications: { type: Object, required: true } });
         <EmptyState v-if="applications.data.length === 0">No connected apps yet. Apps you allow when signing in appear here. Some trusted apps connect without asking and are not listed.</EmptyState>
         <ul v-else class="records records--cards">
             <RecordItem v-for="application in applications.data" :key="application.id" :title="application.name" class="panel">
-                <template #media><ApplicationLogo :name="application.name" /></template>
+                <template #media><ApplicationLogo :name="application.name" :url="application.logo_url" /></template>
                 <template #badge><BadgeNote v-if="application.unavailable" status="Unavailable" note="You cannot sign in with this app right now. You can still disconnect it." /></template>
                 <p class="record__meta">
                     <span class="visually-hidden">Permissions you approved: </span>{{ application.permissions.join(', ') || 'No permissions recorded.' }}

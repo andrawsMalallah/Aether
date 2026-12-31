@@ -8,7 +8,7 @@ use App\Models\AuditLog;
 use App\Models\OAuthClient;
 use App\Models\User;
 use App\Notifications\ApplicationSecurityChanged;
-use App\Services\OAuth\RevokeClientCredentials;
+use App\Services\OAuth\RevokeCredentials;
 use App\Support\FriendlyDate;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -16,7 +16,7 @@ use Laravel\Passport\ClientRepository;
 
 class RegenerateApplicationSecret
 {
-    public function __construct(private ClientRepository $clients, private RevokeClientCredentials $revoke) {}
+    public function __construct(private ClientRepository $clients, private RevokeCredentials $revoke) {}
 
     private const HOURS_OLD_SECRET_WORKS = 24;
 
@@ -32,7 +32,7 @@ class RegenerateApplicationSecret
             ]);
             $this->clients->regenerateSecret($client);
             if ($stopOldSecret) {
-                $this->revoke->handle($client);
+                $this->revoke->forClient($client);
             }
             AuditLog::create(['user_id' => auth()->id(), 'client_id' => $client->id, 'event' => OAuthAuditEvent::ClientSecretRegenerated,
                 'details' => ['old secret' => $stopOldSecret ? 'stopped at once' : 'works for '.self::HOURS_OLD_SECRET_WORKS.' more hours']]);

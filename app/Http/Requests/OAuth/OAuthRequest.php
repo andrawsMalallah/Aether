@@ -19,15 +19,17 @@ abstract class OAuthRequest extends FormRequest
     /** @return array<string, mixed> */
     public function validationData(): array
     {
-        return $this->isMethod('GET') ? $this->query->all() : $this->request->all();
+        // OAuth treats a value that is sent empty as not sent. Laravel has already turned those into null.
+        return array_filter($this->isMethod('GET') ? $this->query->all() : $this->request->all(), fn (mixed $value): bool => $value !== null);
     }
 
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator): void {
-            // A request must not mix Basic and body client credentials.
-            if (! $this->isMethod('GET') && $this->getUser() !== null
-                && ($this->request->has('client_id') || $this->request->has('client_secret'))) {
+            // An app proves who it is in one way only. Next to Basic, the form may repeat the client ID but not the secret.
+            $basicClientId = $this->isMethod('GET') ? null : $this->getUser();
+            if ($basicClientId !== null && ($this->request->has('client_secret')
+                || ($this->request->has('client_id') && $this->request->all()['client_id'] !== $basicClientId))) {
                 $validator->errors()->add('client_id', 'Use one client authentication method.');
             }
         });
@@ -38,6 +40,11 @@ abstract class OAuthRequest extends FormRequest
         // Never flash protocol credentials or echo attacker-supplied parameters.
         throw new HttpResponseException($this->isMethod('GET') && ! $this->expectsJson()
             ? ErrorPage::forAppSignIn($this, 400)
-            : (new OAuthErrorResource(null))->response()->setStatusCode(400));
+            : (new OAuthErrorResource($this->errorCode($validator)))->response()->setStatusCode(400));
+    }
+
+    protected function errorCode(Validator $validator): string
+    {
+        return 'invalid_request';
     }
 }

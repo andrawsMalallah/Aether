@@ -96,7 +96,7 @@ it('has a sidebar instead of a top bar, with the areas that the person can open'
     $this->actingAs($this->owner);
 
     openStill('/overview')->resize(1280, 900)->assertMissing('.site-header')->assertSeeIn('.sidebar__person', 'Maya Haddad')
-        ->assertSeeIn('.sidebar__face--initials', 'MH')->assertSeeIn('.sidebar [aria-current="page"]', 'Overview')
+        ->assertSeeIn('.sidebar .avatar--initials', 'MH')->assertSeeIn('.sidebar [aria-current="page"]', 'Overview')
         // Overview stands alone, so no area starts open; someone who is not an administrator has no Administration area.
         ->assertScript('[...document.querySelectorAll(".sidebar__top, .sidebar__toggle")].map((item) => item.textContent.trim()).join(", ")', 'Overview, Privacy & security, Developer, Settings')
         ->assertMissing('#sidebar-privacy')->assertMissing('#sidebar-developer')->assertMissing('#sidebar-settings')
@@ -124,8 +124,8 @@ it('shows the profile photo beside the name', function (): void {
     $this->owner->forceFill(['avatar_path' => $path])->save();
     $this->actingAs($this->owner);
 
-    openStill('/overview')->assertPresent('.sidebar img.sidebar__face')
-        ->assertScript('(async () => { const photo = document.querySelector(".sidebar img.sidebar__face"); await photo.decode(); return photo.naturalWidth > 0; })()')
+    openStill('/overview')->assertPresent('.sidebar img.avatar')
+        ->assertScript('(async () => { const photo = document.querySelector(".sidebar img.avatar"); await photo.decode(); return photo.naturalWidth > 0; })()')
         ->assertNoSmoke();
 });
 
@@ -182,6 +182,25 @@ it('keeps the home page short on a phone and complete on a large screen', functi
         $page->assertVisible($part);
     }
     $page->assertNoSmoke();
+});
+
+it('moves between the sign-in steps with the arrow keys', function (): void {
+    $focused = 'document.activeElement.id';
+    $page = openStill('/')->resize(1280, 900)
+        ->assertScript('[...document.querySelectorAll(".story [role=tab]")].every((tab) => document.getElementById(tab.getAttribute("aria-controls"))?.getAttribute("aria-labelledby") === tab.id)')
+        ->assertCount('.story [role=tab][tabindex="0"]', 1)
+        ->keys('#story-tab-0', 'ArrowDown')->assertScript($focused, 'story-tab-1')->assertPresent('#story-panel-1.story__window--on:not([inert])')
+        ->keys('#story-tab-1', 'End')->assertScript($focused, 'story-tab-2')
+        ->keys('#story-tab-2', 'ArrowDown')->assertScript($focused, 'story-tab-0')
+        ->keys('#story-tab-0', 'ArrowUp')->assertScript($focused, 'story-tab-2')->keys('#story-tab-2', 'Home')->assertScript($focused, 'story-tab-0');
+    $page->assertNoAccessibilityIssues()->assertNoSmoke();
+});
+
+it('stops playing the sign-in steps for someone who reaches them with the keyboard', function (): void {
+    // With movement, unlike the other tests: only then do the steps play by themselves.
+    $page = visit('/')->resize(1280, 900)->assertMissing('.story--paused');
+    $page->script('document.getElementById("story-tab-0").focus()');
+    $page->assertPresent('.story--paused')->assertPresent('#story-tab-0[aria-selected="true"]');
 });
 
 it('moves between kinds of application with the arrow keys', function (): void {
@@ -268,7 +287,7 @@ it('shows its own hover message in place of the browser’s', function (): void 
         ->click('[data-theme-toggle]')
         ->assertScript("(() => { const toggle = document.querySelector('[data-theme-toggle]'); return toggle.querySelector('.tooltip').textContent === toggle.getAttribute('aria-label'); })()");
 
-    openStill(route('developer.apps.edit', $client))->press('Add another address')->hover('[aria-label="Remove return address 2"]')
+    openStill(route('developer.apps.edit', $client))->press('Add another return address')->hover('[aria-label="Remove return address 2"]')
         ->assertScript($shown('[aria-label="Remove return address 2"]'))->assertScript($untitled, 0);
 
     openStill('/security/connected-apps')->resize(1280, 900)->hover('[data-tooltip]')

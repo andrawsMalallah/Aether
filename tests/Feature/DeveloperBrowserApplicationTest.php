@@ -75,8 +75,11 @@ it('completes secretless PKCE and rotating refresh for a portal registered clien
     $this->actingAs($owner)->get(oauthAuthorizeUrl([...oauthParameters($client), 'redirect_uri' => 'https://browser.example/callback/extra']))->assertStatus(401);
     $parameters = oauthParameters($client);
     unset($parameters['code_challenge']);
-    $this->get(oauthAuthorizeUrl($parameters))->assertStatus(400);
-    $this->get(oauthAuthorizeUrl([...oauthParameters($client), 'code_challenge_method' => 'plain']))->assertStatus(400);
+    // The return address is registered, so the app hears what was wrong, and never gets a code.
+    $refused = $this->get(oauthAuthorizeUrl($parameters))->assertRedirect()->headers->get('Location');
+    expect($refused)->toStartWith($client->redirect_uris[0].'?')->toContain('error=invalid_request')->not->toContain('code=');
+    $refused = $this->get(oauthAuthorizeUrl([...oauthParameters($client), 'code_challenge_method' => 'plain']))->assertRedirect()->headers->get('Location');
+    expect($refused)->toStartWith($client->redirect_uris[0].'?')->toContain('error=invalid_request')->not->toContain('code=');
     $code = oauthCode($this, $owner, $client);
     $exchange = oauthExchange($client, $code);
     $this->postJson('/oauth/token', [...$exchange, 'code_verifier' => Str::random(64)])->assertStatus(400);
@@ -105,7 +108,7 @@ it('edits callbacks and scopes without converting public credentials or granting
     $client = oauthClientFixture($owner);
     $code = oauthCode($this, $owner, $client);
     $this->get(route('developer.apps.edit', $client))->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->component('developer/Edit')->where('application.type', 'Browser app'));
+        ->assertInertia(fn (Assert $page) => $page->component('developer/Edit')->where('application.type', 'spa'));
     $this->withSession(['auth.password_confirmed_at' => now()->timestamp])->put(route('developer.apps.update', $client), browserRegistrationData([
         'app_type' => 'web', 'secret' => 'injected', 'first_party' => true, 'status' => 'testing',
         'introspection_client_ids' => ['injected'],
@@ -141,7 +144,7 @@ it('blocks foreign and suspended browser management and rechecks locked publicat
     $this->get(route('developer.apps.edit', $client))->assertForbidden();
     expect(fn () => app(PublishApplication::class)->handle($client))->toThrow(AuthorizationException::class);
     $this->get(route('developer.apps.show', $client))->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->where('application.status', 'Suspended'));
+        ->assertInertia(fn (Assert $page) => $page->where('application.status', 'suspended'));
     expect(collect(inertiaProps($this->get(route('developer.apps.index')))['applications']['data'])->firstWhere('id', $client->id)['canUpdate'])->toBeFalse();
 });
 

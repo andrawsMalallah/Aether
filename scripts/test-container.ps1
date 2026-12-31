@@ -1,28 +1,20 @@
+#Requires -Version 7.4
 param([switch]$SkipBuild)
 $ErrorActionPreference = 'Stop'
 $repository = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 Set-Location -LiteralPath $repository
 $runName = 'aether-container-' + [guid]::NewGuid().ToString('N').Substring(0, 10)
-$fixtureDirectory = Join-Path $repository "storage\app\$runName"
+$fixtureDirectory = Join-Path $repository "storage/app/$runName"
 New-Item -ItemType Directory -Path $fixtureDirectory | Out-Null
-Copy-Item -LiteralPath (Join-Path $repository 'config\filesystems.php') -Destination (Join-Path $fixtureDirectory 'filesystems-base.php')
-Copy-Item -LiteralPath (Join-Path $repository 'tests\Container\fixture.php') -Destination $fixtureDirectory
-Copy-Item -LiteralPath (Join-Path $repository 'tests\Container\filesystems.php') -Destination $fixtureDirectory
-Copy-Item -LiteralPath (Join-Path $repository 'tests\Container\BoundedJob.php') -Destination $fixtureDirectory
-[IO.File]::WriteAllText((Join-Path $fixtureDirectory 'fixture.ini'), "auto_prepend_file=/container-fixtures/BoundedJob.php`n", [Text.UTF8Encoding]::new($false))
-$frontController = [IO.File]::ReadAllText((Join-Path $repository 'public\index.php'))
-$drainFixture = @'
-<?php
-if (parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) === '/container-drain') {
-    file_put_contents('/tmp/container-drain-started', '1');
-    sleep(8);
-    header('Content-Type: text/plain');
-    echo 'Drained';
-    exit;
+# The image's own user writes the throwaway settings here, and on Linux that is not the user running this script.
+if (-not $IsWindows) { & chmod 0777 $fixtureDirectory }
+Copy-Item -LiteralPath (Join-Path $repository 'config/filesystems.php') -Destination (Join-Path $fixtureDirectory 'filesystems-base.php')
+foreach ($fixture in @('fixture.php', 'filesystems.php', 'BoundedJob.php', 'stop-process.sh')) {
+    Copy-Item -LiteralPath (Join-Path $repository "tests/Container/$fixture") -Destination $fixtureDirectory
 }
-?>
-'@
-[IO.File]::WriteAllText((Join-Path $fixtureDirectory 'index.php'), $drainFixture + $frontController, [Text.UTF8Encoding]::new($false))
+[IO.File]::WriteAllText((Join-Path $fixtureDirectory 'fixture.ini'), "auto_prepend_file=/container-fixtures/BoundedJob.php`n", [Text.UTF8Encoding]::new($false))
+$frontController = [IO.File]::ReadAllText((Join-Path $repository 'tests/Container/index.php')) + "?>`n" + [IO.File]::ReadAllText((Join-Path $repository 'public/index.php'))
+[IO.File]::WriteAllText((Join-Path $fixtureDirectory 'index.php'), $frontController, [Text.UTF8Encoding]::new($false))
 
 function Invoke-Docker {
     & docker @args
@@ -30,10 +22,13 @@ function Invoke-Docker {
 }
 
 function Get-DockerOutput {
-    # Windows PowerShell treats redirected native stderr as an ErrorRecord.
-    $ErrorActionPreference = 'Continue'
     & docker @args 2>&1 | ForEach-Object { $_.ToString() } | Out-String
     $script:dockerExitCode = $LASTEXITCODE
+}
+
+# An error status or a redirect is an answer to check here, not a failure of the request.
+function Get-Page([string]$address) {
+    Invoke-WebRequest $address -SkipHttpErrorCheck -MaximumRedirection 0 -TimeoutSec 5 -ErrorAction SilentlyContinue
 }
 
 $postgres = 'postgres:18-bookworm@sha256:bbf83594798e144bff365a9c191c5d779f181fb3135902064ab8ff11918020fc'
@@ -89,8 +84,11 @@ Invoke-Docker run --name "$runName-release" @common aether:packaging release
 foreach ($setting in @('APP_DEBUG=true', 'SESSION_DRIVER=file', 'QUEUE_CONNECTION=sync', 'LOG_CHANNEL=single', 'TRUSTED_PROXIES=', 'PASSPORT_PUBLIC_KEY=invalid')) {
     $failureName = "$runName-rejected-" + ($setting.Split('=')[0]).ToLower().Replace('_', '-')
     $failureOutput = Get-DockerOutput run --name $failureName @common -e $setting aether:packaging web
-    if ($script:dockerExitCode -eq 0 -or $failureOutput.Trim() -ne 'Aether startup failed.') { throw "Unsafe startup configuration was not safely rejected: $($setting.Split('=')[0])." }
+    $settingName = $setting.Split('=')[0]
+    if ($script:dockerExitCode -eq 0 -or -not $failureOutput.Contains('Aether startup failed') -or -not $failureOutput.Contains($settingName)) { throw "Unsafe startup configuration was not rejected by name: $settingName." }
 }
+$failureOutput = Get-DockerOutput run --name "$runName-rejected-role" @common aether:packaging scheduler
+if ($script:dockerExitCode -eq 0 -or -not $failureOutput.Contains('the role must be')) { throw 'An unknown role was not rejected.' }
 $webCommon = $common.Clone()
 $webCommon[1] = "$runName-ingress"
 $indexMount = "type=bind,source=$(Join-Path $fixtureDirectory 'index.php'),target=/var/www/html/public/index.php,readonly"
@@ -102,20 +100,20 @@ $url = "http://$($binding.Trim())"
 $webReady = $false
 for ($attempt = 0; $attempt -lt 40; $attempt++) {
     try {
-        $response = Invoke-WebRequest "$url/ready" -UseBasicParsing -TimeoutSec 4
+        $response = Get-Page "$url/ready"
         if ($response.StatusCode -eq 200 -and $response.Content -eq 'Ready') { $webReady = $true; break }
-    } catch { Start-Sleep -Seconds 1 }
+    } catch { Write-Verbose 'The web service does not answer yet.' }
+    Start-Sleep -Seconds 1
 }
 if (-not $webReady) { throw 'Container web readiness failed.' }
 Invoke-Docker exec "$runName-web" sh -c 'test ! -e .env && test ! -e storage/oauth-private.key && test ! -e vendor/pestphp && test ! -e node_modules && test ! -w app && test ! -w public && test ! -w vendor && test -w bootstrap/cache && test -w storage/framework/views'
 Invoke-Docker exec "$runName-web" php /container-fixtures/fixture.php integration-guides
 foreach ($path in @('/login', '/.well-known/openid-configuration', '/.well-known/jwks.json')) {
-    $response = Invoke-WebRequest "$url$path" -UseBasicParsing -TimeoutSec 4
-    if ($response.StatusCode -ne 200 -or $response.Headers['X-Content-Type-Options'] -ne 'nosniff') { throw 'Public route/header assertion failed.' }
+    $response = Get-Page "$url$path"
+    if ($response.StatusCode -ne 200 -or [string]$response.Headers['X-Content-Type-Options'] -ne 'nosniff') { throw 'Public route/header assertion failed.' }
 }
-foreach ($path in @('/.env', '/storage/oauth-private.key', '/vendor/autoload.php', '/other.php')) {
-    try { $response = Invoke-WebRequest "$url$path" -UseBasicParsing -TimeoutSec 4; throw 'Private path unexpectedly served.' }
-    catch [System.Net.WebException] { if ([int]$_.Exception.Response.StatusCode -lt 400) { throw } }
+foreach ($path in @('/.env', '/storage/oauth-private.key', '/vendor/autoload.php', '/other.php', '/index.php')) {
+    if ((Get-Page "$url$path").StatusCode -lt 400) { throw 'Private path unexpectedly served.' }
 }
 Invoke-Docker exec "$runName-web" php /container-fixtures/fixture.php produce
 Invoke-Docker run -d --name "$runName-worker" @common aether:packaging worker
@@ -130,29 +128,51 @@ Invoke-Docker exec "$runName-web" php /container-fixtures/fixture.php download-s
 Invoke-Docker exec "$runName-web" php /container-fixtures/fixture.php download-check
 Invoke-Docker exec "$runName-web" php /container-fixtures/fixture.php expire
 Invoke-Docker exec "$runName-web" php /container-fixtures/fixture.php expired-check
-Invoke-Docker run --name "$runName-hourly" @common --entrypoint php aether:packaging /container-fixtures/fixture.php schedule-hour
+Invoke-Docker run --name "$runName-cleanup" @common --entrypoint php aether:packaging /container-fixtures/fixture.php schedule-cleanup
 Invoke-Docker exec "$runName-web" php /container-fixtures/fixture.php expiry-verify
-Invoke-Docker run --name "$runName-scheduler" @common aether:packaging scheduler
-Invoke-Docker exec "$runName-web" php /container-fixtures/fixture.php log
+# The logs must say what happened without repeating what the visitor sent.
+$loggedPage = Get-Page "$url/login?state=CONTAINER_SENSITIVE_CANARY"
+foreach ($path in @('/reset-password/CONTAINER_SENSITIVE_CANARY?email=CONTAINER_SENSITIVE_CANARY', '/container-log', '/container-fatal')) {
+    Get-Page "$url$path" | Out-Null
+}
+Start-Sleep -Seconds 1
 $logs = Get-DockerOutput logs "$runName-web"
 if ($logs.Contains('CONTAINER_SENSITIVE_CANARY')) { throw 'Sensitive marker found in container logs.' }
+foreach ($expected in @([string]$loggedPage.Headers['X-Request-Id'], '/reset-password/[hidden]', 'Application exception.', 'container_missing_function')) {
+    if (-not $expected -or -not $logs.Contains($expected)) { throw "Missing from the container logs: $expected" }
+}
+# A container that lost one of its two processes must stop, so that the host restarts it.
+foreach ($case in @(@('worker', 'php artisan queue:work'), @('worker', 'php artisan schedule:work'), @('web', 'nginx: master'), @('web', 'php-fpm: master'))) {
+    $role, $process = $case
+    $halfName = "$runName-without-" + ($process -replace '[^a-z]+', '-')
+    Invoke-Docker run -d --name $halfName @common aether:packaging $role
+    $processStopped = $false
+    for ($attempt = 0; $attempt -lt 30; $attempt++) {
+        Get-DockerOutput exec $halfName sh /container-fixtures/stop-process.sh $process | Out-Null
+        if ($script:dockerExitCode -eq 0) { $processStopped = $true; break }
+        Start-Sleep -Seconds 1
+    }
+    if (-not $processStopped) { throw "Never started: $process" }
+    $state = ''
+    for ($attempt = 0; $attempt -lt 30; $attempt++) {
+        $state = (Get-DockerOutput inspect --format '{{.State.Status}} {{.State.ExitCode}}' $halfName).Trim()
+        if ($state.StartsWith('exited')) { break }
+        Start-Sleep -Seconds 1
+    }
+    if ($state -ne 'exited 1') { throw "The container did not stop as failed without: $process" }
+}
 # PostgreSQL outage must affect readiness without taking liveness down.
 Invoke-Docker stop --timeout 10 "$runName-db"
 # Aether gives its last readiness answer for ten seconds.
 Start-Sleep -Seconds 11
 $probeTimer = [Diagnostics.Stopwatch]::StartNew()
-try { Invoke-WebRequest "$url/ready" -UseBasicParsing -TimeoutSec 5 | Out-Null; throw 'Readiness accepted database outage.' }
-catch [System.Net.WebException] {
-    if ([int]$_.Exception.Response.StatusCode -ne 503) { throw }
-    $reader = New-Object System.IO.StreamReader($_.Exception.Response.GetResponseStream())
-    if ($reader.ReadToEnd() -ne 'Unavailable') { throw 'Readiness failure body changed.' }
-}
+$response = Get-Page "$url/ready"
+if ($response.StatusCode -ne 503 -or $response.Content -ne 'Unavailable') { throw 'Readiness did not report the database outage.' }
 if ($probeTimer.Elapsed.TotalSeconds -ge 5) { throw 'Readiness exceeded the platform health budget.' }
-if ((Invoke-WebRequest "$url/up" -UseBasicParsing -TimeoutSec 4).StatusCode -ne 200) { throw 'Liveness depended on PostgreSQL.' }
+if ((Get-Page "$url/up").StatusCode -ne 200) { throw 'Liveness depended on PostgreSQL.' }
 Invoke-Docker start "$runName-db"
 Start-Sleep -Seconds 11
-$response = Invoke-WebRequest "$url/ready" -UseBasicParsing -TimeoutSec 4
-if ($response.StatusCode -ne 200) { throw 'Readiness did not recover.' }
+if ((Get-Page "$url/ready").StatusCode -ne 200) { throw 'Readiness did not recover.' }
 # Simulate the platform's worker restart policy after a lost DB connection.
 Invoke-Docker restart "$runName-worker"
 Invoke-Docker exec "$runName-web" php /container-fixtures/fixture.php drain-produce
@@ -170,7 +190,7 @@ if ($drainTimer.Elapsed.TotalSeconds -lt 3 -or $drainTimer.Elapsed.TotalSeconds 
 $workerLogs = Get-DockerOutput logs "$runName-worker"
 if ($workerLogs.Contains('CONTAINER_SENSITIVE_CANARY')) { throw 'Sensitive marker found in worker logs.' }
 $workerSeconds = [math]::Round($drainTimer.Elapsed.TotalSeconds, 1)
-$requestJob = Start-Job -ScriptBlock { param($requestUrl) (Invoke-WebRequest "$requestUrl/container-drain" -UseBasicParsing -TimeoutSec 20).Content } -ArgumentList $url
+$requestJob = Start-Job -ScriptBlock { param($requestUrl) (Invoke-WebRequest "$requestUrl/container-drain" -TimeoutSec 20).Content } -ArgumentList $url
 $requestStarted = $false
 for ($attempt = 0; $attempt -lt 40; $attempt++) {
     Get-DockerOutput exec "$runName-web" test -e /tmp/container-drain-started | Out-Null
@@ -180,6 +200,6 @@ for ($attempt = 0; $attempt -lt 40; $attempt++) {
 if (-not $requestStarted) { throw 'Bounded HTTP request never started.' }
 Invoke-Docker stop --timeout 115 "$runName-web"
 $requestJob | Wait-Job -Timeout 25 | Out-Null
-if (($requestJob | Receive-Job) -ne 'Drained') { throw 'Apache did not drain the in-flight request.' }
+if (($requestJob | Receive-Job) -ne 'Drained') { throw 'The web service did not finish the request in progress.' }
 Write-Output "Worker graceful shutdown: $workerSeconds seconds; in-flight HTTP request drained."
 Write-Output 'Container smoke passed. Fixtures retained for review; cleanup requires approval.'

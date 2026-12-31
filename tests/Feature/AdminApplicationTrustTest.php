@@ -61,7 +61,7 @@ describe('the API switch', function (): void {
         $this->get(route('admin.apps.show', $this->client))->assertInertia(fn (Assert $page) => $page->where('servicesUsingApi', 1));
         $this->post(route('admin.apps.api.turn-off', $this->client), ['confirm' => true])->assertRedirect(route('admin.apps.show', $this->client));
         expect($this->client->fresh()->introspection_client_ids)->toBeNull();
-        $this->postJson('/oauth/introspect', $introspection)->assertUnauthorized()->assertJsonMissingPath('active');
+        $this->postJson('/oauth/introspect', $introspection)->assertOk()->assertExactJson(['active' => false]);
     });
 
     it('keeps the services that already use an API when it is turned on a second time', function (): void {

@@ -108,7 +108,8 @@ it('approves selected access atomically preserves other machines and enables rea
     expect($event->user_id)->toBe($this->admin->id)->and($event->client_id)->toBe($machine->id);
     $token = $this->postJson('/oauth/token', ['client_id' => $machine->id, 'client_secret' => $this->machine->plainSecret, 'grant_type' => 'client_credentials', 'scope' => 'stats:read'])->assertOk()->json('access_token');
     $this->postJson('/oauth/introspect', ['client_id' => $this->resource->id, 'client_secret' => $this->resource->plainSecret, 'token' => $token])->assertOk()->assertJsonPath('active', true);
-    $this->postJson('/oauth/introspect', ['client_id' => $unselected->id, 'client_secret' => $unselected->plainSecret, 'token' => $token])->assertUnauthorized();
+    // An app may ask about any token, but learns nothing about a machine it was not approved for.
+    $this->postJson('/oauth/introspect', ['client_id' => $unselected->id, 'client_secret' => $unselected->plainSecret, 'token' => $token])->assertOk()->assertExactJson(['active' => false]);
     $this->post(route('admin.apps.machine.approve', $machine), $this->approval)->assertForbidden();
 });
 
@@ -221,4 +222,25 @@ it('removes old resource references beyond the chunk boundary without dropping o
     app(ApproveMachineApplication::class)->handle($this->machine, $this->approval);
     expect(OAuthClient::query()->whereJsonContains('introspection_client_ids', $this->machine->id)->count())->toBe(1)
         ->and(OAuthClient::query()->whereJsonContains('introspection_client_ids', $other->id)->count())->toBe(101);
+});
+
+it('shows what a service could do before, without choosing it again', function (): void {
+    $page = route('admin.apps.machine.approve.confirm', $this->machine);
+    $this->actingAs($this->admin)->withSession(['auth.password_confirmed_at' => now()->timestamp]);
+    $this->get($page)->assertOk()->assertInertia(fn (Assert $props) => $props->where('earlier', ['scopes' => [], 'resources' => []]));
+
+    $this->post(route('admin.apps.machine.approve', $this->machine), $this->approval)->assertSessionHasNoErrors();
+    $paused = approvalResourceFixture('Paused API');
+    $paused->forceFill(['introspection_client_ids' => [$this->machine->id], 'status' => OAuthClientStatus::Suspended])->save();
+    $deleted = approvalResourceFixture('Deleted API');
+    $deleted->forceFill(['introspection_client_ids' => [$this->machine->id], 'revoked' => true])->save();
+    approvalResourceFixture('Never allowed');
+    // Suspended and restored, so it has to be approved again.
+    $this->machine->fresh()->forceFill(['status' => OAuthClientStatus::Testing])->save();
+
+    $earlier = inertiaProps($this->get($page)->assertOk())['earlier'];
+    expect($earlier['scopes'])->toBe(['stats:read'])->and($earlier['resources'])->toEqualCanonicalizing([
+        ['id' => $this->resource->id, 'name' => 'Statistics API', 'selectable' => true],
+        ['id' => $paused->id, 'name' => 'Paused API', 'selectable' => false],
+    ]);
 });
