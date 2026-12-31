@@ -26,7 +26,7 @@ class RequirePasswordReset
             $locked->forceFill(['password' => Str::random(64), 'pending_email' => null, 'pending_email_requested_at' => null])->save();
             $this->access->handle($locked);
             AuditLog::create(['user_id' => auth()->id(), 'target_user_id' => $locked->id, 'event' => OAuthAuditEvent::PasswordResetRequired]);
-            $locked->notify(new ResetAccountPassword(Password::broker()->createToken($locked), requiredByAdministrator: true));
+            $locked->notify(new ResetAccountPassword(Password::createToken($locked), requiredByAdministrator: true));
         });
     }
 }
