@@ -1,0 +1,85 @@
+/* One hue (sky), one warm light (sun by day, moon by night), neutrals for everything else. */
+:root {
+    --font-display: "Bricolage Grotesque", "Segoe UI", sans-serif;
+    --font-body: "Onest", "Segoe UI", sans-serif;
+    --font-code: "JetBrains Mono", Consolas, monospace;
+
+    --page: #ffffff;
+    --surface: #ffffff;
+    --wash: #f4f7fc;
+    --field: #ffffff;
+    --ink: #0e1a2e;
+    --ink-soft: #4d5b76;
+    --line: #e2e7f0;
+    --line-strong: #8591a8;
+
+    --solid: #0e1a2e;
+    --on-solid: #ffffff;
+    --link: #1854c4;
+
+    --sky-ink: #08203f;
+    --sky-ink-soft: #16325a;
+    --sky-top: #5f9ff0;
+    --sky-low: #dcebff;
+    --orbit-line: rgb(255 255 255 / 0.75);
+    --sun: #ffc24b;
+    --sun-deep: #f29a1f;
+    --on-sun: #2a1d03;
+
+    --success: #0f6b42;
+    --success-wash: #e8f6ee;
+    --warning: #8a5300;
+    --warning-wash: #fdf2dd;
+    --danger: #a8231c;
+    --danger-wash: #fcecea;
+
+    --radius-small: 10px;
+    --radius-field: 14px;
+    --radius-panel: 24px;
+    --radius-pill: 999px;
+    --shadow: 0 1px 2px rgb(14 26 46 / 0.06), 0 18px 44px -22px rgb(14 26 46 / 0.28);
+    --shadow-raised: 0 2px 4px rgb(14 26 46 / 0.08), 0 28px 60px -24px rgb(14 26 46 / 0.4);
+    /* Lifts a card off a white page. Dark cards are already lighter than their page. */
+    --shadow-card: 0 1px 3px rgb(14 26 46 / 0.08), 0 8px 20px -8px rgb(14 26 46 / 0.16);
+    --ease: cubic-bezier(0.16, 1, 0.3, 1);
+    /* The top bar and the content of every page, so their edges line up. */
+    --width-page: min(960px, calc(100% - 2rem));
+
+    color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+    --page: #0a0f1c;
+    --surface: #131b2e;
+    --wash: #0f1627;
+    --field: #0d1424;
+    --ink: #eef2fb;
+    --ink-soft: #a9b6cf;
+    --line: #232d45;
+    --line-strong: #5b6885;
+
+    --solid: #eef2fb;
+    --on-solid: #0a0f1c;
+    --link: #9dbcff;
+
+    --sky-ink: #f3f6ff;
+    --sky-ink-soft: #c4d1ee;
+    --sky-top: #050b1f;
+    --sky-low: #1a2a55;
+    --orbit-line: rgb(190 208 255 / 0.3);
+    --sun: #f4ecd2;
+    --sun-deep: #cfc4a0;
+
+    --success: #6dd7a3;
+    --success-wash: #10271f;
+    --warning: #ffcb6b;
+    --warning-wash: #2a2112;
+    --danger: #ff9d95;
+    --danger-wash: #2d1719;
+
+    --shadow: 0 24px 60px -26px rgb(0 0 0 / 0.75);
+    --shadow-raised: 0 30px 70px -24px rgb(0 0 0 / 0.85);
+    --shadow-card: none;
+
+    color-scheme: dark;
+}

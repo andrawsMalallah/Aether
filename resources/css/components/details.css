@@ -1,0 +1,151 @@
+/* ---------- Code ---------- */
+.code {
+    position: relative;
+    padding: 1rem 1.15rem;
+    border-radius: var(--radius-field);
+    background: #0b1226;
+    color: #dbe4ff;
+    font: 400 0.82rem/1.75 var(--font-code);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.code code {
+    font-size: inherit;
+}
+
+.code--copyable {
+    padding-top: 2.9rem;
+}
+
+.code-block {
+    position: relative;
+}
+
+/* On the dark code box in both themes. */
+.code-block .code-block__copy {
+    position: absolute;
+    top: 0.45rem;
+    right: 0.5rem;
+    width: 2rem;
+    height: 2rem;
+    color: #e8edfb;
+}
+
+.code-block .code-block__copy:hover {
+    background: rgb(255 255 255 / 0.12);
+}
+
+/* ---------- Two-factor setup ---------- */
+.two-factor-setup {
+    display: grid;
+    gap: 1.5rem 2rem;
+}
+
+@media (min-width: 700px) {
+    .two-factor-setup {
+        grid-template-columns: auto minmax(0, 1fr);
+        align-items: center;
+        column-gap: 2.5rem;
+    }
+}
+
+/* On a phone the QR code has a row of its own; beside the form its column is exactly as wide. */
+.two-factor-setup .qr {
+    justify-self: center;
+}
+
+.setup-key {
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--line);
+}
+
+.setup-key__value {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    overflow-wrap: anywhere;
+}
+
+.setup-key .icon {
+    width: 1.1rem;
+    height: 1.1rem;
+    stroke-width: 1.4;
+}
+
+.field .code-input {
+    font-family: var(--font-code);
+    font-size: 1.25rem;
+    letter-spacing: 0.3em;
+}
+
+.qr {
+    width: fit-content;
+    padding: 1rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-field);
+    background: #ffffff;
+}
+
+.recovery-codes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+    gap: 0.5rem;
+    list-style: none;
+}
+
+.stack .recovery-codes {
+    padding-left: 0;
+}
+
+.recovery-codes li {
+    padding: 0.5rem 0.75rem;
+    border-radius: var(--radius-small);
+    background: var(--wash);
+    text-align: center;
+}
+
+/* ---------- Permission list on consent ---------- */
+.scopes {
+    list-style: none;
+    text-align: left;
+}
+
+.scopes li {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.7rem 0;
+    border-bottom: 1px solid var(--line);
+    font-weight: 500;
+}
+
+.scopes li:last-child {
+    border-bottom: 0;
+}
+
+.scopes li::before {
+    content: "";
+    flex: none;
+    width: 0.4rem;
+    height: 0.7rem;
+    margin: 0 0.4rem 0.15rem;
+    border: solid var(--sun-deep);
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+}
+
+/* ---------- Icons and text helpers ---------- */
+.icon {
+    width: 0.9rem;
+    height: 0.9rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.breakable {
+    overflow-wrap: anywhere;
+}

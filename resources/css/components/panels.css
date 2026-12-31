@@ -1,0 +1,53 @@
+/* ---------- Panels (the common section) ---------- */
+.panel {
+    padding: clamp(1.25rem, 3vw, 2rem);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-panel);
+    background: var(--surface);
+    box-shadow: var(--shadow-card);
+    transition: background-color 0.5s, border-color 0.5s;
+}
+
+.panel--danger {
+    border-color: color-mix(in srgb, var(--danger) 40%, var(--line));
+}
+
+.panel__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+/* Vertical rhythm for anything stacked inside a panel, form or page. */
+.stack > * + * {
+    margin-top: 1rem;
+}
+
+.stack > h2 + *,
+.stack > h3 + *,
+.stack > h4 + * {
+    margin-top: 0.6rem;
+}
+
+.stack > * + h3 {
+    margin-top: 1.75rem;
+}
+
+.stack ul,
+.stack ol {
+    padding-left: 1.25rem;
+}
+
+.muted {
+    color: var(--ink-soft);
+}
+
+.grid {
+    display: grid;
+    /* Without the zero, a long word would make the column wider than the page. */
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.25rem;
+    align-items: start;
+}

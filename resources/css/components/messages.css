@@ -1,0 +1,278 @@
+/* ---------- Inline alerts ---------- */
+.alert {
+    display: flex;
+    gap: 0.75rem;
+    padding: 0.9rem 1.1rem;
+    border: 1px solid color-mix(in srgb, var(--link) 25%, transparent);
+    border-radius: var(--radius-field);
+    background: color-mix(in srgb, var(--link) 7%, var(--surface));
+}
+
+.alert::before {
+    content: "i";
+    flex: none;
+    width: 1.35rem;
+    height: 1.35rem;
+    margin-top: 0.1rem;
+    border-radius: 50%;
+    background: var(--link);
+    color: var(--page);
+    font: 700 0.85rem/1.35rem var(--font-body);
+    text-align: center;
+}
+
+.alert > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.alert--warning {
+    border-color: color-mix(in srgb, var(--warning) 35%, transparent);
+    background: var(--warning-wash);
+}
+
+.alert--warning::before {
+    content: "!";
+    background: var(--warning);
+}
+
+/* A message with a button: under the text, and across from it where there is room. */
+.alert--action {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+}
+
+.alert--action > :last-child {
+    grid-column: 2;
+}
+
+@media (min-width: 640px) {
+    .alert--action {
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        align-items: center;
+    }
+
+    .alert--action > :last-child {
+        grid-column: 3;
+    }
+}
+
+/* ---------- Toasts ---------- */
+/* The padding is room for a message to move in while it opens and closes; without it a scroll bar flashes. */
+.toasts {
+    position: fixed;
+    z-index: 60;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    width: min(28rem, 100%);
+    max-height: 100vh;
+    padding: 1rem;
+    overflow: hidden auto;
+    pointer-events: none;
+}
+
+.toast {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 1rem 1rem 1.1rem;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-field);
+    background: var(--surface);
+    box-shadow: var(--shadow-raised);
+    pointer-events: auto;
+    animation: toast-in 0.5s var(--ease) both;
+}
+
+.toast--leaving {
+    animation: toast-out 0.3s ease-in forwards;
+}
+
+.toast__icon {
+    flex: none;
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-weight: 700;
+    font-size: 0.85rem;
+}
+
+.toast--success .toast__icon {
+    background: var(--success-wash);
+    color: var(--success);
+}
+
+.toast--error .toast__icon {
+    background: var(--danger-wash);
+    color: var(--danger);
+}
+
+.toast__body {
+    flex: 1;
+    min-width: 0;
+    font-size: 0.925rem;
+    overflow-wrap: anywhere;
+}
+
+.toast__body ul {
+    margin-top: 0.25rem;
+    padding-left: 1.1rem;
+}
+
+.toast__close {
+    flex: none;
+    width: 1.75rem;
+    height: 1.75rem;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    font-size: 1.15rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.toast__close:hover {
+    background: var(--wash);
+}
+
+.toast__timer {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    height: 3px;
+    background: var(--sun-deep);
+    transform-origin: left;
+    animation: toast-timer linear forwards;
+}
+
+.toast:hover .toast__timer,
+.toast:focus-within .toast__timer {
+    animation-play-state: paused;
+}
+
+@keyframes toast-in {
+    from {
+        opacity: 0;
+        transform: translateY(1rem) scale(0.97);
+    }
+}
+
+@keyframes toast-out {
+    to {
+        opacity: 0;
+        transform: translateX(2rem);
+    }
+}
+
+@keyframes toast-timer {
+    to {
+        transform: scaleX(0);
+    }
+}
+
+/* ---------- Badges ---------- */
+.badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.15rem 0.7rem;
+    border-radius: var(--radius-pill);
+    background: var(--wash);
+    color: var(--ink-soft);
+    font-size: 0.8rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.badge::before {
+    content: "";
+    width: 0.45rem;
+    height: 0.45rem;
+    border-radius: 50%;
+    background: currentColor;
+}
+
+.badge--success {
+    background: var(--success-wash);
+    color: var(--success);
+}
+
+.badge--warning {
+    background: var(--warning-wash);
+    color: var(--warning);
+}
+
+.badge--danger {
+    background: var(--danger-wash);
+    color: var(--danger);
+}
+
+/* A status with an explanation: a dotted line hints that there is more to read. */
+.badge-note {
+    position: relative;
+    display: inline-flex;
+}
+
+.badge-note__button {
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: none;
+    color: inherit;
+    font: inherit;
+    line-height: inherit;
+    cursor: help;
+}
+
+.badge-note__button .badge {
+    text-decoration: underline dotted;
+    text-underline-offset: 0.2em;
+}
+
+/* The space above the note belongs to it, so the pointer can move there without closing it. */
+.badge-note__bubble {
+    position: absolute;
+    z-index: 30;
+    top: 100%;
+    left: 0;
+    width: 17rem;
+    padding-top: 0.45rem;
+}
+
+.badge-note__bubble > span {
+    display: block;
+    padding: 0.75rem 0.95rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-field);
+    background: var(--surface);
+    box-shadow: var(--shadow-raised);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 0.875rem;
+    font-weight: 400;
+    letter-spacing: normal;
+    line-height: 1.5;
+}
+
+/* On a phone the label can sit at the right edge, so the note starts at the row instead. */
+@media (max-width: 639px) {
+    .record__title:has(.badge-note) {
+        position: relative;
+    }
+
+    .badge-note {
+        position: static;
+    }
+
+    .badge-note__bubble {
+        width: min(17rem, 100%);
+    }
+}

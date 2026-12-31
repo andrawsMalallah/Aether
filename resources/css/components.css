@@ -1,0 +1,13 @@
+/* The styles of the shared components. Order matters: a later file may build on an earlier one. */
+@import './components/buttons.css';
+@import './components/panels.css';
+@import './components/forms.css';
+@import './components/dialogs.css';
+@import './components/messages.css';
+@import './components/records.css';
+@import './components/controls.css';
+@import './components/apps.css';
+@import './components/tables.css';
+@import './components/details.css';
+@import './components/guides.css';
+@import './components/loading.css';

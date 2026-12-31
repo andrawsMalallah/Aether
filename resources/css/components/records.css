@@ -1,0 +1,171 @@
+/* ---------- Facts (label and value pairs) ---------- */
+.facts {
+    display: grid;
+    gap: 0.9rem 1.5rem;
+}
+
+@media (min-width: 640px) {
+    .facts--columns {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.facts dt {
+    color: var(--ink-soft);
+    font-size: 0.82rem;
+    font-weight: 500;
+}
+
+.facts dd {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+/* ---------- Record lists ---------- */
+.records {
+    list-style: none;
+    padding: 0;
+}
+
+.stack .records {
+    padding-left: 0;
+}
+
+.record {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 0.9rem 1rem;
+    padding: 1.15rem 0;
+    border-bottom: 1px solid var(--line);
+}
+
+.record:first-child {
+    padding-top: 0.25rem;
+}
+
+.record:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+}
+
+/* Records that each stand on a card of their own (class "panel" on the item) instead of sharing one. */
+.records--cards {
+    display: grid;
+    gap: 0.75rem;
+}
+
+/* A slim row: logo, name over one line of detail, and the action at the far side. */
+.records--cards > .panel {
+    align-items: center;
+    padding: 0.9rem 1.25rem;
+    border-bottom: 1px solid var(--line);
+}
+
+.records--cards .record__main > * + * {
+    margin-top: 0.1rem;
+}
+
+.record__main {
+    flex: 1;
+    min-width: min(100%, 14rem);
+}
+
+.record__main > * + * {
+    margin-top: 0.4rem;
+}
+
+.record__title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+    overflow-wrap: anywhere;
+}
+
+.record__title a {
+    color: inherit;
+}
+
+.record__meta {
+    color: var(--ink-soft);
+    font-size: 0.9rem;
+    overflow-wrap: anywhere;
+}
+
+/* Short text with a status beside it. When space is short the text wraps, not the status. */
+.text-with-status {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    overflow-wrap: normal;
+}
+
+.text-with-status .badge {
+    flex: none;
+}
+
+.record__side {
+    margin-left: auto;
+    max-width: 100%;
+}
+
+/* On a phone a long title wraps beside its badge, and the action starts at the left below the text. */
+@media (max-width: 639px) {
+    .record__title {
+        flex-wrap: nowrap;
+    }
+
+    .record__title > :first-child {
+        min-width: 0;
+    }
+
+    .record__title .badge {
+        flex: none;
+    }
+
+    /* Beside a logo there is less room, so the text stays next to it and the status goes under the name. */
+    .record:has(> .app-logo) {
+        column-gap: 0.75rem;
+    }
+
+    .record:has(> .app-logo) .record__main {
+        min-width: 0;
+    }
+
+    .record:has(> .app-logo) .record__title {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.35rem;
+    }
+
+    .record__side {
+        flex-basis: 100%;
+        margin-left: 0;
+    }
+}
+
+.avatar,
+.app-logo {
+    flex: none;
+    width: 3rem;
+    height: 3rem;
+    border-radius: 0.9rem;
+    object-fit: cover;
+}
+
+.avatar {
+    width: 5rem;
+    height: 5rem;
+    border-radius: 50%;
+}
+
+.app-logo--fallback {
+    display: grid;
+    place-items: center;
+    background: var(--solid);
+    color: var(--on-solid);
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 1.05rem;
+}

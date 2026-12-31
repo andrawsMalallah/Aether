@@ -1,0 +1,125 @@
+/* ---------- The prompt for an AI agent ---------- */
+.ai-prompt__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+/* The whole prompt, straight on the card: no inner box and nothing to scroll inside. */
+.ai-prompt__text {
+    font: 0.85rem/1.65 var(--font-mono);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.ai-prompt > .ai-prompt__text {
+    padding-top: 1rem;
+    border-top: 1px solid var(--line);
+}
+
+/* ---------- App cards ---------- */
+.app-grid {
+    display: grid;
+    /* Two to a line, and one where each would get less than 18rem, as on a phone. */
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, max(18rem, calc(50% - 0.625rem))), 1fr));
+    gap: 1.25rem;
+    padding: 0;
+    list-style: none;
+}
+
+.app-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    min-width: 0;
+    padding: 1.25rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-panel);
+    background: var(--surface);
+    box-shadow: var(--shadow-card);
+}
+
+/* Logo, then name over type, with the status at the far side. */
+.app-card__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 0.75rem 1rem;
+}
+
+.app-card__about {
+    flex: 1 1 8rem;
+    min-width: 0;
+}
+
+/* Where the card is too narrow for all three, the status moves below and stays on its side. */
+.app-card__head .badge {
+    margin-inline-start: auto;
+}
+
+/* The link covers its card, so a click anywhere on the card follows it. */
+.app-card__link {
+    color: inherit;
+    text-decoration: none;
+}
+
+.app-card__link::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+}
+
+/* The card shows the keyboard focus, since the whole of it is the link. */
+.app-card__link:focus-visible {
+    outline: none;
+}
+
+.app-card:has(.app-card__link:focus-visible) {
+    outline: 3px solid var(--link);
+    outline-offset: 3px;
+}
+
+/* Above the stretched link, which would otherwise take their clicks. */
+.app-card__actions {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    /* At the foot of the card, so the buttons of two neighbours stand level. */
+    margin-top: auto;
+    padding-top: 0.9rem;
+}
+
+.app-card__type {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.app-card__type .icon {
+    flex: none;
+    stroke-width: 1.4;
+}
+
+.app-card--new {
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 9rem;
+    border: 1px dashed var(--line-strong);
+    background: transparent;
+    box-shadow: none;
+    color: var(--ink-soft);
+    font-weight: 600;
+    text-align: center;
+}
+
+.app-card--new .icon {
+    width: 1.5rem;
+    height: 1.5rem;
+    stroke-width: 1.5;
+}
