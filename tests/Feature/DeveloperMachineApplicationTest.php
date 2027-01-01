@@ -83,6 +83,7 @@ it('rejects owner requested machine scopes callbacks and malformed fields', func
     [['redirect_urls' => 'https://service.example/callback'], 'redirect_urls'],
     [['name' => ['unexpected']], 'name'],
     [['homepage_url' => 'http://service.example'], 'homepage_url'],
+    [['privacy_url' => 'https://service.example/privacy'], 'privacy_url'],
 ]);
 
 it('keeps approved machine permissions and credential type outside owner settings', function (): void {

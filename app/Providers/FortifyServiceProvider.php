@@ -7,6 +7,7 @@ use App\Enums\LoginLockoutStage;
 use App\Http\Responses\FailedTwoFactorResponse;
 use App\Http\Responses\SignedInResponse;
 use App\Http\Responses\SignedOutResponse;
+use App\Http\Responses\VerifiedResponse;
 use App\Services\Authentication\AuditLoginLockout;
 use App\Services\Authentication\TwoFactorAuthenticationProvider;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -21,6 +22,7 @@ use Laravel\Fortify\Contracts\LogoutResponse;
 use Laravel\Fortify\Contracts\RedirectsIfTwoFactorAuthenticatable;
 use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider as TwoFactorProviderContract;
 use Laravel\Fortify\Contracts\TwoFactorLoginResponse;
+use Laravel\Fortify\Contracts\VerifyEmailResponse;
 use Laravel\Fortify\Fortify;
 use Laravel\Fortify\Http\Responses\RedirectAsIntended;
 
@@ -32,6 +34,7 @@ class FortifyServiceProvider extends ServiceProvider
         $this->app->singleton(FailedTwoFactorLoginResponse::class, FailedTwoFactorResponse::class);
         $this->app->scoped(RedirectsIfTwoFactorAuthenticatable::class, CheckSignInCredentials::class);
         $this->app->singleton(LogoutResponse::class, SignedOutResponse::class);
+        $this->app->singleton(VerifyEmailResponse::class, VerifiedResponse::class);
         $this->app->singleton(LoginResponse::class, SignedInResponse::class);
         $this->app->singleton(TwoFactorLoginResponse::class, SignedInResponse::class);
         // Used after an email address is verified; it continues to the same intended page.
@@ -46,7 +49,6 @@ class FortifyServiceProvider extends ServiceProvider
 
             return Inertia::render('auth/Login');
         });
-        Fortify::verifyEmailView(fn (): Response => Inertia::render('auth/VerifyEmail'));
         Fortify::twoFactorChallengeView(fn (): Response => Inertia::render('auth/TwoFactorChallenge'));
         RateLimiter::for('two-factor', fn (Request $request): array => [
             Limit::perMinute(5)->by('two-factor:user:'.(string) $request->session()->get('login.id', 'guest'))
@@ -75,6 +77,8 @@ class FortifyServiceProvider extends ServiceProvider
         });
         RateLimiter::for('reset-password', fn (Request $request): Limit => Limit::perMinute(5)->by('reset-password:'.$request->ip()));
         RateLimiter::for('verification', fn (Request $request): Limit => Limit::perHour(6)->by('verification:'.$request->user()?->getAuthIdentifier()));
+        // Apart from 'verification', so that wrong passwords and resends cannot block the link that opens the account.
+        RateLimiter::for('verification-link', fn (Request $request): Limit => Limit::perHour(6)->by('verification-link:'.$request->user()?->getAuthIdentifier()));
         RateLimiter::for('one-time-secrets', fn (Request $request): Limit => Limit::perMinute(30)->by('one-time-secrets:'.$request->user()?->getAuthIdentifier()));
         RateLimiter::for('account-changes', fn (Request $request): Limit => Limit::perMinute(10)->by('account-changes:'.$request->user()?->getAuthIdentifier()));
     }

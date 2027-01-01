@@ -5,10 +5,7 @@ import BaseButton from './BaseButton.vue';
 import PagePanel from './PagePanel.vue';
 import { firstMessage } from '../utils/fieldError';
 
-/*
- * The filter form above an administration list. The filters live in the address, so a filtered
- * list can be bookmarked and reopened with Back. The slot receives "form" and "errors".
- */
+// Filter form of an admin list. Filters live in the address. The slot gets "form" and "errors".
 const props = defineProps({
     action: { type: String, required: true },
     // The filters the server applied; those not in use are missing or null.

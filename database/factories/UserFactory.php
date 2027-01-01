@@ -42,4 +42,15 @@ class UserFactory extends Factory
             'email_verified_at' => null,
         ]);
     }
+
+    /** As an administrator makes an account: with a temporary password and an address nobody has verified. */
+    public function needsFirstSignIn(): static
+    {
+        return $this->unverified()->state(['must_change_password' => true]);
+    }
+
+    public function pendingEmail(string $email): static
+    {
+        return $this->state(['pending_email' => $email, 'pending_email_requested_at' => now()]);
+    }
 }

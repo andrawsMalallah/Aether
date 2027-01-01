@@ -14,11 +14,8 @@ class RequireAdministrator
     {
         /** @var User|null $user */
         $user = $request->user();
-        abort_unless($user?->is_admin && $user->hasVerifiedEmail(), 403);
-        if (! $user->hasEnabledTwoFactorAuthentication()) {
-            return to_route('account.security')->with('status', 'Turn on two-factor authentication to open administration.')
-                ->header('Cache-Control', 'private, no-store');
-        }
+        // RequireFinishedSetup has already sent an unfinished administrator to the step that is missing.
+        abort_unless($user !== null && $user->canAccessAdministration(), 403);
         // Having it turned on is not enough: "Keep me signed in" opens a session without asking for a code.
         if (! TwoFactorProof::exists($request->session(), $user)) {
             return redirect()->guest(route('account.two-factor.check'))->header('Cache-Control', 'private, no-store');

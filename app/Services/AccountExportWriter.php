@@ -40,7 +40,7 @@ class AccountExportWriter
             fn (Consent $consent): array => (new AccountExportConsentResource($consent))->resolve($request));
         $this->writeJson($stream, ',"owned_applications":');
         $this->writeRows($stream, OAuthClient::where('owner_type', $user->getMorphClass())->where('owner_id', $user->id)
-            ->select(['id', 'name', 'app_type', 'status', 'revoked', 'homepage_url', 'redirect_uris', 'post_logout_redirect_uris', 'allowed_scopes', 'created_at', 'updated_at'])->lazyById(250),
+            ->select(['id', 'name', 'app_type', 'status', 'revoked', 'homepage_url', 'privacy_url', 'redirect_uris', 'post_logout_redirect_uris', 'allowed_scopes', 'created_at', 'updated_at'])->lazyById(250),
             fn (OAuthClient $client): array => (new AccountExportApplicationResource($client))->resolve($request));
         $this->writeJson($stream, ',"active_sessions":');
         $sessions = $sessionsSupported ? app(AccountSessionStore::class)->forUser($user)

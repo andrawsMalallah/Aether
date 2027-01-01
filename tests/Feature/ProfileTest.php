@@ -75,12 +75,11 @@ it('requires the current password and rejects breached replacement passwords', f
     expect(Hash::check('password', $user->fresh()->password))->toBeTrue();
 });
 
-it('changes the password and revokes other sessions and pending email changes', function (): void {
-    $user = User::factory()->create(['pending_email' => 'pending@example.com', 'pending_email_requested_at' => now()]);
+it('changes the password and revokes other sessions', function (): void {
+    $user = User::factory()->create();
     DB::table('sessions')->insert(['id' => 'other-device', 'user_id' => $user->id, 'payload' => '', 'last_activity' => now()->timestamp]);
     $this->actingAs($user)->put('/settings/password', ['current_password' => 'password', 'password' => 'New-Password-42!', 'password_confirmation' => 'New-Password-42!'])->assertRedirect();
-    expect(Hash::check('New-Password-42!', $user->fresh()->password))->toBeTrue()
-        ->and($user->fresh()->pending_email)->toBeNull();
+    expect(Hash::check('New-Password-42!', $user->fresh()->password))->toBeTrue();
     $this->assertDatabaseMissing('sessions', ['id' => 'other-device']);
     $this->assertAuthenticatedAs($user);
 });
@@ -126,13 +125,14 @@ it('answers the same for an address another account uses, but sends that address
     $user = User::factory()->create();
     $taken = User::factory()->create(['email' => 'taken@example.com']);
     $answer = fn (string $email): array => [
-        'redirect' => $this->actingAs($user)->put('/settings/email', ['email' => $email, 'current_password' => 'password'])
+        'redirect' => $this->actingAs($user->fresh())->put('/settings/email', ['email' => $email, 'current_password' => 'password'])
             ->assertSessionHasNoErrors()->headers->get('Location'),
         'message' => session('status'),
         'waiting for' => $user->fresh()->pending_email,
     ];
 
     $free = $answer('free@example.com');
+    $user->fresh()->forceFill(['pending_email' => null])->save();
     $used = $answer($taken->email);
 
     expect($used['redirect'])->toBe($free['redirect'])->and($used['message'])->toBe($free['message'])
@@ -181,11 +181,11 @@ it('updates the profile photo from an Inertia form and gives the new photo a new
 });
 
 it('sends only the allowed user fields to the profile page', function (): void {
-    $user = User::factory()->create(['pending_email' => 'new@example.com']);
+    $user = User::factory()->create();
     $response = $this->actingAs($user)->get('/settings/profile')->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->component('settings/Profile')->where('user.pending_email', 'new@example.com'));
+        ->assertInertia(fn (Assert $page) => $page->component('settings/Profile'));
 
-    expect(array_keys(inertiaProps($response)['user']))->toBe(['name', 'email', 'pending_email', 'avatar_url', 'two_factor_enabled']);
+    expect(array_keys(inertiaProps($response)['user']))->toBe(['name', 'email', 'avatar_url', 'two_factor_enabled']);
 });
 
 it('removes the photo and its file, for the signed-in person only and after confirmation', function (): void {

@@ -14,7 +14,7 @@ class RemoveAvatar
             return;
         }
 
-        // The account first: a file that stays behind is cleaned up weekly, but a missing one would show a broken picture.
+        // The record first: a leftover file is cleaned up weekly, a missing one shows a broken picture.
         $user->avatar_path = null;
         $user->save();
         PrivateStorage::disk()->delete($avatar);

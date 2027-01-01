@@ -54,8 +54,8 @@ it('requires verified confirmed two factor admin recent password and explicit co
     $this->admin->forceFill(['email_verified_at' => null])->save();
     $this->actingAs($this->admin)->get($url)->assertRedirect('/email/verify');
     $this->admin->forceFill(['email_verified_at' => now(), 'two_factor_confirmed_at' => null])->save();
-    $this->get($url)->assertRedirect(route('account.security'));
-    $this->post($post, $this->approval)->assertRedirect(route('account.security'));
+    $this->get($url)->assertRedirect(route('setup.two-factor'));
+    $this->post($post, $this->approval)->assertRedirect(route('setup.two-factor'));
     $this->admin->forceFill(['two_factor_confirmed_at' => now()])->save();
     $this->get($url)->assertRedirect(route('password.confirm'));
     $this->post($post, $this->approval)->assertRedirect(route('password.confirm'));

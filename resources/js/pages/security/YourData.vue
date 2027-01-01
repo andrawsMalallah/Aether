@@ -54,7 +54,7 @@ function badgeStatus(dataExport) {
 
         <PagePanel title="Delete account" tone="danger" description="Close your Aether account. You get 30 days to change your mind.">
             <ConfirmDialog v-if="administrator" notice title="Your account cannot be deleted" button="Delete account">
-                <p>Administrators cannot delete their own account. Ask the Aether operator to help.</p>
+                <p>Administrators cannot delete their own account. Ask Aether Support to help.</p>
             </ConfirmDialog>
             <BaseButton v-else variant="danger" :href="route('account.deletion.show')">Delete account</BaseButton>
         </PagePanel>

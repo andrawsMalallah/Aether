@@ -228,40 +228,38 @@ img {
     float: unset;
 }
 
+/* Padding, not the framework's borders: the Gmail phone app repaints borders in dark mode and leaves background
+   images alone. The gradient is that image, and "mso-border-alt" gives Outlook, which ignores the padding, its space. */
 .button {
     -webkit-text-size-adjust: none;
     border-radius: 999px;
     color: #fff;
     display: inline-block;
     overflow: hidden;
+    padding: 8px 18px;
     text-decoration: none;
 }
 
+/* A medium blue, not the app's navy: it has to stay visible on the card that dark mode darkens. */
 .button-blue,
 .button-primary {
-    background-color: #0e1a2e;
-    border-bottom: 8px solid #0e1a2e;
-    border-left: 18px solid #0e1a2e;
-    border-right: 18px solid #0e1a2e;
-    border-top: 8px solid #0e1a2e;
+    background-color: #2563d9;
+    background-image: linear-gradient(#2563d9, #2563d9);
+    mso-border-alt: 8px solid #2563d9;
 }
 
 .button-green,
 .button-success {
     background-color: #0f6b42;
-    border-bottom: 8px solid #0f6b42;
-    border-left: 18px solid #0f6b42;
-    border-right: 18px solid #0f6b42;
-    border-top: 8px solid #0f6b42;
+    background-image: linear-gradient(#0f6b42, #0f6b42);
+    mso-border-alt: 8px solid #0f6b42;
 }
 
 .button-red,
 .button-error {
     background-color: #a8231c;
-    border-bottom: 8px solid #a8231c;
-    border-left: 18px solid #a8231c;
-    border-right: 18px solid #a8231c;
-    border-top: 8px solid #a8231c;
+    background-image: linear-gradient(#a8231c, #a8231c);
+    mso-border-alt: 8px solid #a8231c;
 }
 
 /* Panels */

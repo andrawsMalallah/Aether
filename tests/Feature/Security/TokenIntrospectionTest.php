@@ -12,7 +12,7 @@ uses(RefreshDatabase::class);
 
 function introspectionMachine(): OAuthClient
 {
-    $client = app(ClientRepository::class)->createClientCredentialsGrantClient('Pulse fixture');
+    $client = app(ClientRepository::class)->createClientCredentialsGrantClient('Test service');
     $client->forceFill(['status' => OAuthClientStatus::Live, 'app_type' => OAuthAppType::Machine, 'allowed_scopes' => ['stats:read']])->save();
 
     return $client;

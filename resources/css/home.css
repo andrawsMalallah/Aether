@@ -3,10 +3,7 @@
     margin-top: -4.85rem;
 }
 
-/*
- * The open phone menu pushes the text down, but the sky stays at the top of the page and grows with it,
- * so no plain page shows behind the menu. The top bar reports its height in --header-height.
- */
+/* The sky stays at the top and grows with the open phone menu, using --header-height. */
 @media (max-width: 780px) {
     .sky--hero {
         margin-top: calc(-0.75rem - var(--header-height, 3.75rem));
@@ -549,7 +546,7 @@
     }
 }
 
-/* No outer margin: the padding alone sets the space, so it is the same above the heading as below the button. */
+/* Padding alone sets the space, equal above and below. */
 .closing {
     padding: 8rem 1.25rem;
     text-align: center;

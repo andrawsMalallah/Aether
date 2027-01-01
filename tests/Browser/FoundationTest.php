@@ -50,6 +50,14 @@ it('switches the theme and remembers it', function (): void {
         ->refresh()->assertScript('document.documentElement.dataset.theme', 'dark');
 });
 
+it('colours the bar of the phone like the page', function (): void {
+    $colour = "document.querySelector('meta[name=theme-color]')?.content";
+
+    $page = openStill('/login')->inLightMode()->assertScript($colour, '#ffffff');
+    $page->script("window.aetherTheme.choose('dark')");
+    $page->assertScript($colour, '#0a0f1c')->refresh()->assertScript($colour, '#0a0f1c');
+});
+
 it('chooses light, dark or the device theme on the preferences page', function (): void {
     $this->actingAs($this->owner);
 
@@ -97,7 +105,7 @@ it('has a sidebar instead of a top bar, with the areas that the person can open'
 
     openStill('/overview')->resize(1280, 900)->assertMissing('.site-header')->assertSeeIn('.sidebar__person', 'Maya Haddad')
         ->assertSeeIn('.sidebar .avatar--initials', 'MH')->assertSeeIn('.sidebar [aria-current="page"]', 'Overview')
-        // Overview stands alone, so no area starts open; someone who is not an administrator has no Administration area.
+        // No area starts open on Overview; non-administrators have no Administration area.
         ->assertScript('[...document.querySelectorAll(".sidebar__top, .sidebar__toggle")].map((item) => item.textContent.trim()).join(", ")', 'Overview, Privacy & security, Developer, Settings')
         ->assertMissing('#sidebar-privacy')->assertMissing('#sidebar-developer')->assertMissing('#sidebar-settings')
         ->click('.sidebar__toggle[aria-controls="sidebar-developer"]')->assertVisible('#sidebar-developer')
@@ -143,11 +151,17 @@ it('opens the public pages without loading a new document', function (): void {
         ->assertScript('window.sameDocument', true)->assertNoSmoke();
 });
 
+it('names who runs Aether in the terms and the privacy policy, with the address once it is set', function (string $path): void {
+    openStill($path)->assertDontSee('Draft')->assertSee('run')->assertSee('Aether Support')->assertDontSee('Aether Support (');
+    config(['app.contact_email' => 'help@example.test']);
+    openStill($path)->assertSee('Aether Support (help@example.test)')->assertPresent('a[href="mailto:help@example.test"]')->assertNoSmoke();
+})->with(['/terms', '/privacy']);
+
 it('shows every public page without script or security policy errors', function (string $path, string $text, string $theme, int $width): void {
     $page = $theme === 'dark' ? visit($path)->inDarkMode() : visit($path)->inLightMode();
 
     $page->resize($width, 900)->assertSee($text)->assertScript('document.documentElement.scrollWidth <= document.documentElement.clientWidth')->assertNoSmoke();
-})->with([['/', 'Sign in once.'], ['/terms', 'Draft placeholder'], ['/privacy', 'Draft placeholder']])->with([['light', 1280], ['dark', 375]]);
+})->with([['/', 'Sign in once.'], ['/terms', 'Last changed on'], ['/privacy', 'Last changed on']])->with([['light', 1280], ['dark', 375]]);
 
 it('plays the home page demonstrations', function (): void {
     $page = openStill('/')->assertSee('Can read your name and email address.')

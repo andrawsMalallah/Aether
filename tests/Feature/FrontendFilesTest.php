@@ -32,6 +32,6 @@ it('renders raw HTML only for the QR code and adds no styles the security policy
     $components = frontendFiles('js', '.vue');
     $containing = fn (string $pattern): array => array_keys(array_filter($components, fn (string $source): bool => preg_match($pattern, $source) === 1));
 
-    expect($containing('/\bv-html=/'))->toBe(['pages/security/TwoFactor.vue'])
+    expect($containing('/\bv-html=/'))->toBe(['components/TwoFactorSetup.vue'])
         ->and($containing('/<style\b|\sstyle="/'))->toBe([]);
 });

@@ -20,15 +20,11 @@ class UndeleteApplication
 {
     public function __construct(private ClientRepository $clients) {}
 
-    /**
-     * Brings a deleted app back. The ability differs: see OAuthClientPolicy.
-     * An app that uses a secret comes back with a new one, in plainSecret.
-     */
+    /** Restores a deleted app; one that uses a secret gets a new one, in plainSecret. */
     public function handle(OAuthClient $application, string $ability = 'undelete'): OAuthClient
     {
         return DB::transaction(function () use ($application, $ability): OAuthClient {
-            // The app first, then the person, like token requests. The lock on the person keeps a new app
-            // or the deletion of the account from slipping in between the checks and the change.
+            // App first, then person, like token requests.
             $client = OAuthClient::query()->whereKey($application->id)->lockForUpdate()->firstOrFail();
             $owner = User::whereKey($client->owner_id)->lockForUpdate()->first();
             Gate::authorize($ability, $client);

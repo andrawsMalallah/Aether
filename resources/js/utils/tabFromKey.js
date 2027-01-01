@@ -1,7 +1,4 @@
-/**
- * The position of the tab a key leads to, or undefined for any other key. The arrow keys go round at the ends,
- * as screen reader and keyboard users expect of a tab list. A list from top to bottom uses up and down.
- */
+// The tab a key leads to, or undefined. Arrows wrap; a vertical list uses up and down.
 export function tabFromKey(key, index, count, { vertical = false } = {}) {
     const last = count - 1;
 

@@ -25,6 +25,7 @@ const rulesShown = ref(false);
                     <template v-if="permissions.length === 0">No permissions approved.</template>
                 </SettingRow>
                 <SettingRow v-if="application.homepage_url" name="Homepage"><span class="breakable">{{ application.homepage_url }}</span></SettingRow>
+                <SettingRow v-if="application.privacy_url" name="Privacy policy"><span class="breakable">{{ application.privacy_url }}</span></SettingRow>
                 <template v-if="integration">
                     <SettingRow v-if="application.machine" name="Revoke address" :value="integration.revocation_endpoint" />
                     <SettingRow name="Rules">

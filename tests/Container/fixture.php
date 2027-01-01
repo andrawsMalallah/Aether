@@ -31,7 +31,7 @@ try {
             'DB_DATABASE=aether_container', 'DB_USERNAME=fixture', 'DB_PASSWORD='.$password, 'DB_SSLMODE=disable',
             'SESSION_DRIVER=database', 'SESSION_SECURE_COOKIE=true', 'CACHE_STORE=database',
             'QUEUE_CONNECTION=database', 'DB_QUEUE=default', 'DB_QUEUE_RETRY_AFTER=90',
-            'MAIL_MAILER=smtp', 'MAIL_HOST='.getenv('FIXTURE_MAIL_HOST'), 'MAIL_PORT=1025', 'MAIL_FROM_ADDRESS=fixture@example.com',
+            'MAIL_MAILER=smtp', 'MAIL_HOST='.getenv('FIXTURE_MAIL_HOST'), 'MAIL_PORT=1025', 'MAIL_FROM_ADDRESS=fixture@example.com', 'AETHER_CONTACT_EMAIL=fixture@example.com',
             'AETHER_PRIVATE_DISK=private_s3', 'AWS_ACCESS_KEY_ID=fixture', 'AWS_SECRET_ACCESS_KEY=fixture',
             'AWS_DEFAULT_REGION=us-east-1', 'AWS_BUCKET=fixture', 'AETHER_STORAGE_PREFIX=isolated',
             'AWS_ENDPOINT=https://'.getenv('FIXTURE_STORAGE_HOST').':9191', 'AWS_USE_PATH_STYLE_ENDPOINT=true',

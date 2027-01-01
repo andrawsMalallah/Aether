@@ -16,10 +16,7 @@ if (PHP_OS_FAMILY === 'Windows') {
     WindowsBrowserServer::install();
 }
 
-/**
- * Opens a page without animations. A click waits until its button stands still, and half a second of
- * hover animation can exceed the one second the browser tests allow for a click.
- */
+/** Opens a page without animations: hover animation can outlast the click timeout. */
 function openStill(string $url): PendingAwaitablePage
 {
     return visit($url, ['reducedMotion' => 'reduce']);

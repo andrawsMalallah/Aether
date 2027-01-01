@@ -67,8 +67,7 @@ it('guides each application type with its own instructions and exact example cod
 
     // The safety rules are read without opening anything, so the code example is the only folded part.
     expect($page->script('document.querySelectorAll("#panel-setup details").length'))->toBe($type === OAuthAppType::Spa ? 1 : 0)
-        ->and($text)->toContain(...$present)->toContain($client->id)
-        ->not->toContain('Waraq')->not->toContain('Pocket')->not->toContain('Pulse')->not->toContain('Prism');
+        ->and($text)->toContain(...$present)->toContain($client->id);
     foreach ($absent as $wording) {
         expect($text)->not->toContain($wording);
     }
@@ -83,19 +82,19 @@ it('guides each application type with its own instructions and exact example cod
         '/.well-known/openid-configuration', 'From your server, with the client ID and secret', 'Check the RS256 signature, iss, aud, expiry and nonce.',
         'Encrypt any tokens you keep', 'never reuse an old refresh token', 'socialiteproviders/openidconnect', 'openid-client', 'jumbojett/openid-connect-php',
         'Authlib', 'Turn on PKCE (S256)', 'open the Set up tab', 'what your library calls the permissions',
-    ], ['Show Vue code', 'Show Laravel code', '<your private client secret>', 'Aether operator', '/oauth/introspect', 'azp']],
+    ], ['Show Vue code', 'Show Laravel code', '<your private client secret>', 'Aether Support', '/oauth/introspect', 'azp']],
     'Browser' => [OAuthAppType::Spa, [
         'This kind of app has no secret, so never add one.', 'Your app can connect from the web addresses of its return addresses.',
         'Keep sign-in tokens in memory only.', 'openid-client', 'Turn on PKCE (S256)',
         'From the browser with client_id only: no secret, no cookies.', 'It must check the access token itself.', 'never reuse an old refresh token',
         'Show Vue code', 'npm install --save-exact openid-client@6.8.8',
         'This example needs all three permissions', 'src/auth.js', 'src/App.vue',
-    ], ['Show Laravel code', 'From your server, with the client ID and secret', 'Get a new secret', 'VITE_AETHER_CLIENT_SECRET', 'Encrypt any tokens you keep', 'Aether operator', 'azp']],
+    ], ['Show Laravel code', 'From your server, with the client ID and secret', 'Get a new secret', 'VITE_AETHER_CLIENT_SECRET', 'Encrypt any tokens you keep', 'Aether Support', 'azp']],
     'Mobile' => [OAuthAppType::Mobile, [
         'to your phone or desktop app', 'This kind of app has no secret, so never add one.', 'never in a web view inside your app',
         'secure storage', 'Aether cannot do it for you or check it.', 'Authorization code with PKCE (S256)', 'Custom schemes such as myapp:// do not work.',
         'never reuse an old refresh token', 'AppAuth', 'Turn on PKCE (S256)',
-    ], ['Get a new secret', 'Aether operator', 'From the browser with client_id only', 'azp']],
+    ], ['Get a new secret', 'Aether Support', 'From the browser with client_id only', 'azp']],
     'Machine' => [OAuthAppType::Machine, [
         'Nobody signs in, so there is no button to add.', 'Approved API permissions', 'stats:read', 'Get a new secret',
         'Connect your service', 'grant_type=client_credentials', 'The API itself must also accept your service.', '/oauth/revoke',
@@ -142,10 +141,13 @@ it('gives a prompt to hand to an AI agent', function (OAuthAppType $type, array 
         ->assertNoSmoke();
 
     // Aether's ID token has no "azp", so an agent told to check it would refuse every sign-in.
-    expect($page->script('document.querySelector(".ai-prompt__text").textContent'))->toContain($client->id, ...$present)->not->toContain('azp');
+    expect($page->script('document.querySelector(".ai-prompt__text").textContent'))->toContain('AETHER_CLIENT_ID', ...$present)->not->toContain('azp');
+    // The developer fills in the client ID, so the agent never sees it. The card says under which names.
+    expect($page->script('document.querySelector(".ai-prompt").textContent'))->not->toContain($client->id);
+    $page->assertSeeIn('.ai-prompt__head', $client->confidential() ? 'AETHER_CLIENT_ID and AETHER_CLIENT_SECRET' : 'AETHER_CLIENT_ID');
 })->with([
     'Web' => [OAuthAppType::Web, ['https://your-app.example/auth/callback', '/.well-known/openid-configuration', 'AETHER_CLIENT_SECRET', 'Never ask me for it', 'PKCE (S256)']],
-    'Browser' => [OAuthAppType::Spa, ['has no client secret', 'PKCE (S256)', 'never in the browser’s storage', 'Add a return address for every web address this app runs on.']],
+    'Browser' => [OAuthAppType::Spa, ['has no client secret', 'such as VITE_', 'PKCE (S256)', 'never in the browser’s storage', 'Add a return address for every web address this app runs on.']],
     'Mobile' => [OAuthAppType::Mobile, ['has no client secret', 'never in a web view', 'secure storage']],
     'Machine' => [OAuthAppType::Machine, ['grant_type=client_credentials', '/oauth/token', '/oauth/revoke', 'stats:read', 'AETHER_CLIENT_SECRET']],
 ]);

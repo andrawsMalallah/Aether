@@ -21,13 +21,13 @@ class UpdateApplication
 {
     /** How the audit log names each setting. */
     private const SETTINGS = [
-        'name' => 'name', 'homepage_url' => 'homepage', 'redirect_uris' => 'return addresses',
+        'name' => 'name', 'homepage_url' => 'homepage', 'privacy_url' => 'privacy policy', 'redirect_uris' => 'return addresses',
         'post_logout_redirect_uris' => 'sign-out addresses',
         'allowed_scopes' => 'permissions', 'logo_path' => 'logo', 'first_party' => 'first-party mark',
         'verified_at' => 'verification',
     ];
 
-    /** @param array{name: string, homepage_url?: string|null, redirect_uris?: list<string>, post_logout_redirect_uris?: list<string>, scopes?: list<string>, logo?: UploadedFile|null} $data */
+    /** @param array{name: string, homepage_url?: string|null, privacy_url?: string|null, redirect_uris?: list<string>, post_logout_redirect_uris?: list<string>, scopes?: list<string>, logo?: UploadedFile|null} $data */
     public function handle(OAuthClient $application, array $data, bool $passwordConfirmed): void
     {
         DB::transaction(function () use ($application, $data, $passwordConfirmed): void {
@@ -40,6 +40,7 @@ class UpdateApplication
             if ($client->app_type !== OAuthAppType::Machine) {
                 $client->forceFill([
                     'redirect_uris' => $data['redirect_uris'] ?? [], 'allowed_scopes' => $data['scopes'] ?? [],
+                    'privacy_url' => $data['privacy_url'] ?? null,
                     // No sign-in goes there, so these need no password and do not end the verification.
                     'post_logout_redirect_uris' => ($data['post_logout_redirect_uris'] ?? []) ?: null,
                 ]);
@@ -50,8 +51,7 @@ class UpdateApplication
                 throw ValidationException::withMessages(['current_password' => 'Enter your password to change the return addresses.'])
                     ->redirectTo(route('developer.apps.edit', $client));
             }
-            // An administrator trusted the app as it was. Otherwise whoever gets into the owner's account could
-            // collect sign-ins, or read more about people, without anybody being asked.
+            // Otherwise whoever takes over the owner's account could use the trust to collect sign-ins.
             $permissionsAdded = array_diff($client->allowed_scopes ?? [], $client->getOriginal('allowed_scopes') ?? []) !== [];
             $firstPartyLost = $client->first_party && ($addressesChanged || $permissionsAdded);
             if ($firstPartyLost) {
@@ -63,8 +63,8 @@ class UpdateApplication
                 // The weekly cleanup removes the previous logo; until then only the current one is served.
                 $client->logo_path = $logoPath;
             }
-            // The administrator vouched for exactly these three.
-            $verificationLost = $client->verified() && $client->isDirty(['name', 'logo_path', 'redirect_uris']);
+            // The administrator vouched for exactly these.
+            $verificationLost = $client->verified() && $client->isDirty(['name', 'logo_path', 'privacy_url', 'redirect_uris']);
             if ($verificationLost) {
                 $client->verified_at = null;
             }

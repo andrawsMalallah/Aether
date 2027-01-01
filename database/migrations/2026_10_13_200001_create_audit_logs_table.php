@@ -14,6 +14,11 @@ return new class extends Migration
             $table->foreignUuid('client_id')->nullable()->index();
             $table->string('event');
             $table->timestamp('created_at')->index();
+            // The account something was done to, when that is not the account that did it.
+            $table->foreignId('target_user_id')->nullable()->index();
+            $table->string('ip_address', 45)->nullable();
+            $table->string('browser', 60)->nullable();
+            $table->json('details')->nullable();
         });
     }
 

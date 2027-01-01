@@ -11,6 +11,11 @@
         <meta name="description" content="{{ $summary }}">
     @endisset
     <link rel="icon" type="image/svg+xml" href="{{ Vite::asset('resources/images/favicon.svg') }}">
+    {{-- These two let people install Aether as an app. Fixed addresses, as phones keep them. --}}
+    <link rel="manifest" href="/manifest.json">
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+    {{-- The bar at the top of a phone. theme.js gives it the colour of the page. --}}
+    <meta name="theme-color" content="#ffffff">
     {{-- Only here: the large heading waits for its font. On the sign-in pages this delays the first text. --}}
     @if ($page['component'] === 'Home')
         @foreach (['onest', 'bricolage-grotesque'] as $font)
@@ -20,14 +25,13 @@
     {{-- Deliberately blocking: the theme must be set before the first paint. --}}
     <script src="{{ Vite::asset('resources/js/theme.js') }}"></script>
     {{-- With the page's own script, which the main script would otherwise request only after it has run. --}}
-    {{-- The stylesheet is named here, not imported by the script: the dev server would add an imported one inline, which the
-         Content-Security-Policy blocks. --}}
+    {{-- Named here, not imported by the script: the CSP blocks the inline styles the dev server would add. --}}
     @vite(['resources/css/app.css', 'resources/js/inertia.js', "resources/js/pages/{$page['component']}.vue"])
 </head>
 <body>
     <noscript>This page needs JavaScript. Turn it on in your browser, then reload.</noscript>
     @inertia
-    {{-- Seen until Vue draws the page into the empty element above: on a slow connection the script arrives late. --}}
+    {{-- Shown until Vue draws the page, as the script can arrive late. --}}
     <div class="boot-loader" role="status">
         <svg viewBox="-11 -11 70 70" role="img" aria-label="Loading Aether">
             <circle class="boot-loader__ring" cx="24" cy="24" r="30" />

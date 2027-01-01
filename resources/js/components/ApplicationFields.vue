@@ -49,6 +49,7 @@ const logoutHelp = 'After signing out of your app, people can sign out of Aether
         <SelectField v-else-if="!machine" v-model="form.app_type" name="app_type" label="What kind of app is it?" placeholder="Choose a type" :options="typeChoices" :help="chosenTypeHelp" :error="form.errors.app_type" />
         <TextField v-model="form.name" name="name" label="App name" required maxlength="255" :help="machine ? null : 'People see this name once Aether has checked your app. Until then they see its web address.'" :error="form.errors.name" />
         <TextField v-model="form.homepage_url" name="homepage_url" label="Homepage (optional)" type="url" maxlength="255" help="Starts with https://" :error="form.errors.homepage_url" />
+        <TextField v-if="!machine" v-model="form.privacy_url" name="privacy_url" label="Privacy policy (optional)" type="url" maxlength="255" help="Starts with https://. People see this link when they are asked to allow your app, once Aether has checked it." :error="form.errors.privacy_url" />
         <template v-if="!machine">
             <AddressList v-model="form.redirect_urls" name="redirect_urls" list="redirect_uris" title="Return addresses (callback URLs)" item-name="return address"
                 placeholder="https://your-app.example/callback" required :errors="form.errors" :help="callbackHelp" />

@@ -18,7 +18,7 @@ class DeveloperController extends Controller
     {
         /** @var User $user */
         $user = $request->user();
-        Gate::authorize('view', $user);
+        Gate::authorize('enableDeveloper', $user);
         if ($user->is_developer) {
             return to_route('developer.apps.index');
         }

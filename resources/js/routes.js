@@ -1,6 +1,6 @@
 import paths from './routes.json';
 
-/** Builds the address of a named Laravel route. InertiaFoundationTest keeps routes.json in step with the server. */
+/** Address of a named Laravel route. InertiaFoundationTest keeps routes.json in step. */
 export function route(name, parameters = {}) {
     if (!(name in paths)) {
         throw new Error(`Unknown route: ${name}`);

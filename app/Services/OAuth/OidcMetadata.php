@@ -32,7 +32,8 @@ class OidcMetadata
             'revocation_endpoint' => $issuer.'/oauth/revoke',
             'introspection_endpoint' => $issuer.'/oauth/introspect',
             'end_session_endpoint' => $issuer.'/oauth/logout',
-            'scopes_supported' => array_keys(config('oauth.scopes')),
+            // Only what a person can give. The machine permissions are an administrator's to hand out.
+            'scopes_supported' => array_values(array_diff(array_keys(config('oauth.scopes')), config('oauth.machine_scopes'))),
             'response_types_supported' => ['code'],
             'response_modes_supported' => ['query'],
             'grant_types_supported' => ['authorization_code', 'refresh_token', 'client_credentials'],

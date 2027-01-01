@@ -12,12 +12,14 @@ use App\Models\Consent;
 use App\Models\User;
 use App\Notifications\AccountDeletionRequested;
 use App\Notifications\AccountExportReady;
+use App\Notifications\ResetAccountPassword;
 use App\Services\AccountExportWriter;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -62,7 +64,7 @@ it('requires verified authentication recent password and explicit deletion confi
 });
 
 it('blocks administrator deletion and any non-revoked owned app while respecting morph ownership', function (): void {
-    $this->owner->forceFill(['is_admin' => true])->save();
+    $this->owner->forceFill(['is_admin' => true, 'two_factor_secret' => encrypt('secret'), 'two_factor_confirmed_at' => now()])->save();
     $this->actingAs($this->owner)->withSession(['auth.password_confirmed_at' => now()->timestamp]);
     $this->get('/security/delete-account')->assertRedirect('/security/data');
     $this->get('/security/data')->assertInertia(fn (Assert $page) => $page->component('security/YourData')->where('administrator', true));
@@ -327,4 +329,34 @@ it('returns to the sign-in page when a deleting account makes an Inertia visit',
 
     $this->actingAs($this->owner)->get('/overview', inertiaHeaders())->assertRedirect(route('login'));
     $this->assertGuest();
+});
+
+it('lets someone who forgot the password reset it and then cancel the deletion', function (): void {
+    pendingDeletion($this->owner);
+    $this->post('/forgot-password', ['email' => $this->owner->email]);
+    $token = Notification::sent($this->owner, ResetAccountPassword::class)->sole()->token;
+
+    $this->post('/reset-password', ['email' => $this->owner->email, 'token' => $token,
+        'password' => 'Reset-Password-42!', 'password_confirmation' => 'Reset-Password-42!'])->assertRedirect('/login');
+    // Resetting alone does not cancel: the person still has to say so.
+    expect($this->owner->fresh()->deletion_requested_at)->not->toBeNull();
+
+    $this->post('/login', ['email' => $this->owner->email, 'password' => 'Reset-Password-42!'])->assertRedirect('/security/delete-account/pending');
+    $this->post('/security/delete-account/cancel', ['confirm' => true])->assertRedirect('/login');
+    expect($this->owner->fresh()->deletion_requested_at)->toBeNull();
+});
+
+it('sends no reset link once the time to cancel has passed', function (): void {
+    pendingDeletion($this->owner)->forceFill(['deletion_due_at' => now()->subMinute()])->save();
+
+    $this->post('/forgot-password', ['email' => $this->owner->email])->assertSessionHas('status');
+
+    Notification::assertNothingSent();
+});
+
+it('refuses a reset for a suspended account that is waiting for deletion', function (): void {
+    pendingDeletion($this->owner)->forceFill(['suspended_at' => now()])->save();
+
+    $this->post('/reset-password', ['email' => $this->owner->email, 'token' => Password::broker()->createToken($this->owner),
+        'password' => 'Reset-Password-42!', 'password_confirmation' => 'Reset-Password-42!'])->assertForbidden();
 });

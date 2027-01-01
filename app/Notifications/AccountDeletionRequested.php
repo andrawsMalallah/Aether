@@ -16,7 +16,7 @@ class AccountDeletionRequested extends QueuedEmail
 
     public function shouldSend(object $notifiable, string $channel): bool
     {
-        return $notifiable instanceof User && $notifiable->deletionCancellable()
+        return parent::shouldSend($notifiable, $channel) && $notifiable instanceof User && $notifiable->deletionCancellable()
             && $notifiable->deletion_due_at?->toISOString() === $this->dueAt;
     }
 

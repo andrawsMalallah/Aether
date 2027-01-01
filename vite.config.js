@@ -11,9 +11,8 @@ export default defineConfig({
         vue(),
     ],
     server: {
-        // While developing, open this address. Vite serves the source files and forwards every other request to
-        // `php artisan serve`, so the page, its files and the reload connection share one origin, as the
-        // Content-Security-Policy requires. It listens on this computer only: do not expose it to a network.
+        // Open this address while developing: one origin for pages, files and reload, as the CSP requires.
+        // Local only: never expose it to a network.
         host: '127.0.0.1',
         port: 5173,
         strictPort: true,

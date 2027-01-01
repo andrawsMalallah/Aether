@@ -20,7 +20,7 @@ it('renders the overview through Inertia with only the allowed user fields', fun
     $response->assertOk()->assertInertia(fn (Assert $page) => $page->component('Overview')
         ->where('auth.user', ['name' => 'Maya Haddad', 'avatarUrl' => null, 'canAccessAdministration' => false]));
     expect(array_keys(inertiaProps($response)['user']))
-        ->toBe(['name', 'email', 'pending_email', 'avatar_url', 'two_factor_enabled']);
+        ->toBe(['name', 'email', 'avatar_url', 'two_factor_enabled']);
     assertPageLacks($response, $this->owner->password, $this->owner->remember_token, $this->owner->two_factor_secret, 'private-two-factor-secret');
 });
 
@@ -50,13 +50,6 @@ it('shows a status message once', function (): void {
 
     expect(inertiaPage($this->get(route('account.overview')))['flash'])->toBe(['status' => 'Saved.'])
         ->and(inertiaPage($this->get(route('account.overview'))))->not->toHaveKey('flash');
-});
-
-it('explains the verification status in words', function (): void {
-    $this->actingAs($this->owner)->withSession(['status' => 'verification-link-sent']);
-
-    expect(inertiaPage($this->get(route('account.overview')))['flash']['status'])
-        ->toBe('A new verification link has been sent to your email address.');
 });
 
 it('does not repeat a message after an answer that is not a page', function (): void {

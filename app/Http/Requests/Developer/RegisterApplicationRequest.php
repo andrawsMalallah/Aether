@@ -49,6 +49,7 @@ class RegisterApplicationRequest extends FormRequest
                 'app_type' => ['required', 'string', Rule::in([OAuthAppType::Machine->value])],
                 'name' => ['required', 'string', 'max:255', self::ONE_LINE_NAME, new UnreservedApplicationName($this->currentName())],
                 'homepage_url' => ['nullable', 'string', 'max:255', new WebApplicationUrl],
+                'privacy_url' => ['prohibited'],
                 'redirect_urls' => ['prohibited'],
                 'logout_urls' => ['prohibited'],
                 'scopes' => ['prohibited'],
@@ -62,6 +63,7 @@ class RegisterApplicationRequest extends FormRequest
             'app_type' => ['required', 'string', Rule::in([OAuthAppType::Web->value, OAuthAppType::Spa->value, OAuthAppType::Mobile->value])],
             'name' => ['required', 'string', 'max:255', self::ONE_LINE_NAME, new UnreservedApplicationName($this->currentName())],
             'homepage_url' => ['nullable', 'string', 'max:255', new WebApplicationUrl],
+            'privacy_url' => ['nullable', 'string', 'max:255', new WebApplicationUrl],
             'redirect_urls' => ['required', 'string', 'max:22000'],
             'redirect_uris' => ['required', 'array', 'min:1', 'max:10'],
             'redirect_uris.*' => $address,
@@ -102,7 +104,7 @@ class RegisterApplicationRequest extends FormRequest
     public function attributes(): array
     {
         return [
-            'name' => 'app name', 'homepage_url' => 'homepage address',
+            'name' => 'app name', 'homepage_url' => 'homepage address', 'privacy_url' => 'privacy policy address',
             'redirect_urls' => 'return addresses', 'redirect_uris' => 'return addresses',
             'redirect_uris.*' => 'return address', 'logout_urls' => 'sign-out addresses',
             'post_logout_redirect_uris' => 'sign-out addresses', 'post_logout_redirect_uris.*' => 'sign-out address',

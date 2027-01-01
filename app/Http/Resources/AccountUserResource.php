@@ -19,7 +19,6 @@ class AccountUserResource extends JsonResource
         return [
             'name' => $this->name,
             'email' => $this->email,
-            'pending_email' => $this->pending_email,
             'avatar_url' => $this->avatarUrl(),
             'two_factor_enabled' => $this->hasEnabledTwoFactorAuthentication(),
         ];

@@ -125,6 +125,11 @@
     }
 }
 
+/* In the narrow card each of the two takes half of the row, also on a computer. */
+.auth-card .actions--pair > .button {
+    flex: 1 1 0;
+}
+
 /* The last item of a row, pushed to the far side. */
 .actions__end {
     margin-left: auto;

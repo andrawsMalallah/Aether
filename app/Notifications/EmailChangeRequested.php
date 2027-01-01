@@ -16,7 +16,7 @@ class EmailChangeRequested extends QueuedEmail
         return (new MailMessage)
             ->subject('Your Aether email change was requested')
             ->line('A request was made to change your email address to '.$this->newEmail.'.')
-            ->line('Your current address stays active until the new address is confirmed.')
+            ->line('You sign in with your current address until the new one is confirmed. Your account is locked until then. You can also cancel the change there.')
             ->line('If you did not request this change, reset your password.');
     }
 }

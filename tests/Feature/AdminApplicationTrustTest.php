@@ -171,7 +171,8 @@ describe('the first-party mark', function (): void {
     it('is not mentioned when a suspended app never had it', function (): void {
         actAsTrustedAdministrator($this);
         $this->post(route('admin.apps.suspend', $this->client), ['confirm' => true]);
-        Notification::assertNothingSent();
+        Notification::assertSentToTimes($this->owner, ApplicationSecurityChanged::class, 1);
+        Notification::assertSentTo($this->owner, ApplicationSecurityChanged::class, fn (ApplicationSecurityChanged $notice): bool => $notice->change === ApplicationChange::Suspended);
         expect(AuditLog::where('event', OAuthAuditEvent::ClientSuspended)->sole()->details)->toBeNull();
     });
 

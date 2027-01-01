@@ -5,15 +5,14 @@ import AppHeader from '../components/AppHeader.vue';
 import AppSidebar from '../components/AppSidebar.vue';
 import ToastRegion from '../components/ToastRegion.vue';
 
-// The frame of every page except the home page and the cards in AuthLayout: sidebar or top bar, and page heading.
-// Slots: "media" (a logo beside the heading), "subtitle" (a short line right under it), "action" (a button across from the heading) and "header" (below it).
+// Frame of most pages. Slots: "media", "subtitle", "action" and "header".
 const props = defineProps({
     title: { type: String, required: true },
     heading: { type: String, default: null },
     description: { type: String, default: null },
     // For an account waiting to be deleted: only the brand and theme switch.
     minimal: Boolean,
-    // For the public legal pages: a large heading. All other pages share the sizes under "page--app" in layout.css.
+    // Large heading for the public legal pages.
     reading: Boolean,
 });
 

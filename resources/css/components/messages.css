@@ -6,6 +6,8 @@
     border: 1px solid color-mix(in srgb, var(--link) 25%, transparent);
     border-radius: var(--radius-field);
     background: color-mix(in srgb, var(--link) 7%, var(--surface));
+    /* The text starts next to its icon, also in a card that centres everything else. */
+    text-align: left;
 }
 
 .alert::before {
@@ -58,7 +60,7 @@
 }
 
 /* ---------- Toasts ---------- */
-/* The padding is room for a message to move in while it opens and closes; without it a scroll bar flashes. */
+/* Room for a message to move while it opens; without it a scroll bar flashes. */
 .toasts {
     position: fixed;
     z-index: 60;

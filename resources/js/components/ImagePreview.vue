@@ -1,7 +1,7 @@
 <script setup>
 import { ref, watch } from 'vue';
 
-// Shows a chosen picture before it is uploaded. Until then, or if the file is not a picture, the slot is shown.
+// Previews a chosen picture; otherwise shows the slot.
 const props = defineProps({
     file: { type: File, default: null },
     label: { type: String, required: true },
@@ -14,7 +14,7 @@ const SIZE = 240;
 const canvas = ref(null);
 const showsPicture = ref(false);
 
-// A canvas needs no image address. The security policy blocks the "blob:" and "data:" addresses an <img> would need.
+// A canvas, because the security policy blocks "blob:" and "data:" images.
 async function draw(file) {
     let picture = null;
 

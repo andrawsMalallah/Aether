@@ -45,15 +45,16 @@ class EraseDeletedAccounts
         return $erased;
     }
 
-    private function erase(int $userId): int
+    /** Erases one account that is due and returns how many. Also used by account:delete. */
+    public function erase(int $userId): int
     {
         return DB::transaction(function () use ($userId): int {
             $user = User::whereKey($userId)->lockForUpdate()->first();
             if (! $user || $user->anonymized_at !== null || $user->deletion_requested_at === null || $user->deletion_due_at === null || $user->deletion_due_at->isFuture()) {
                 return 0;
             }
-            // Privileged changes during the grace period require operator resolution.
-            if ($user->is_admin || OAuthClient::where('owner_type', $user->getMorphClass())->where('owner_id', $user->id)->where('revoked', false)->exists()) {
+            // An administrator is erased only after another one has suspended them, see account:delete.
+            if (($user->is_admin && $user->suspended_at === null) || OAuthClient::where('owner_type', $user->getMorphClass())->where('owner_id', $user->id)->where('revoked', false)->exists()) {
                 throw new RuntimeException('Account deletion requires operator review.');
             }
             $this->revoke->handle($user);
@@ -83,6 +84,7 @@ class EraseDeletedAccounts
                 'password' => Str::random(80), 'email_verified_at' => null, 'remember_token' => null,
                 'avatar_path' => null, 'pending_email' => null, 'pending_email_requested_at' => null,
                 'two_factor_secret' => null, 'two_factor_recovery_codes' => null, 'two_factor_confirmed_at' => null,
+                'two_factor_replacement_secret' => null, 'must_change_password' => false, 'must_change_email' => false,
                 'is_developer' => false, 'is_admin' => false, 'anonymized_at' => now(), 'deletion_due_at' => null,
             ])->save();
             AuditLog::create(['user_id' => $user->id, 'event' => OAuthAuditEvent::AccountDeleted]);

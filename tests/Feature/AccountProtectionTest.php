@@ -92,6 +92,21 @@ it('ends a reset link when the password is changed, and says so by email', funct
     $this->post('/reset-password', $form)->assertSessionHasErrors('email');
 });
 
+it('disconnects apps on a password change only when asked to', function (bool $ticked): void {
+    $client = oauthClientFixture();
+    $tokens = $this->postJson('/oauth/token', oauthExchange($client, oauthCode($this, $this->owner, $client)))->assertOk()->json();
+
+    $this->actingAs($this->owner)->put('/settings/password', ['current_password' => 'password', 'password' => 'New-Password-42!',
+        'password_confirmation' => 'New-Password-42!', 'disconnect_apps' => $ticked])->assertRedirect('/settings/profile')
+        ->assertSessionHas('status', $ticked
+            ? 'Your password has been changed. Other sessions have been signed out and your apps disconnected.'
+            : 'Your password has been changed. Other sessions have been signed out.');
+
+    expect(oauthBearerWorks($tokens['access_token']))->toBe(! $ticked)
+        ->and(Consent::where('user_id', $this->owner->id)->whereNull('revoked_at')->exists())->toBe(! $ticked);
+    assertToldAbout($this->owner, $ticked ? AccountChange::PasswordChangedAppsDisconnected : AccountChange::PasswordChanged);
+})->with(['ticked' => true, 'not ticked' => false]);
+
 it('ends reset links and other sessions when the email address changes, and tells the old address', function (): void {
     $oldEmail = $this->owner->email;
     Password::broker()->createToken($this->owner);
@@ -258,9 +273,11 @@ describe('administration', function (): void {
         $this->post('/two-factor-challenge', ['code' => currentCode($this->admin)])->assertRedirect();
         $this->get('/admin/users')->assertOk();
 
-        $this->withSession(['auth.password_confirmed_at' => now()->timestamp])->delete('/security/2fa');
-        $this->get('/admin/users')->assertRedirect('/security/2fa');
-        $this->withSession([TwoFactorProof::SESSION_KEY => null])->post('/security/2fa');
+        // As after the server command for a lost phone.
+        $this->admin->fresh()->forceFill(['two_factor_secret' => null, 'two_factor_confirmed_at' => null])->save();
+        auth()->user()->refresh();
+        $this->get('/admin/users')->assertRedirect('/setup/two-factor');
+        $this->withSession(['auth.password_confirmed_at' => now()->timestamp, TwoFactorProof::SESSION_KEY => null])->post('/security/2fa');
         $this->post('/security/2fa/confirm', ['code' => currentCode($this->admin)]);
         $this->get('/admin/users')->assertOk();
     });

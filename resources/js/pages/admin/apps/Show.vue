@@ -67,13 +67,16 @@ const applicationRoute = (name) => route(name, { application: props.application.
                     <Link v-if="application.owner" :href="route('admin.users.show', { user: application.owner.id })">{{ application.owner.name }}</Link>
                     <template v-else>No owner</template>
                 </FactItem>
+                <FactItem v-if="application.privacy_url" label="Privacy policy">
+                    <a class="breakable" :href="application.privacy_url" target="_blank" rel="noopener noreferrer">{{ application.privacy_url }}</a>
+                </FactItem>
             </FactList>
         </PagePanel>
 
-        <PagePanel title="Callback URLs">
+        <PagePanel title="Return addresses (callback URLs)">
             <ul class="breakable">
                 <li v-for="callback in application.redirect_uris" :key="callback">{{ callback }}</li>
-                <li v-if="application.redirect_uris.length === 0">No callbacks.</li>
+                <li v-if="application.redirect_uris.length === 0">No return addresses.</li>
             </ul>
         </PagePanel>
 
@@ -92,10 +95,10 @@ const applicationRoute = (name) => route(name, { application: props.application.
 
         <PagePanel v-if="canVerify || canRemoveVerification" title="Verification">
             <template #aside><StatusBadge :status="application.verified ? 'Verified' : 'Unverified'" /></template>
-            <p class="muted breakable">{{ application.verified ? 'People see the name and logo of this app when they sign in.' : `People see ${application.address} instead of the name and logo until you verify this app.` }}</p>
+            <p class="muted breakable">{{ application.verified ? 'People see the name, logo and privacy policy link of this app when they sign in.' : `People see ${application.address} instead of the name and logo until you verify this app.` }}</p>
             <ConfirmDialog v-if="canVerify" :action="applicationRoute('admin.apps.verify')" :data="{ seen: publicDetailsHash }" :title="`Verify ${application.name}?`" :phrase="application.name" button="Verify" variant="primary">
-                <p class="breakable">Check that the name and logo belong to the people behind {{ application.address }}, and look at every callback URL.</p>
-                <p>If the name, logo or a callback URL changes later, the app has to be verified again. Aether emails the owner.</p>
+                <p class="breakable">Check that the name and logo belong to the people behind {{ application.address }}, open the privacy policy link if there is one, and look at every return address.</p>
+                <p>If the name, logo, privacy policy link or a return address changes later, the app has to be verified again. Aether emails the owner.</p>
             </ConfirmDialog>
             <ConfirmDialog v-else :action="applicationRoute('admin.apps.verification.remove')" :title="`Remove the verification of ${application.name}?`" button="Remove verification">
                 <p class="breakable">The app keeps working, but people see {{ application.address }} instead of its name and logo. Aether emails the owner.</p>

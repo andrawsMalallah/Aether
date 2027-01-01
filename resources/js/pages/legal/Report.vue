@@ -13,7 +13,7 @@ const hasAddress = computed(() => Boolean(page.props.operatorEmail));
 <template>
     <AppLayout title="Report a problem" reading>
         <AlertBox v-if="hasAddress">Write to <OperatorContact />. Never send a password, a code or a client secret.</AlertBox>
-        <AlertBox v-else tone="warning">The Aether operator has not set a contact address yet.</AlertBox>
+        <AlertBox v-else tone="warning">Aether Support has not set a contact address yet.</AlertBox>
 
         <section class="panel stack">
             <h2>An app that looks wrong</h2>

@@ -29,6 +29,17 @@ return new class extends Migration
             $table->json('allowed_scopes')->nullable();
             // Resource permissions remain privileged, outside developer settings input.
             $table->json('introspection_client_ids')->nullable();
+            // Since when an administrator vouches for the name and logo.
+            $table->timestamp('verified_at')->nullable()->index();
+            // A hash, like "secret". Accepted until the time below.
+            $table->string('previous_secret')->nullable();
+            $table->timestamp('previous_secret_expires_at')->nullable();
+            // "revoked" still says whether the app is deleted: Passport reads it.
+            $table->timestamp('deleted_at')->nullable()->index();
+            // Decides who may restore the app. No foreign key, like the people in the audit log.
+            $table->foreignId('deleted_by')->nullable();
+            $table->text('post_logout_redirect_uris')->nullable();
+            $table->string('privacy_url')->nullable();
         });
     }
 

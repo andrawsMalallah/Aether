@@ -12,6 +12,8 @@ const props = defineProps({
     // What the application will be able to do, in words.
     permissions: { type: Array, required: true },
     authToken: { type: String, required: true },
+    // Null when the application asked for one particular person.
+    switchAccountUrl: { type: String, default: null },
 });
 
 // Stays set after a successful answer, because the browser is then already leaving for the application.
@@ -38,18 +40,21 @@ function send(choice) {
 <template>
     <AuthLayout :title="`Continue to ${application.name}`" description="Choose whether to share your details with this app.">
         <ApplicationLogo :name="application.name" :url="application.logo_url" />
-        <!-- Only a checked app shows its own name, and the address says whose it is. Otherwise the address is the name. -->
+        <!-- An unchecked app is named by its address, which says whose it is. -->
         <p v-if="application.verified" class="breakable">{{ application.address }}</p>
         <p class="muted breakable">Signed in as {{ email }}</p>
+        <!-- A full page load: switching signs out, which ends the Allow button's session. -->
+        <p v-if="switchAccountUrl"><a :href="switchAccountUrl">Use another account</a></p>
         <h2 class="breakable">{{ application.name }} wants to:</h2>
         <ul class="scopes">
             <li v-for="permission in permissions" :key="permission">{{ permission }}</li>
             <li v-if="permissions.length === 0">Connect to your Aether account</li>
         </ul>
+        <p v-if="application.privacy_url" class="breakable"><a :href="application.privacy_url" target="_blank" rel="noopener noreferrer">Privacy policy of {{ application.name }}</a></p>
         <form @submit.prevent="send('approve')">
             <BaseButton class="button--full" :processing="answer === 'approve'">Allow</BaseButton>
         </form>
-        <form class="consent-deny" @submit.prevent="send('deny')">
+        <form @submit.prevent="send('deny')">
             <BaseButton variant="secondary" class="button--full" :processing="answer === 'deny'">Deny</BaseButton>
         </form>
         <p>Something wrong? <Link :href="route('report')">Report this app</Link></p>

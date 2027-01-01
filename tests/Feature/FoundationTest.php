@@ -67,8 +67,12 @@ it('sets the saved theme before the page is painted', function (string $path): v
         ->assertSeeInOrder(['<script src="'.Vite::asset('resources/js/theme.js').'"></script>', '</head>'], false);
 })->with(['landing page' => '/', 'application page' => '/login', 'reading page' => '/privacy']);
 
-it('exposes the application health endpoint', function (): void {
-    $this->get('/up')->assertOk();
+it('answers the liveness check with plain text, also during maintenance', function (): void {
+    // Kept in this process, so that tests running side by side do not see it.
+    config(['app.maintenance.driver' => 'cache', 'app.maintenance.store' => 'array']);
+    app()->maintenanceMode()->activate(['status' => 503]);
+
+    $this->get('/up')->assertOk()->assertContent('OK')->assertHeader('Content-Type', 'text/plain; charset=UTF-8');
 });
 
 it('does not expose exception details in an unknown API response', function (): void {

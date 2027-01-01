@@ -24,10 +24,7 @@
     outline-offset: 3px;
 }
 
-/*
- * A small picture of the app: its sidebar and two lines of text. The colours are those of tokens.css,
- * written out because each picture keeps its own theme whatever theme the page is in.
- */
+/* A small picture of the app. Colours are written out: each keeps its own theme. */
 .theme-choice__preview {
     --preview-page: #ffffff;
     --preview-side: #e9eef8;
@@ -78,10 +75,7 @@
 }
 
 /* ---------- Tooltip ---------- */
-/*
- * A short label above an icon button, drawn by Aether instead of the browser's "title" box. The button
- * keeps its own aria-label; put "tooltip-anchor" on it. It opens to the left, so it fits at a right edge.
- */
+/* Aether's own tooltip. Put "tooltip-anchor" on a button with an aria-label; it opens to the left. */
 .tooltip-anchor {
     position: relative;
 }

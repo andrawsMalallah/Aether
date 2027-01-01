@@ -6,7 +6,7 @@ import BaseButton from './BaseButton.vue';
 defineProps({
     paginator: { type: Object, required: true },
     label: { type: String, required: true },
-    // For a list inside a form: keeps what was chosen. The pages then count as one step for Back, which leaves the form.
+    // For a list inside a form: keeps choices, and Back leaves the form in one step.
     keepState: Boolean,
 });
 </script>

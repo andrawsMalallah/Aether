@@ -34,7 +34,7 @@ it('requires verified confirmed two factor administrators recent password and ex
     $admin->forceFill(['email_verified_at' => null])->save();
     $this->actingAs($admin)->post($url, ['confirm' => true])->assertRedirect('/email/verify');
     $admin->forceFill(['email_verified_at' => now(), 'two_factor_confirmed_at' => null])->save();
-    $this->actingAs($admin)->post($url, ['confirm' => true])->assertRedirect(route('account.security'));
+    $this->actingAs($admin)->post($url, ['confirm' => true])->assertRedirect(route('setup.two-factor'));
     $admin->forceFill(['two_factor_confirmed_at' => now()])->save();
     $this->actingAs($admin)->post($url, ['confirm' => true])->assertRedirect(route('password.confirm'));
     $this->withSession(['auth.password_confirmed_at' => now()->subSeconds(1801)->timestamp])

@@ -35,17 +35,21 @@ class ConfirmEmailChange
                     throw ValidationException::withMessages(['email' => 'This address is no longer available. Request another email change.']);
                 }
                 $oldEmail = $lockedUser->email;
+                $oldEmailProven = $lockedUser->hasVerifiedEmail();
                 $lockedUser->forceFill([
                     'email' => $lockedUser->pending_email,
                     'email_verified_at' => now(),
                     'pending_email' => null,
                     'pending_email_requested_at' => null,
+                    'must_change_email' => false,
                 ])->save();
                 AuditLog::create(['user_id' => $lockedUser->id, 'event' => OAuthAuditEvent::EmailVerified]);
                 $this->signOut->handle($lockedUser, $sessionId);
                 // Reset links belong to an address. Left behind, one would work for whoever registers it next.
                 DB::table('password_reset_tokens')->where('email', $oldEmail)->delete();
-                Notification::route('mail', $oldEmail)->notify(new AccountSecurityChanged(AccountChange::EmailChanged, FriendlyDate::inUtc(now())));
+                if ($oldEmailProven) {
+                    Notification::route('mail', $oldEmail)->notify(new AccountSecurityChanged(AccountChange::EmailChanged, FriendlyDate::inUtc(now())));
+                }
             });
         } catch (UniqueConstraintViolationException) {
             throw ValidationException::withMessages(['email' => 'This address is no longer available. Request another email change.']);

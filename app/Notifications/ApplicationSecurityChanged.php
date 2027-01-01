@@ -28,7 +28,7 @@ class ApplicationSecurityChanged extends QueuedEmail
             ->line('Time: '.$this->changedAt);
         if ($this->change->byAdministrator()) {
             return $message->action($button, $address)
-                ->line(SuspendedAccount::contact('Questions? Contact the Aether operator'));
+                ->line(SuspendedAccount::contact('Questions? Contact Aether Support'));
         }
 
         return $message->line('If this was you, there is nothing to do.')

@@ -7,7 +7,7 @@ use Illuminate\Contracts\Validation\ValidationRule;
 
 class WebApplicationUrl implements ValidationRule
 {
-    /** The person's own computer by number. The name "localhost" can be pointed elsewhere, so installed apps cannot use it. */
+    /** By number only: "localhost" can be pointed elsewhere. */
     public const LOCAL_ADDRESSES = ['127.0.0.1', '[::1]'];
 
     /** For apps that a developer still runs on their own computer. */

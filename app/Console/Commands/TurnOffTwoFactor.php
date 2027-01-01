@@ -35,6 +35,7 @@ class TurnOffTwoFactor extends Command
             $access->signOut($user);
             // Its event also sends the owner an email.
             $disable($user);
+            $user->forceFill(['two_factor_replacement_secret' => null])->save();
             AuditLog::create(['target_user_id' => $user->id, 'event' => OAuthAuditEvent::TwoFactorDisabled, 'details' => ['by' => 'server command']]);
         });
         $this->info('Two-factor authentication is off. The person can sign in with the password alone and should set it up again.');

@@ -100,8 +100,10 @@ class OAuthServiceProvider extends ServiceProvider
                 // Where this person is sent next. Passport has already matched it with the addresses of the app.
                 'address' => $parameters['client']->webAddress($parameters['request']->query('redirect_uri')),
                 'verified' => $parameters['client']->verified(),
+                'privacy_url' => $parameters['client']->publicPrivacyUrl(),
             ],
             'email' => $parameters['user']->email,
+            'switchAccountUrl' => $this->switchAccountUrl($parameters['request']),
             'permissions' => array_column($parameters['scopes'], 'description'),
             // Works once, and only in this browser session.
             'authToken' => $parameters['authToken'],
@@ -135,5 +137,18 @@ class OAuthServiceProvider extends ServiceProvider
                 ];
             });
         }
+    }
+
+    /** The same question again, for whoever signs in next. Null when the app asked for one particular person. */
+    private function switchAccountUrl(Request $request): ?string
+    {
+        // An app that sent id_token_hint would only get an error for anyone else.
+        if ($request->query('id_token_hint') !== null) {
+            return null;
+        }
+        // The new account is asked for its consent too, when the app wants it asked every time.
+        $asksConsent = in_array('consent', explode(' ', (string) $request->query('prompt')), true);
+
+        return route('passport.authorizations.authorize', [...$request->query(), 'prompt' => $asksConsent ? 'select_account consent' : 'select_account'], false);
     }
 }

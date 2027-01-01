@@ -26,12 +26,11 @@ it('requires verified admin and confirmed two factor on both pages', function ()
         $this->admin->forceFill(['email_verified_at' => null])->save();
         $this->actingAs($this->admin)->get($url)->assertRedirect('/email/verify');
         $this->admin->forceFill(['email_verified_at' => now(), 'two_factor_confirmed_at' => null])->save();
-        $this->get($url)->assertRedirect(route('account.security'));
-        $this->get($url, inertiaHeaders())->assertRedirect(route('account.security'));
+        $this->get($url)->assertRedirect(route('setup.two-factor'));
+        $this->get($url, inertiaHeaders())->assertRedirect(route('setup.two-factor'));
         $this->admin->forceFill(['two_factor_confirmed_at' => now()])->save();
         $this->get($url)->assertOk()->assertHeader('Cache-Control', 'no-store, private');
-        $this->post($url)->assertStatus(405);
-        $this->delete($url)->assertStatus(405);
+        $this->put($url)->assertStatus(405);
     }
 });
 

@@ -4,7 +4,7 @@ namespace App\Support;
 
 use Illuminate\Http\Request;
 
-/** Whether the person confirmed their password recently, by the same rule as Laravel's "password.confirm". */
+/** Whether the password was confirmed recently, by the rule of "password.confirm". */
 final class RecentPassword
 {
     public static function given(Request $request): bool

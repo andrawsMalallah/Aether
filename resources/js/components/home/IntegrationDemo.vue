@@ -3,7 +3,7 @@ import { computed, ref } from 'vue';
 import CopyButton from '../CopyButton.vue';
 import { tabFromKey } from '../../utils/tabFromKey';
 
-// The issuer is the address of this Aether, with its scheme: https everywhere except on a developer's own computer.
+// This Aether's address with scheme: https except on a developer's computer.
 const props = defineProps({ issuer: { type: String, required: true } });
 
 // What each kind of application needs to connect. A value that starts with a slash is a path on the issuer.

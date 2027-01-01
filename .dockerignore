@@ -31,6 +31,9 @@ public/**
 !public/.htaccess
 !public/favicon.ico
 !public/robots.txt
+!public/manifest.json
+!public/icons/
+!public/icons/*.png
 !resources/
 !resources/**
 !routes/
@@ -40,7 +43,7 @@ public/**
 !phpunit.xml
 !phpstan.neon
 !pint.json
-# Render secret-file names must never overlap these source paths.
+# Keys, logins and env files never enter the image.
 **/*.pem
 **/*.key
 **/auth.json

@@ -135,7 +135,7 @@ class OAuthClientPolicy
 
     public function viewAny(User $user): bool
     {
-        return $user->accountAvailable() && $user->hasVerifiedEmail() && $user->is_developer;
+        return $user->accountAvailable() && $user->hasVerifiedEmail() && $user->is_developer && ! $user->is_admin;
     }
 
     /** Only a web app has a server that can keep the secret it proves itself with. */

@@ -18,8 +18,7 @@ class AuditLoginLockout
         // Login throttling cannot establish an actor from the submitted email.
         // A challenged account ID, unlike request input, is held server-side.
         $userId = $request->routeIs('two-factor.login.store') ? $request->session()->get('login.id') : null;
-        // Refused tries are not limited in number, so they must not each leave a record. The first one of the
-        // minute tells the same story.
+        // Refused tries are unlimited, so only the first of each minute is recorded.
         if ($this->firstThisMinute($request->ip().'|'.(is_scalar($userId) ? $userId : ''))) {
             AuditLog::create(['user_id' => is_int($userId) || is_string($userId) ? $userId : null, 'event' => OAuthAuditEvent::LoginLockedOut]);
         }

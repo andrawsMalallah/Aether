@@ -22,6 +22,15 @@ final class IntendedResponse
         return self::isFile($redirect->getTargetUrl()) ? Inertia::location($redirect) : $redirect;
     }
 
+    /** For a new account: it starts at $default whatever page it asked for before, unless an app waits for it. */
+    public static function toAppOr(string $default): Response
+    {
+        $intended = session()->pull('url.intended');
+        $appWaits = is_string($intended) && self::route($intended)?->named('passport.authorizations.authorize');
+
+        return redirect()->to($appWaits ? $intended : $default);
+    }
+
     public static function asksForPassword(string $address): bool
     {
         return in_array('password.confirm', self::route($address)?->gatherMiddleware() ?? [], true);

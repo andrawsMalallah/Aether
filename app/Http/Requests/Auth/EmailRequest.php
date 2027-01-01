@@ -4,10 +4,7 @@ namespace App\Http\Requests\Auth;
 
 use Illuminate\Foundation\Http\FormRequest;
 
-/**
- * Rules in these requests use `email:strict`. The plain `email` rule accepts quoted addresses such as
- * "<someone@other.example>"@corp.example, which a mail library can deliver to other.example.
- */
+/** `email:strict`, because plain `email` accepts quoted addresses that can be delivered elsewhere. */
 abstract class EmailRequest extends FormRequest
 {
     public function authorize(): bool

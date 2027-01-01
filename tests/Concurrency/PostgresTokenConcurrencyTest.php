@@ -14,6 +14,7 @@ use Tests\Support\Concurrency\Bootstrap;
 require dirname(__DIR__, 2).'/vendor/autoload.php';
 require dirname(__DIR__).'/Support/Concurrency/Lifecycle.php';
 require dirname(__DIR__).'/Support/Concurrency/Rollback.php';
+require dirname(__DIR__).'/Support/Concurrency/Management.php';
 ini_set('display_errors', '0');
 ini_set('log_errors', '0');
 
@@ -32,12 +33,22 @@ try {
         $allowedCases[] = $case.'-forward';
         $allowedCases[] = $case.'-reverse';
     }
-    foreach (['rotate', 'disconnect', 'suspend', 'delete'] as $lifecycle) {
+    $rollbackLifecycles = ['rotate', 'disconnect', 'suspend', 'delete'];
+    $lifecycles = [...$rollbackLifecycles, 'suspend_person', 'suspend_owner', 'require_password_reset'];
+    foreach ($lifecycles as $lifecycle) {
         foreach (['code', 'refresh'] as $issuance) {
             foreach (['issuance-first', 'lifecycle-first'] as $ordering) {
                 $allowedCases[] = $issuance.'-'.$lifecycle.'-'.$ordering;
-                $allowedCases[] = 'rollback-'.$issuance.'-'.$lifecycle.'-'.$ordering;
+                if (in_array($lifecycle, $rollbackLifecycles, true)) {
+                    $allowedCases[] = 'rollback-'.$issuance.'-'.$lifecycle.'-'.$ordering;
+                }
             }
+        }
+    }
+    foreach (MANAGEMENT_RACES as $race => $orderMatters) {
+        $allowedCases[] = $race.'-forward';
+        if ($orderMatters) {
+            $allowedCases[] = $race.'-reverse';
         }
     }
     if (PHP_SAPI !== 'cli' || isset($options['case']) && ! in_array($options['case'], $allowedCases, true)) {
@@ -95,7 +106,7 @@ try {
                 echo json_encode(end($report['results']), JSON_THROW_ON_ERROR).PHP_EOL;
             }
         }
-        foreach (['rotate', 'disconnect', 'suspend', 'delete'] as $lifecycle) {
+        foreach ($lifecycles as $lifecycle) {
             foreach (['code', 'refresh'] as $issuance) {
                 foreach ([false, true] as $lifecycleFirst) {
                     $name = $issuance.'-'.$lifecycle.($lifecycleFirst ? '-lifecycle-first' : '-issuance-first');
@@ -108,7 +119,7 @@ try {
                 }
             }
         }
-        foreach (['rotate', 'disconnect', 'suspend', 'delete'] as $lifecycle) {
+        foreach ($rollbackLifecycles as $lifecycle) {
             foreach (['code', 'refresh'] as $issuance) {
                 foreach ([false, true] as $lifecycleFirst) {
                     $name = 'rollback-'.$issuance.'-'.$lifecycle.($lifecycleFirst ? '-lifecycle-first' : '-issuance-first');
@@ -119,6 +130,17 @@ try {
                     $report['results'][] = rollbackScenario($configuration, $name, $issuance, $lifecycle, $lifecycleFirst);
                     echo json_encode(end($report['results']), JSON_THROW_ON_ERROR).PHP_EOL;
                 }
+            }
+        }
+        foreach (MANAGEMENT_RACES as $race => $orderMatters) {
+            foreach ($orderMatters ? [false, true] : [false] as $reverse) {
+                $name = $race.($reverse ? '-reverse' : '-forward');
+                if (isset($options['case']) && $options['case'] !== $name) {
+                    continue;
+                }
+                echo json_encode(['starting' => $name], JSON_THROW_ON_ERROR).PHP_EOL;
+                $report['results'][] = managementScenario($configuration, $name, $race, $reverse);
+                echo json_encode(end($report['results']), JSON_THROW_ON_ERROR).PHP_EOL;
             }
         }
     }

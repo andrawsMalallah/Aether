@@ -6,7 +6,7 @@ use App\Enums\OAuthAppType;
 use App\Models\OAuthClient;
 use Illuminate\Support\Facades\Gate;
 
-/** What a machine app could do before it was suspended or deleted. Approving it again replaces all of this. */
+/** A machine app's access before suspension or deletion. Approving it again replaces it. */
 class ListEarlierMachineAccess
 {
     /** @return array{scopes: list<string>, resources: list<array{id: string, name: string, selectable: bool}>} */

@@ -14,10 +14,7 @@ use Illuminate\Validation\ValidationException;
 
 class RequestAccountDeletion
 {
-    /**
-     * The data pages, the terms and the privacy policy state this number too. The cleanup runs weekly,
-     * so they promise erasure within 37 days.
-     */
+    /** Also written in the data pages, terms and privacy policy, which promise erasure within 37 days. */
     public const DAYS_TO_CANCEL = 30;
 
     public function __construct(private RevokeAccountAccess $revoke) {}

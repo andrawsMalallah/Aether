@@ -1,7 +1,4 @@
-/*
- * What an app that connects to Aether must do, one entry per rule. The Advanced tab shows these rules and the
- * prompt for an AI agent repeats them, so both always say the same. Text between backticks is code.
- */
+// Rules for connecting an app, shown on the Advanced tab and in the AI prompt. Backticks mark code.
 const signIn = { label: 'Sign-in', text: 'Authorization code with PKCE (`S256`). Use a new `state`, `nonce` and `code_verifier` each time, once only.' };
 const idToken = { label: 'ID token', text: 'Check the `RS256` signature, `iss`, `aud`, expiry and `nonce`. UserInfo must have the same `sub`.' };
 const refresh = { label: 'Refresh', text: 'One at a time. Save both new tokens together and never reuse an old refresh token.' };

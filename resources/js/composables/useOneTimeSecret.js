@@ -1,10 +1,7 @@
 import { ref, shallowRef } from 'vue';
 import { useHttp } from '@inertiajs/vue3';
 
-/**
- * Fetches a secret after its page has opened. It lives only in this component's memory: it is never part of
- * the page data, so it cannot end up in the browser's history.
- */
+// Fetches a secret after the page opens, so it never reaches page data or browser history.
 export function useOneTimeSecret(address) {
     const request = useHttp({});
     const secret = shallowRef({});

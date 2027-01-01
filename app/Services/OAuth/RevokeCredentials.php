@@ -7,10 +7,7 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
 use Laravel\Passport\Passport;
 
-/**
- * Ends pending codes and all tokens. Call it only inside the transaction that holds the lock issuance takes too:
- * the app's row, or the person's row for forUser().
- */
+/** Ends codes and tokens. Call only inside the transaction holding the app's or person's lock. */
 class RevokeCredentials
 {
     public function forClient(OAuthClient $client): void
