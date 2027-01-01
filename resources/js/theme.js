@@ -4,6 +4,8 @@
     const root = document.documentElement;
     // The same as --page in tokens.css, which has not loaded yet when this runs.
     const barColours = { light: '#ffffff', dark: '#0a0f1c' };
+    // The installed app on a phone. In light mode its bar is black: some phones keep white icons there, unreadable on white.
+    const installedOnPhone = () => window.matchMedia('(display-mode: standalone) and (pointer: coarse)').matches;
     const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
 
     function savedTheme() {
@@ -30,7 +32,7 @@
 
     function apply(theme) {
         root.dataset.theme = theme;
-        document.querySelector('meta[name="theme-color"]').content = barColours[theme];
+        document.querySelector('meta[name="theme-color"]').content = theme === 'light' && installedOnPhone() ? '#000000' : barColours[theme];
         labelToggles();
     }
 

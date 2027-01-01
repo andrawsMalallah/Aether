@@ -14,7 +14,9 @@
     {{-- These two let people install Aether as an app. Fixed addresses, as phones keep them. --}}
     <link rel="manifest" href="/manifest.json">
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
-    {{-- The bar at the top of a phone. theme.js gives it the colour of the page. --}}
+    {{-- The bar at the top of an installed app on an iPhone: black with white text. --}}
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    {{-- The bar at the top of a phone. theme.js gives it the colour of the page, or black in the installed app in light mode. --}}
     <meta name="theme-color" content="#ffffff">
     {{-- Only here: the large heading waits for its font. On the sign-in pages this delays the first text. --}}
     @if ($page['component'] === 'Home')
