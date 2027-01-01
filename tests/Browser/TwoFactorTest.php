@@ -35,6 +35,22 @@ it('sets up two-factor authentication and forgets the recovery codes after leavi
     $page->assertNoSmoke();
 });
 
+it('copies all recovery codes at once, each on its own line', function (string $address, bool $fillsTheCard): void {
+    if ($address === '/setup/two-factor') {
+        $this->user->forceFill(['is_admin' => true])->save();
+    }
+    $page = openStill($address)->press('Set up two-factor authentication')->assertPresent('.qr svg');
+    $key = $page->script('document.querySelector(".setup-key code").textContent');
+    $page->fill('code', app(Google2FA::class)->getCurrentOtp($key))->press('Confirm setup')->assertSee('Save your recovery codes');
+    // The test browser may not allow clipboard writes, so this keeps what would have been written.
+    $page->script('navigator.clipboard.writeText = async (text) => { window.copiedText = text; }');
+
+    $page->press('Copy codes')->assertSee('Copied to your clipboard.')
+        ->assertScript('window.copiedText', implode("\n", $this->user->fresh()->recoveryCodes()))
+        ->assertScript("document.querySelector('.recovery-codes').offsetWidth === document.querySelector('.recovery-codes__copy').offsetWidth", $fillsTheCard)
+        ->assertNoSmoke();
+})->with(['security page' => ['/security/2fa', false], 'administrator setup' => ['/setup/two-factor', true]]);
+
 it('offers another try when the secret could not be fetched', function (): void {
     $page = openStill('/security/2fa')->assertSee('Set up two-factor authentication');
     $page->script("(() => { const send = XMLHttpRequest.prototype.open; window.restoreRequests = () => { XMLHttpRequest.prototype.open = send; }; XMLHttpRequest.prototype.open = function (method, url, ...rest) { return send.call(this, method, String(url).endsWith('/reveal') ? '/no-such-page' : url, ...rest); }; })()");
