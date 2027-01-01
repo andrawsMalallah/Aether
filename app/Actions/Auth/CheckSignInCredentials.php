@@ -8,10 +8,7 @@ use Illuminate\Auth\Events\Failed;
 use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Actions\RedirectIfTwoFactorAuthenticatable;
 
-/**
- * Fortify's password check, which every sign-in passes first. A suspended account stops right after it:
- * only someone with the right password learns about the suspension.
- */
+/** Stops a suspended account, but only after the right password, so nobody else learns of it. */
 class CheckSignInCredentials extends RedirectIfTwoFactorAuthenticatable
 {
     /** @return User */

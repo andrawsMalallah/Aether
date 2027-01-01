@@ -19,8 +19,7 @@ class ChangeAdministrator
     public function handle(User $user, bool $administrator): void
     {
         DB::transaction(function () use ($user, $administrator): void {
-            // Every administrator is locked, always in one order. Otherwise two of them could remove each other
-            // at the same moment and leave nobody.
+            // All administrators, locked in one order, so two cannot remove each other at once.
             $locked = User::query()->where('is_admin', true)->orWhere('id', $user->id)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             $actor = $locked->get(auth()->id()) ?? throw new AuthorizationException;
             $person = $locked->get($user->id) ?? throw new AuthorizationException;

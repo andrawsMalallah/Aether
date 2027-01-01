@@ -46,7 +46,7 @@ describe('what people see', function (): void {
     it('is the web address on the Allow page until the app is checked', function (): void {
         $this->actingAs($this->person);
         $allowPage = $this->get(oauthAuthorizeUrl(oauthParameters($this->client)))->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->where('application', ['name' => 'client.example', 'logo_url' => null, 'address' => 'client.example', 'verified' => false]));
+            ->assertInertia(fn (Assert $page) => $page->where('application', ['name' => 'client.example', 'logo_url' => null, 'address' => 'client.example', 'verified' => false, 'privacy_url' => null]));
         assertPageLacks($allowPage, 'Aether Security');
 
         verifiedApp($this->client);
@@ -126,6 +126,7 @@ describe('verifying', function (): void {
         'name' => [['name' => 'Something else']],
         'logo' => [['logo_path' => 'oauth-client-logos/other.png']],
         'return address' => [['redirect_uris' => ['https://other.example/callback']]],
+        'privacy link' => [['privacy_url' => 'https://other.example/privacy']],
     ]);
 
     it('does not fit every app', function (array $changes): void {
@@ -160,7 +161,7 @@ describe('when the owner edits a verified app', function (): void {
         $this->actingAs($this->owner)->withSession(['auth.password_confirmed_at' => now()->timestamp]);
     });
 
-    it('it has to be checked again after a new name, logo or return address', function (Closure $changes): void {
+    it('it has to be checked again after a new name, logo, privacy link or return address', function (Closure $changes): void {
         $this->put(route('developer.apps.update', $this->client), [...$this->settings, ...$changes()])->assertSessionHasNoErrors();
         expect($this->client->fresh()->verified())->toBeFalse();
         Notification::assertSentTo($this->owner, ApplicationSecurityChanged::class, fn (ApplicationSecurityChanged $notice): bool => $notice->change === ApplicationChange::VerificationLost);
@@ -169,6 +170,7 @@ describe('when the owner edits a verified app', function (): void {
         'name' => [fn (): array => ['name' => 'Bank']],
         'logo' => [fn (): array => ['logo' => UploadedFile::fake()->image('new.png')]],
         'return address' => [fn (): array => ['redirect_urls' => 'https://other.example/callback']],
+        'privacy link' => [fn (): array => ['privacy_url' => 'https://client.example/privacy']],
     ]);
 
     it('it stays verified after other changes', function (array $changes): void {
@@ -181,6 +183,31 @@ describe('when the owner edits a verified app', function (): void {
         $this->client->forceFill(['verified_at' => null])->save();
         $this->put(route('developer.apps.update', $this->client), [...$this->settings, 'verified_at' => now()->toDateTimeString()]);
         expect($this->client->fresh()->verified())->toBeFalse();
+    });
+});
+
+describe('privacy policy link', function (): void {
+    it('is on the Allow page of a checked app only', function (bool $verified, ?string $shown): void {
+        $this->client->forceFill(['privacy_url' => 'https://client.example/privacy'])->save();
+        if ($verified) {
+            verifiedApp($this->client);
+        }
+
+        $this->actingAs($this->person)->get(oauthAuthorizeUrl(oauthParameters($this->client)))
+            ->assertInertia(fn (Assert $page) => $page->where('application.privacy_url', $shown));
+    })->with(['checked' => [true, 'https://client.example/privacy'], 'not checked' => [false, null]]);
+
+    it('is saved with a new app, and must start with https', function (): void {
+        $this->actingAs($this->owner);
+        $form = ['app_type' => 'web', 'name' => 'Notes', 'redirect_urls' => 'https://notes.example/callback', 'scopes' => ['openid']];
+
+        $this->post(route('developer.apps.store'), [...$form, 'privacy_url' => 'http://notes.example/privacy'])->assertSessionHasErrors('privacy_url');
+        $this->post(route('developer.apps.store'), [...$form, 'privacy_url' => 'https://notes.example/privacy'])->assertSessionHasNoErrors();
+
+        $client = OAuthClient::where('name', 'Notes')->sole();
+        expect($client->privacy_url)->toBe('https://notes.example/privacy');
+        $this->get(route('developer.apps.show', $client))
+            ->assertInertia(fn (Assert $page) => $page->where('application.privacy_url', 'https://notes.example/privacy'));
     });
 });
 

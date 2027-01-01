@@ -10,7 +10,7 @@ use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
-/** Error pages, for full page loads and for visits inside the app. They need no session, account or database. */
+/** Error pages for page loads and in-app visits. No session, account or database needed. */
 final class ErrorPage
 {
     /** @param array<string, mixed> $headers */
@@ -53,7 +53,7 @@ final class ErrorPage
         return $response->prepare($request);
     }
 
-    /** After a refused form, the browser keeps the page with the form: the form's own address cannot be reloaded. */
+    /** After a refused form, stay on its page: the form's own address cannot be reloaded. */
     private static function nameFormPage(Request $request, Response $response): void
     {
         $formPage = HandleInertiaRequests::currentPage($request);

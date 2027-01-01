@@ -51,9 +51,13 @@ it('refuses invalid configuration without leaking its values', function (): void
     expect(User::count())->toBe(0);
 });
 
-it('does not create additional admins or run from ordinary database seeding', function (): void {
+it('creates the admin from ordinary database seeding, once', function (): void {
     $this->seed();
-    expect(User::count())->toBe(0);
+    $this->seed();
+    expect(User::sole()->is_admin)->toBeTrue()->and(User::sole()->email)->toBe('admin@example.test');
+});
+
+it('does not create additional admins', function (): void {
     User::factory()->create(['is_admin' => true]);
     expect(fn () => $this->seed(AdminSeeder::class))->toThrow(RuntimeException::class);
     expect(User::count())->toBe(1);

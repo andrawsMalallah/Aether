@@ -23,15 +23,13 @@ The test runner first exports BuildKit's actual context and checks that required
 
 S3Mock's test-only filesystem overlay accepts its self-signed TLS certificate. The runtime image keeps the existing HTTPS/private-storage checks. Mock storage does not establish real bucket policy, encryption, isolation or presigned-URL enforcement. The test-only front controller and encrypted bounded job exercise in-flight shutdown; neither is included in the runtime image. Use a separate staging suite to validate actual TLS, SMTP, private-bucket policy and protected downloads.
 
-The final image's explicit source copies and allowlisted context exclude local environment files, Git, instructions/guides, host dependencies, cached configuration, keys, storage, logs and reports. The nonsecret `.env.example` is available only to the test stage, not runtime. Never upload Render secret files under allowlisted source paths. Immutable PHP, Node and Composer base digests are recorded in Dockerfile; rebuild/review image OS advisories as part of release maintenance. No dependency update occurs during build. The `context-audit` target lets reviewers export the exact permitted build context separately.
+The final image's explicit source copies and allowlisted context exclude local environment files, Git, instructions/guides, host dependencies, cached configuration, keys, storage, logs and reports. The nonsecret `.env.example` is available only to the test stage, not runtime. Never put secret files under the allowlisted source paths. Immutable PHP, Node and Composer base digests are recorded in Dockerfile; rebuild/review image OS advisories as part of release maintenance. No dependency update occurs during build. The `context-audit` target lets reviewers export the exact permitted build context separately.
 
-## Shared Render configuration
+## Settings in production
 
-Before an approved Blueprint setup, create an environment group named `aether-runtime` in the Render dashboard and populate it with the reviewed values below. The template references this existing group from both services; it does not create or manage the group. Scope it to the intended environment and do not reuse production secrets in staging.
+Give `web` and `worker` the same values, best as one shared group on the host, so that both have identical keys and settings. Never reuse production secrets anywhere else.
 
-Render ignores `sync: false` variables inside environment groups, so secret placeholders there do not prompt for or populate values. Keeping one manually populated group ensures web and worker receive identical keys and shared-service configuration. See [Render's environment-group restrictions](https://render.com/docs/blueprint-spec#environment-groups) and [group setup instructions](https://render.com/docs/configure-environment-variables#creating-an-environment-group).
-
-| Group setting | Required value |
+| Setting | Value |
 | --- | --- |
 | `APP_ENV` | `production` |
 | `APP_DEBUG` | `false` |
@@ -48,9 +46,7 @@ Render ignores `sync: false` variables inside environment groups, so secret plac
 | `AETHER_PRIVATE_DISK` | `private_s3` |
 | `TRUSTED_PROXIES` | `*`, if visitors can reach the container only through the host's proxy |
 
-Supply the environment-specific `APP_URL`, existing approved `APP_KEY`, `PASSPORT_PRIVATE_KEY`, `PASSPORT_PUBLIC_KEY`, `BREVO_API_KEY` (for `smtp` instead `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME` and `MAIL_PASSWORD`), `MAIL_FROM_ADDRESS`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION`, `AWS_BUCKET` and `AETHER_STORAGE_PREFIX` in that same group. Use the canonical HTTPS issuer for `APP_URL`. Keep actual values out of source control; do not generate or rotate real keys during setup without separate approval. Any optional trusted-key ring, Passport payload-encryption key, SMTP scheme or S3-compatible endpoint settings also belong to the same reviewed group when applicable.
-
-The template supplies `DB_URL` separately to each service from the same managed database. Do not override it with a different database in the group or a service. Group creation, actual values, resources and activation remain separately approved deployment work; this documentation does not perform that setup.
+Also set `APP_URL` (the HTTPS address, which is the OpenID issuer), `APP_KEY`, `PASSPORT_PRIVATE_KEY`, `PASSPORT_PUBLIC_KEY`, the database connection (`DB_URL` or the separate `DB_*` settings), `BREVO_API_KEY` (for `smtp` instead `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME` and `MAIL_PASSWORD`), `MAIL_FROM_ADDRESS`, `AETHER_CONTACT_EMAIL`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_ENDPOINT`, `AWS_DEFAULT_REGION`, `AWS_BUCKET` and `AETHER_STORAGE_PREFIX`. Keep the values out of Git.
 
 ## Runtime roles
 
@@ -88,5 +84,3 @@ The worker uses the `default` queue in the database with timeout 60, tries 3, ba
 The host must restart a container that stops: `web` and `worker` stop on purpose when one of their two processes ends, for example after a lost database connection.
 
 All roles stop on SIGTERM. nginx finishes its requests before PHP stops; the worker finishes its current job and a running cleanup. After 110 seconds the rest is cut off, so give both services a shutdown time of 120 seconds. A deployment is not atomic: update both services to the same version, and migrate first. Jobs can run more than once.
-
-The Render example has manual deployment and region/compute placeholders. Do not activate it before approving resources, costs, domain/proxy trust, TLS, shared secrets/bucket configuration, backup/restore and migration ownership. Git publication, hosted CI changes, deployment and production readiness are separate boundaries.

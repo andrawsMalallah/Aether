@@ -12,13 +12,8 @@ use RuntimeException;
 use Symfony\Component\Process\Process;
 
 /**
- * Starts the browser tests' Playwright server on Windows, where the Pest plugin can hang forever.
- *
- * The plugin waits for the server's "Listening on" line with Process::waitUntil(). On Windows,
- * the isRunning() call inside that loop reads the server's output itself and never hands it to the
- * waiting check, so a line that arrives at that moment is lost and the run stops without a word.
- * Searching everything collected so far cannot lose it. Remove this class once the plugin or
- * symfony/process waits reliably.
+ * Starts Playwright on Windows, where the Pest plugin can hang: its wait can miss the "Listening on" line.
+ * Remove once the plugin or symfony/process waits reliably.
  */
 final class WindowsBrowserServer implements PlaywrightServer
 {

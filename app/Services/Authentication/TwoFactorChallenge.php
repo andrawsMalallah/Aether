@@ -6,10 +6,7 @@ use App\Models\User;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Support\Facades\Auth;
 
-/**
- * The time between a right password and the two-factor code. Fortify never ends it by itself, so Aether
- * keeps when it began and which password was given.
- */
+/** Limits the time between a right password and the code, which Fortify never ends. */
 final class TwoFactorChallenge
 {
     private const MINUTES = 10;

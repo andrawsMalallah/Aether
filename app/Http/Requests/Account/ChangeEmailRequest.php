@@ -19,8 +19,7 @@ class ChangeEmailRequest extends EmailRequest
     public function rules(): array
     {
         return [
-            // Only the person's own address is refused here. Whether someone else uses an address must not
-            // show in the answer, so RequestEmailChange deals with that without saying so.
+            // Only their own address is refused: the answer must not show whether someone else uses one.
             'email' => ['required', 'string', 'email:strict', 'max:255', Rule::notIn([strtolower($this->user()->email)])],
             'current_password' => ['required', 'string', 'current_password:web'],
         ];

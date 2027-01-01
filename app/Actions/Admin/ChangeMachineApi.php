@@ -16,8 +16,7 @@ class ChangeMachineApi
         DB::transaction(function () use ($application, $enabled): void {
             $client = OAuthClient::query()->whereKey($application->id)->lockForUpdate()->firstOrFail();
             Gate::authorize($enabled ? 'turnOnApi' : 'turnOffApi', $client);
-            // An empty list means "an API that no service may call yet". Turning it off forgets the approved services,
-            // so turning it on again later never brings back old access.
+            // Empty list: an API nobody may call yet. Turning it off forgets the services, so old access never returns.
             $client->forceFill(['introspection_client_ids' => $enabled ? [] : null])->save();
             AuditLog::create(['user_id' => auth()->id(), 'client_id' => $client->id,
                 'event' => $enabled ? OAuthAuditEvent::MachineApiTurnedOn : OAuthAuditEvent::MachineApiTurnedOff]);

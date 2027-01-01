@@ -6,7 +6,7 @@ Set-Location -LiteralPath $repository
 $runName = 'aether-container-' + [guid]::NewGuid().ToString('N').Substring(0, 10)
 $fixtureDirectory = Join-Path $repository "storage/app/$runName"
 New-Item -ItemType Directory -Path $fixtureDirectory | Out-Null
-# The image's own user writes the throwaway settings here, and on Linux that is not the user running this script.
+# The image's user writes the settings, which on Linux is not the user running this.
 if (-not $IsWindows) { & chmod 0777 $fixtureDirectory }
 Copy-Item -LiteralPath (Join-Path $repository 'config/filesystems.php') -Destination (Join-Path $fixtureDirectory 'filesystems-base.php')
 foreach ($fixture in @('fixture.php', 'filesystems.php', 'BoundedJob.php', 'stop-process.sh')) {

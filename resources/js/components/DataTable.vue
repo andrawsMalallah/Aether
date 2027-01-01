@@ -1,5 +1,5 @@
 <script setup>
-// Records as a table in a card. Where it is too narrow each row stacks, so cells carry their column name in data-label.
+// A table in a card. Narrow rows stack, so cells carry their column name in data-label.
 defineProps({ label: { type: String, required: true }, columns: { type: Array, required: true } });
 </script>
 

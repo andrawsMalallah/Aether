@@ -17,7 +17,7 @@ beforeEach(function (): void {
     $this->user = User::factory()->create(['name' => 'Maya Haddad', 'is_developer' => true]);
 });
 
-/** Starts at the client's sign-in address; the client's callback is this test server under another name, which a browser treats as another site. */
+/** The callback is this test server under another name, which the browser treats as another site. */
 function clientSignIn(User $owner): string
 {
     $client = oauthClientFixture($owner, true);

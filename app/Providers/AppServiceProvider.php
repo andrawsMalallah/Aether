@@ -59,11 +59,7 @@ class AppServiceProvider extends ServiceProvider
         Password::defaults(fn (): Password => Password::min(8)->uncompromised());
     }
 
-    /**
-     * The same-origin CSP allows assets from the page's own address only. For hot reload the browser therefore
-     * opens the Vite dev server, which forwards pages to Laravel (vite.config.js). A page asked for at any
-     * other address, and every page outside local, gets the built assets.
-     */
+    /** For hot reload, pages opened through the Vite dev server load their assets from it (same-origin CSP). */
     private function useViteDevServerOnlyThroughItsOwnAddress(): void
     {
         $hotFile = public_path('hot');
@@ -74,10 +70,7 @@ class AppServiceProvider extends ServiceProvider
         Vite::useHotFile($openedThroughDevServer ? $hotFile : '');
     }
 
-    /**
-     * `php artisan serve` passes only some environment variables to the PHP server it starts. Without TEMP and
-     * TMP, PHP on Windows tries to keep uploads in C:\Windows, may not write there, and every upload fails.
-     */
+    /** `artisan serve` drops TEMP and TMP, and uploads then fail on Windows. */
     private function letTheLocalServerReceiveUploads(): void
     {
         ServeCommand::$passthroughVariables = array_values(array_unique([...ServeCommand::$passthroughVariables, 'TEMP', 'TMP']));

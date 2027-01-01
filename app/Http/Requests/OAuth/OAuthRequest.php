@@ -26,7 +26,7 @@ abstract class OAuthRequest extends FormRequest
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator): void {
-            // An app proves who it is in one way only. Next to Basic, the form may repeat the client ID but not the secret.
+            // One way of proof only. Next to Basic, the form may repeat the client ID, not the secret.
             $basicClientId = $this->isMethod('GET') ? null : $this->getUser();
             if ($basicClientId !== null && ($this->request->has('client_secret')
                 || ($this->request->has('client_id') && $this->request->all()['client_id'] !== $basicClientId))) {

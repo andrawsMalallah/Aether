@@ -45,9 +45,10 @@ it('refuses deployment checks outside the approved production posture without pr
 it('names every failed deployment check and never its value', function (): void {
     $this->app->instance('env', 'production');
     config(['app.key' => 'sensitive-marker', 'app.url' => 'http://sensitive-marker.example', 'session.driver' => 'sensitive-marker',
-        'mail.default' => 'smtp', 'mail.mailers.smtp.host' => 'sensitive-marker', 'trustedproxy.proxies' => null]);
+        'mail.default' => 'smtp', 'mail.mailers.smtp.host' => 'sensitive-marker', 'trustedproxy.proxies' => null,
+        'app.contact_email' => 'sensitive-marker', 'mail.from.address' => 'hello@example.com']);
 
     expect(Artisan::call('deployment:check'))->toBe(1);
-    expect(Artisan::output())->toContain('APP_KEY', 'APP_URL', 'SESSION_DRIVER', 'TRUSTED_PROXIES')
+    expect(Artisan::output())->toContain('APP_KEY', 'APP_URL', 'SESSION_DRIVER', 'TRUSTED_PROXIES', 'AETHER_CONTACT_EMAIL', 'MAIL_FROM_ADDRESS')
         ->not->toContain('sensitive-marker', 'APP_ENV', 'MAIL_HOST');
 });

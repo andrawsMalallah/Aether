@@ -19,6 +19,10 @@ class PasswordResetController extends Controller
             ...$request->validated(),
             // A suspended person is not found, so they get the same answer as an unknown address.
             'suspended_at' => fn (Builder $query): Builder => $query->whereNull('suspended_at'),
+            // Once the time to cancel a deletion is over, a new password would be of no use.
+            'deletion_due_at' => fn (Builder $query): Builder => $query->where(
+                fn (Builder $due): Builder => $due->whereNull('deletion_due_at')->orWhere('deletion_due_at', '>', now()),
+            ),
         ]);
 
         return back()->with('status', 'If an account matches this address, a password reset link will arrive shortly.');

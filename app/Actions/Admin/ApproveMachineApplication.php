@@ -24,8 +24,7 @@ class ApproveMachineApplication
             // The selected APIs, and those this app may already use.
             $resources = fn (Builder $query): Builder => $query->where('app_type', OAuthAppType::Web)->where(fn (Builder $query): Builder => $query
                 ->whereIn('id', $data['resources'])->orWhereJsonContains('introspection_client_ids', $application->id));
-            // All locked at once in ID order, like SuspendUser does with a person's apps. Taking this app first
-            // and its APIs later would deadlock with a suspension of their owner.
+            // All locked in ID order, like SuspendUser: locking the APIs later could deadlock.
             OAuthClient::query()->where(fn (Builder $query): Builder => $query->whereKey($application->id)->orWhere($resources))
                 ->orderBy('id')->lockForUpdate()->pluck('id');
             $client = OAuthClient::query()->whereKey($application->id)->firstOrFail();

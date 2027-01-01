@@ -97,7 +97,7 @@ it('has a sidebar instead of a top bar, with the areas that the person can open'
 
     openStill('/overview')->resize(1280, 900)->assertMissing('.site-header')->assertSeeIn('.sidebar__person', 'Maya Haddad')
         ->assertSeeIn('.sidebar .avatar--initials', 'MH')->assertSeeIn('.sidebar [aria-current="page"]', 'Overview')
-        // Overview stands alone, so no area starts open; someone who is not an administrator has no Administration area.
+        // No area starts open on Overview; non-administrators have no Administration area.
         ->assertScript('[...document.querySelectorAll(".sidebar__top, .sidebar__toggle")].map((item) => item.textContent.trim()).join(", ")', 'Overview, Privacy & security, Developer, Settings')
         ->assertMissing('#sidebar-privacy')->assertMissing('#sidebar-developer')->assertMissing('#sidebar-settings')
         ->click('.sidebar__toggle[aria-controls="sidebar-developer"]')->assertVisible('#sidebar-developer')

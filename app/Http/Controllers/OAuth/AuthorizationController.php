@@ -116,7 +116,7 @@ class AuthorizationController extends PassportAuthorizationController
     {
         $client = OAuthClient::query()->find($authRequest->getClient()->getIdentifier());
 
-        // Any program can listen on the person's own computer and pretend to be the app they once allowed (RFC 8252).
+        // Any local program could pretend to be the app they once allowed (RFC 8252).
         return $client !== null && ! $client->returnsToInstalledApp((string) $authRequest->getRedirectUri())
             && parent::canReuseConsent($psrRequest, $authRequest);
     }

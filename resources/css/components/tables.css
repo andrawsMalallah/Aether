@@ -31,7 +31,7 @@
     margin-inline-start: auto;
 }
 
-/* An arrow sits in the middle third of its box; without this its side of the button looks wider than the other. */
+/* Evens out the space the arrow leaves inside its own box. */
 .pagination .button .icon {
     margin-inline: -0.3rem;
 }

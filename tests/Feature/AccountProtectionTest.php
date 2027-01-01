@@ -92,6 +92,21 @@ it('ends a reset link when the password is changed, and says so by email', funct
     $this->post('/reset-password', $form)->assertSessionHasErrors('email');
 });
 
+it('disconnects apps on a password change only when asked to', function (bool $ticked): void {
+    $client = oauthClientFixture();
+    $tokens = $this->postJson('/oauth/token', oauthExchange($client, oauthCode($this, $this->owner, $client)))->assertOk()->json();
+
+    $this->actingAs($this->owner)->put('/settings/password', ['current_password' => 'password', 'password' => 'New-Password-42!',
+        'password_confirmation' => 'New-Password-42!', 'disconnect_apps' => $ticked])->assertRedirect('/settings/profile')
+        ->assertSessionHas('status', $ticked
+            ? 'Your password has been changed. Other sessions have been signed out and your apps disconnected.'
+            : 'Your password has been changed. Other sessions have been signed out.');
+
+    expect(oauthBearerWorks($tokens['access_token']))->toBe(! $ticked)
+        ->and(Consent::where('user_id', $this->owner->id)->whereNull('revoked_at')->exists())->toBe(! $ticked);
+    assertToldAbout($this->owner, $ticked ? AccountChange::PasswordChangedAppsDisconnected : AccountChange::PasswordChanged);
+})->with(['ticked' => true, 'not ticked' => false]);
+
 it('ends reset links and other sessions when the email address changes, and tells the old address', function (): void {
     $oldEmail = $this->owner->email;
     Password::broker()->createToken($this->owner);

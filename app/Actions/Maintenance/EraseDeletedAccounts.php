@@ -45,7 +45,8 @@ class EraseDeletedAccounts
         return $erased;
     }
 
-    private function erase(int $userId): int
+    /** Erases one account that is due and returns how many. Also used by account:delete. */
+    public function erase(int $userId): int
     {
         return DB::transaction(function () use ($userId): int {
             $user = User::whereKey($userId)->lockForUpdate()->first();

@@ -12,10 +12,7 @@ use Illuminate\Support\LazyCollection;
 use Illuminate\Support\Str;
 use RuntimeException;
 
-/**
- * Removes stored files that no record names: replaced logos and photos, and leftovers of interrupted work.
- * Two environments must therefore never share a bucket and prefix: each would remove the other's files.
- */
+/** Removes files no record names. Two environments must never share a bucket and prefix. */
 class DeleteUnusedFiles
 {
     public function handle(): int

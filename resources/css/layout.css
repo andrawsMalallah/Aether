@@ -470,11 +470,7 @@
     text-wrap: wrap;
 }
 
-/*
- * One set of sizes for every signed-in page, so no page chooses its own:
- * page title 1.5rem, card title 1.25rem, row title 1.1rem, text 1rem, supporting text 0.9rem.
- * Card titles and buttons are the same on public pages. Only their page headings are larger.
- */
+/* One set of sizes for signed-in pages: 1.5rem page title, 1.25 card, 1.1 row, 1 text, 0.9 small. */
 /* The heading and the line under it are together as tall as a logo beside them (3rem). */
 .page--app h1 {
     font-size: 1.5rem;
@@ -544,10 +540,7 @@
     font-size: 0.9rem;
 }
 
-/*
- * The title of a group of checkboxes is a row title; alone in a card it is the title of that card.
- * A group that is one field (.field) keeps an ordinary field label.
- */
+/* A checkbox group title is a row title, or the card title when alone; not inside .field. */
 .page--app h3,
 .page--app .record__title,
 .page--app .fieldset:not(.field) legend {
@@ -718,7 +711,7 @@
     margin-inline: auto;
 }
 
-/* The register card is the tallest at 47rem. On windows too short for it, tighter spacing avoids scrolling. */
+/* The register card is tallest; tighter spacing avoids scrolling on short windows. */
 @media (max-height: 49rem) {
     .auth-card {
         padding-block: 1.25rem;

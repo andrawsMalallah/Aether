@@ -21,7 +21,7 @@ class UnreservedApplicationName implements ValidationRule
             return;
         }
 
-        // Accents, wide letters, look-alikes from other alphabets, spaces and signs would all hide it from a plain search.
+        // Accents, look-alike letters, spaces and signs would hide the name from a plain search.
         $plainLetters = Str::ascii(Normalizer::normalize($value, Normalizer::FORM_KC) ?: $value);
         if (str_contains(preg_replace('/[^a-z]/', '', strtolower($plainLetters)) ?? '', 'aether')) {
             $fail('Choose a name without “Aether”. Only Aether itself uses it.');

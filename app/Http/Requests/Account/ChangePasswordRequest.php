@@ -21,6 +21,7 @@ class ChangePasswordRequest extends FormRequest
         return [
             'current_password' => ['required', 'string', 'current_password:web'],
             'password' => ['required', 'string', 'confirmed', Password::defaults()],
+            'disconnect_apps' => ['sometimes', 'boolean'],
         ];
     }
 

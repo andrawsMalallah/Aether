@@ -40,7 +40,7 @@ public/**
 !phpunit.xml
 !phpstan.neon
 !pint.json
-# Render secret-file names must never overlap these source paths.
+# Keys, logins and env files never enter the image.
 **/*.pem
 **/*.key
 **/auth.json

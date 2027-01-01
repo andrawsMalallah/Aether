@@ -17,6 +17,7 @@ use League\OAuth2\Server\RedirectUriValidators\RedirectUriValidator;
  * @property string|null $secret
  * @property list<string> $redirect_uris
  * @property list<string>|null $post_logout_redirect_uris where people may go after they sign out
+ * @property string|null $privacy_url the privacy policy of the app
  * @property list<string> $grant_types
  * @property list<string>|null $allowed_scopes
  * @property list<string>|null $introspection_client_ids
@@ -33,7 +34,7 @@ class OAuthClient extends Client
 
     // Trust and lifecycle flags are assigned only by privileged application actions.
     /** @var list<string> */
-    protected $fillable = ['name', 'redirect_uris', 'post_logout_redirect_uris', 'logo_path', 'homepage_url'];
+    protected $fillable = ['name', 'redirect_uris', 'post_logout_redirect_uris', 'logo_path', 'homepage_url', 'privacy_url'];
 
     /** @var list<string> */
     protected $hidden = ['secret', 'previous_secret'];
@@ -61,16 +62,13 @@ class OAuthClient extends Client
         static::deleted(fn () => BrowserAppOrigins::forget());
     }
 
-    /** Whether an administrator checked the name, logo and return addresses this app has now. */
+    /** Whether an administrator checked the name, logo, privacy link and return addresses this app has now. */
     public function verified(): bool
     {
         return $this->verified_at !== null;
     }
 
-    /**
-     * What everybody except the owner and administrators sees as the name of this app. Anyone can type any name,
-     * but people really do arrive at the web address, so an app nobody checked is shown by that.
-     */
+    /** The name others see. An unchecked app is shown by its web address, as anyone can type any name. */
     public function publicName(?string $returnAddress = null): string
     {
         return $this->verified() ? $this->name : ($this->webAddress($returnAddress) ?? 'An app without a web address');
@@ -88,6 +86,12 @@ class OAuthClient extends Client
     public function publicLogoUrl(): ?string
     {
         return $this->verified() ? $this->logoUrl() : null;
+    }
+
+    /** Shown to others only for a checked app, so Aether passes on no link nobody looked at. */
+    public function publicPrivacyUrl(): ?string
+    {
+        return $this->verified() ? $this->privacy_url : null;
     }
 
     public function acceptsReturnAddress(string $address): bool
@@ -144,7 +148,7 @@ class OAuthClient extends Client
     /** Changes with everything an administrator looks at before verifying the app. */
     public function publicDetailsHash(): string
     {
-        return hash('sha256', json_encode([$this->name, $this->logo_path, $this->redirect_uris], JSON_THROW_ON_ERROR));
+        return hash('sha256', json_encode([$this->name, $this->logo_path, $this->privacy_url, $this->redirect_uris], JSON_THROW_ON_ERROR));
     }
 
     /** Accepts the current client secret and, for a day after a normal change, the one before it. */
@@ -167,10 +171,7 @@ class OAuthClient extends Client
         return $this->first_party;
     }
 
-    /**
-     * People are not asked before they sign in to a first-party app, so its answers must reach that app only.
-     * Any program on someone's computer can listen on a localhost address, which is why only https counts.
-     */
+    /** First-party apps skip consent. Any program can listen on localhost, so only https counts. */
     public function canBeFirstParty(): bool
     {
         return ! $this->revoked && $this->status === OAuthClientStatus::Live && $this->app_type !== OAuthAppType::Machine
@@ -204,7 +205,7 @@ class OAuthClient extends Client
         return ! $this->revoked && in_array($this->status, [OAuthClientStatus::Testing, OAuthClientStatus::Live], true);
     }
 
-    /** Whether the app works right now. available() is only its own state, which stays as it is while the owner is suspended. */
+    /** Whether the app works now. available() ignores a suspended owner. */
     public function usable(): bool
     {
         return $this->available() && ! $this->ownerSuspended();

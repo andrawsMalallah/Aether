@@ -9,7 +9,7 @@ const root = ref(null);
 const leaving = ref(false);
 const failed = computed(() => props.toast.tone === 'error');
 
-// Errors stay until closed. Other messages leave after long enough to read them; hovering or focusing pauses.
+// Errors stay until closed. Others leave after a while; hover or focus pauses.
 const readingTime = Math.min(16000, Math.max(6000, props.toast.message.length * 75));
 
 function dismiss() {

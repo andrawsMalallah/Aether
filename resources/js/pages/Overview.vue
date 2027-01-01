@@ -6,6 +6,7 @@ import BaseButton from '../components/BaseButton.vue';
 import PagePanel from '../components/PagePanel.vue';
 import RecordItem from '../components/RecordItem.vue';
 import StatusBadge from '../components/StatusBadge.vue';
+import UserAvatar from '../components/UserAvatar.vue';
 import { firstName } from '../utils/firstName';
 import { route } from '../routes';
 
@@ -38,7 +39,7 @@ const greetingName = computed(() => firstName(props.user.name));
             </PagePanel>
             <PagePanel title="Profile">
                 <div class="actions">
-                    <img v-if="user.avatar_url" class="avatar" :src="user.avatar_url" alt="Your current profile photo" width="80" height="80">
+                    <UserAvatar :name="user.name" :url="user.avatar_url" :size="80" />
                     <p class="breakable"><strong>{{ user.name }}</strong><br><span class="muted">{{ user.email }}</span></p>
                 </div>
                 <BaseButton variant="secondary" :href="route('account.profile')">Edit profile</BaseButton>

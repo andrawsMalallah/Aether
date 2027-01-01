@@ -26,6 +26,9 @@
 /.playwright-mcp/
 /tests/Browser/Screenshots/
 
+# Local settings of AI tools
+/.claude/
+
 # IDE
 .vscode/
 .idea/

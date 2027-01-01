@@ -109,6 +109,37 @@ it('lets people choose another account', function (): void {
         ->assertInertia(fn (Assert $page) => $page->component('oauth/Consent')->where('email', $other->email));
 });
 
+it('offers to switch accounts from the consent screen', function (array $extra, string $prompt): void {
+    $client = oauthClientFixture();
+    signInByForm($this, User::factory()->create());
+    $url = askToSignIn($this, $client, $extra)->assertOk()->viewData('page')['props']['switchAccountUrl'];
+
+    parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+    expect($url)->toStartWith('/oauth/authorize?')->and($query['prompt'])->toBe($prompt)->and($query['client_id'])->toBe($client->id);
+    $this->get($url)->assertRedirect('/login');
+    $this->assertGuest();
+
+    // The other person then reaches the same question.
+    signInByForm($this, $other = User::factory()->create());
+    $this->get($url)->assertOk()->assertInertia(fn (Assert $page) => $page->component('oauth/Consent')->where('email', $other->email));
+})->with([
+    'a plain request' => [[], 'select_account'],
+    'an app that asks for consent' => [['prompt' => 'consent'], 'select_account consent'],
+]);
+
+it('does not offer another account when the app asked for one particular person', function (): void {
+    $user = User::factory()->create();
+    $client = oauthClientFixture();
+    $idToken = idTokenFor($this, $user, $client);
+
+    askToSignIn($this, $client, ['id_token_hint' => $idToken, 'prompt' => 'consent'])->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('oauth/Consent')->where('switchAccountUrl', null));
+});
+
+it('tells apps only about the permissions a person can give', function (): void {
+    $this->getJson('/.well-known/openid-configuration')->assertOk()->assertJsonPath('scopes_supported', ['openid', 'profile', 'email']);
+});
+
 it('accepts parameters it has no use for', function (array $extra): void {
     signInByForm($this, User::factory()->create());
     askToSignIn($this, oauthClientFixture(), $extra)->assertOk();

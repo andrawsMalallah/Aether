@@ -1,12 +1,8 @@
 import { router } from '@inertiajs/vue3';
 import { route } from './routes';
 
-/**
- * Inertia shows the copy of a page saved in the browser when someone goes Back or Forward. The session
- * may have ended or changed since, also in another tab, so Aether always asks the server for the page.
- * Only the registration page uses its saved copy: it holds nothing private and keeps what was typed.
- * Call this before Inertia starts: its own listener must not run.
- */
+// Back and Forward ask the server again: the saved copy may be stale. Call this before Inertia starts.
+// Only registration uses its copy, which holds nothing private.
 export function askServerOnBack() {
     window.addEventListener('popstate', (event) => {
         // Moving within a page, such as "Skip to content", has nothing saved.

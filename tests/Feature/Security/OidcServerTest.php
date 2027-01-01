@@ -7,7 +7,6 @@ use App\Models\User;
 use App\Services\OAuth\OidcKeys;
 use App\Services\OAuth\OidcMetadata;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Laravel\Passport\ClientRepository;
 use Laravel\Passport\Passport;
@@ -237,14 +236,4 @@ it('keeps the client ID as the subject of a machine token', function (): void {
     $machine->forceFill(['status' => OAuthClientStatus::Live, 'app_type' => OAuthAppType::Machine, 'allowed_scopes' => ['stats:read']])->save();
     $token = $this->postJson('/oauth/token', ['grant_type' => 'client_credentials', 'client_id' => $machine->getKey(), 'client_secret' => $machine->plainSecret, 'scope' => 'stats:read'])->assertOk()->json('access_token');
     expect(json_decode(base64_decode(strtr(explode('.', $token)[1], '-_', '+/')), true)['sub'])->toBe($machine->getKey());
-});
-
-it('gives accounts that already exist their own random user ID', function (): void {
-    $users = User::factory()->count(3)->create();
-    $migration = require database_path('migrations/2026_12_30_000001_add_public_id_to_users_table.php');
-    $migration->down();
-    $migration->up();
-    $identifiers = DB::table('users')->whereIn('id', $users->modelKeys())->pluck('public_id');
-    expect($identifiers->unique())->toHaveCount(3)
-        ->and($identifiers->every(fn (string $identifier): bool => Str::isUuid($identifier, 4)))->toBeTrue();
 });

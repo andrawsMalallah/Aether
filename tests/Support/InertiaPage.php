@@ -38,10 +38,7 @@ function inertiaHeaders(?string $version = null): array
     ];
 }
 
-/**
- * Every key and value of the page as plain text. Searching the raw response instead would miss
- * values that JSON escapes, so a "secret is absent" check could pass while the secret is there.
- */
+/** The page as plain text. The raw response escapes values, so "secret is absent" could pass wrongly. */
 function inertiaText(TestResponse $response): string
 {
     $page = inertiaPage($response);
@@ -80,7 +77,7 @@ function assertPageLacks(TestResponse $response, string ...$values): void
     }
 }
 
-/** What the browser's history holds for the current page. It is encrypted, so it must be decrypted to be searched. */
+/** The browser history of the current page, decrypted so it can be searched. */
 function savedPage(AwaitableWebpage $page): string
 {
     return $page->script(<<<'JS'

@@ -37,7 +37,8 @@ it('fails when Brevo refuses an email, so the queue tries again', function (): v
 })->throws(TransportException::class, 'Key not found');
 
 it('asks at deployment for the settings of the chosen way to send email only', function (array $settings, ?string $missing): void {
-    config($settings);
+    // The sender and contact addresses are asked for either way.
+    config(['mail.from.address' => 'sender@aether.example', 'app.contact_email' => 'help@aether.example', ...$settings]);
     Artisan::call('deployment:check');
     $mailProblems = array_values(array_filter(preg_split('/\R/', Artisan::output()), fn (string $line): bool => preg_match('/MAIL|BREVO/', $line) === 1));
 

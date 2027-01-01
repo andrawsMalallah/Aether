@@ -6,7 +6,7 @@ use App\Services\OAuth\OidcMetadata;
 use Inertia\Inertia;
 use Inertia\Response;
 
-/** The pages anyone can read. Search engines and link previews get their title and summary with the document. */
+/** Public pages. Their title and summary come with the document, for search and link previews. */
 class PublicPageController extends Controller
 {
     public function home(OidcMetadata $metadata): Response

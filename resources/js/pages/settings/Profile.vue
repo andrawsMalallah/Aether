@@ -4,6 +4,7 @@ import { useForm } from '@inertiajs/vue3';
 import AppLayout from '../../layouts/AppLayout.vue';
 import AlertBox from '../../components/AlertBox.vue';
 import BaseButton from '../../components/BaseButton.vue';
+import CheckboxField from '../../components/CheckboxField.vue';
 import ConfirmDialog from '../../components/ConfirmDialog.vue';
 import FileField from '../../components/FileField.vue';
 import ImagePreview from '../../components/ImagePreview.vue';
@@ -17,7 +18,7 @@ const props = defineProps({ user: { type: Object, required: true } });
 
 const profileForm = useForm({ name: props.user.name, avatar: null });
 const emailForm = useForm({ email: '', current_password: '' });
-const passwordForm = useForm({ current_password: '', password: '', password_confirmation: '' });
+const passwordForm = useForm({ current_password: '', password: '', password_confirmation: '', disconnect_apps: false });
 // A new key replaces the file input, which is the only way to empty it.
 const fileInputKey = ref(0);
 
@@ -89,6 +90,7 @@ function changePassword() {
                     <TextField id="password-current-password" v-model="passwordForm.current_password" name="current_password" label="Current password" type="password" autocomplete="current-password" required :error="passwordForm.errors.current_password" />
                     <TextField v-model="passwordForm.password" name="password" label="New password" type="password" autocomplete="new-password" required minlength="8" :error="passwordForm.errors.password" />
                     <TextField v-model="passwordForm.password_confirmation" name="password_confirmation" label="Confirm new password" type="password" autocomplete="new-password" required :error="passwordForm.errors.password_confirmation" />
+                    <CheckboxField v-model="passwordForm.disconnect_apps" name="disconnect_apps">Also disconnect my apps</CheckboxField>
                     <BaseButton :processing="passwordForm.processing">Change password</BaseButton>
                 </form>
             </PagePanel>

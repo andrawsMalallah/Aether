@@ -15,7 +15,7 @@ const page = usePage();
 const { form: signOutForm, signOut } = useSignOut();
 const user = computed(() => page.props.auth.user);
 
-// Each link lists the pages it stands for; a trailing slash means a whole folder. Overview stands alone, above the areas.
+// Each link lists the pages it stands for; a trailing slash means a whole folder.
 const overviewPages = ['Overview'];
 const areas = computed(() => [
     {

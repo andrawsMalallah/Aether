@@ -1,5 +1,4 @@
-// The server sends the type and status of an app as fixed keys. These are the words people read for them.
-// Compare the keys, never the words, so a word can change without breaking a page.
+// Words for the fixed type and status keys. Compare the keys, never the words.
 export const applicationTypes = {
     web: 'Web app',
     spa: 'Browser app',

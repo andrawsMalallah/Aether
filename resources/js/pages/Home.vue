@@ -54,7 +54,7 @@ const signedIn = computed(() => Boolean(page.props.auth?.user));
         </SkyBackground>
     </main>
     <footer class="site-footer">
-        <span>@ Aether by Andraws Malallah</span>
+        <span>© Aether by Andraws Malallah</span>
         <!-- Shorter names on small screens, so the footer fits on one line. -->
         <Link :href="route('terms')">Terms<span class="wide-only"> of service</span></Link>
         <Link :href="route('privacy')">Privacy<span class="wide-only"> policy</span></Link>

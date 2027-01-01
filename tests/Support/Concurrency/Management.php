@@ -171,7 +171,7 @@ function managementRace(string $race): array
                         && $machine->fresh()->status === ($reverse ? OAuthClientStatus::Testing : OAuthClientStatus::Live)];
             }
 
-            // The approval pauses while it holds only the machine app, so locks taken in opposite orders would show as a deadlock.
+            // Pauses holding only the machine app, so opposite lock orders would deadlock.
             return [...$shared, 'first' => [...$approve($machine), 'gate' => managementGate('oauth_clients', $machine->id)],
                 'second' => ['lifecycle' => 'suspend_person', 'actor_id' => $administrator->id, 'subject_id' => $owner->id, 'gate' => managementGate('oauth_clients', $owner->id)],
                 'forward' => [[200, 200], [...$approvedOnce, 'user.suspended' => 1]], 'reverse' => [[200, 403], ['user.suspended' => 1]],

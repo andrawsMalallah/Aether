@@ -8,11 +8,7 @@ use Fruitcake\Cors\CorsService;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Http\Middleware\HandleCors;
 
-/**
- * Laravel's CORS handling, plus the origins of registered Browser applications on the paths in
- * config/cors.php. Cookies are never allowed there, so an allowed origin gains no one's sign-in:
- * it still has to present its own authorization code, verifier or token.
- */
+/** CORS for the origins of registered Browser apps. No cookies, so an origin gains nobody's sign-in. */
 class HandleBrowserAppCors extends HandleCors
 {
     public function __construct(Container $container, CorsService $cors, private BrowserAppOrigins $browserAppOrigins)

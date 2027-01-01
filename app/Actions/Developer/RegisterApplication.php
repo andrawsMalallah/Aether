@@ -18,7 +18,7 @@ class RegisterApplication
 {
     public function __construct(private ClientRepository $clients) {}
 
-    /** @param array{app_type: string, name: string, homepage_url?: string|null, redirect_uris?: list<string>, post_logout_redirect_uris?: list<string>, scopes?: list<string>} $data */
+    /** @param array{app_type: string, name: string, homepage_url?: string|null, privacy_url?: string|null, redirect_uris?: list<string>, post_logout_redirect_uris?: list<string>, scopes?: list<string>} $data */
     public function handle(User $user, array $data): OAuthClient
     {
         Gate::authorize('create', OAuthClient::class);
@@ -26,7 +26,7 @@ class RegisterApplication
         return DB::transaction(function () use ($user, $data): OAuthClient {
             $user = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
             abort_unless($user->accountAvailable() && $user->hasVerifiedEmail() && $user->is_developer, 403);
-            // Counted under the lock on this person, so two forms sent at once cannot both take the last place.
+            // Counted under the lock, so two forms sent at once cannot both take the last place.
             if (($limit = ApplicationLimit::reachedBy($user)) !== null) {
                 throw ValidationException::withMessages(['name' => "You can have up to {$limit} apps. Delete one you no longer use first."]);
             }
@@ -40,6 +40,7 @@ class RegisterApplication
             // Ownership/grants/trust are assigned server-side, independent of form input.
             $client->forceFill([
                 'homepage_url' => $data['homepage_url'] ?? null,
+                'privacy_url' => $data['privacy_url'] ?? null,
                 'post_logout_redirect_uris' => ($data['post_logout_redirect_uris'] ?? []) ?: null,
                 'app_type' => $appType, 'status' => OAuthClientStatus::Testing,
                 'allowed_scopes' => $appType === OAuthAppType::Machine ? [] : ($data['scopes'] ?? []),

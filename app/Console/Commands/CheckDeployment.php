@@ -60,6 +60,11 @@ class CheckDeployment extends Command
                 && config('mail.mailers.'.config('mail.default').'.transport') === config('mail.default'),
             'MAIL_HOST is missing' => fn (): bool => config('mail.default') !== 'smtp' || filled(config('mail.mailers.smtp.host')),
             'BREVO_API_KEY is missing' => fn (): bool => config('mail.default') !== 'brevo' || filled(config('mail.mailers.brevo.key')),
+            // Without its own sender every email would go out from an example address, or not at all.
+            'MAIL_FROM_ADDRESS is missing or still an example' => fn (): bool => filled(config('mail.from.address'))
+                && ! in_array(config('mail.from.address'), ['hello@example.com', 'hello@aether.test'], true),
+            // The terms, the privacy policy and many emails send people to this address.
+            'AETHER_CONTACT_EMAIL is missing or not an email address' => fn (): bool => filter_var(config('app.contact_email'), FILTER_VALIDATE_EMAIL) !== false,
             'AETHER_PRIVATE_DISK must be private_s3' => fn (): bool => config('filesystems.private_disk') === 'private_s3',
             'The AWS_ storage settings are incomplete or not valid' => fn (): bool => PrivateStorage::name() !== '',
             'AETHER_STORAGE_PREFIX is missing' => fn (): bool => filled(config('filesystems.disks.private_s3.root')),

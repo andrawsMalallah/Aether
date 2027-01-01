@@ -1,8 +1,4 @@
-/*
- * Loaded as a blocking script in <head> so the page is painted in the right theme from the start.
- * Follows the system setting until the person picks a theme; the pick is remembered in this browser.
- * The top bar's button and the Preferences page both change it through here.
- */
+// Blocking script in <head> so the first paint has the right theme.
 (function () {
     const storageKey = 'aether-theme';
     const root = document.documentElement;

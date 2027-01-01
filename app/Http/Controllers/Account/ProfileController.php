@@ -53,10 +53,13 @@ class ProfileController extends Controller
     {
         /** @var User $user */
         $user = $request->user();
-        $action->handle($user, $request->validated('password'), $request->session()->getId());
+        $disconnectApps = $request->boolean('disconnect_apps');
+        $action->handle($user, $request->validated('password'), $request->session()->getId(), $disconnectApps);
         $request->session()->regenerate();
 
-        return to_route('account.profile')->with('status', 'Your password has been changed. Other sessions have been signed out.');
+        return to_route('account.profile')->with('status', $disconnectApps
+            ? 'Your password has been changed. Other sessions have been signed out and your apps disconnected.'
+            : 'Your password has been changed. Other sessions have been signed out.');
     }
 
     public function email(ChangeEmailRequest $request, RequestEmailChange $action): RedirectResponse

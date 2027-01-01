@@ -26,11 +26,7 @@ class DeleteOldRecords
         return $this->delete(DB::table('oauth_auth_codes')->where('expires_at', '<', $this->credentialLimit()));
     }
 
-    /**
-     * An expired refresh token is refused before anything looks at its record, so removing the record cannot
-     * hide a stolen token. The access token's record stays for as long as a refresh token points to it:
-     * that is how reuse of a refresh token is traced back to its sign-in.
-     */
+    /** Keeps an access token while a refresh token points to it: that is how a reused one is traced. */
     public function tokens(): int
     {
         return $this->delete(DB::table('oauth_refresh_tokens')->where('expires_at', '<', $this->credentialLimit()))
@@ -65,8 +61,7 @@ class DeleteOldRecords
         $total = 0;
         do {
             $deleted = DB::transaction(function () use ($expired, $key): int {
-                // Rows in use elsewhere are skipped, so the cleanup never makes a sign-in wait or deadlock.
-                // The next run takes them.
+                // Rows in use are skipped, so the cleanup never blocks a sign-in.
                 $keys = (clone $expired)->orderBy($key)->limit(self::BATCH)->lock('for update skip locked')->pluck($key);
 
                 return $keys->isEmpty() ? 0 : (clone $expired)->whereIn($key, $keys)->delete();

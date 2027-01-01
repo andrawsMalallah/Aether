@@ -1,7 +1,4 @@
-/*
- * The task a developer hands to an AI coding agent. It is pasted into another service, so it holds only
- * values that are safe to share: the client secret is never in it, the agent reads it from the environment.
- */
+// The task handed to an AI coding agent. It holds only values safe to share, never the client secret.
 import { asLine, browserRules, machineRules, mobileRules, webRules } from './integrationRules';
 
 const bullets = (lines) => lines.map((line) => `- ${line}`).join('\n');

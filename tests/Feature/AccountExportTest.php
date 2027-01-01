@@ -91,7 +91,7 @@ it('generates a private scoped JSON file with no credentials raw sessions or oth
     config(['session.driver' => 'database', 'session.connection' => null, 'session.lifetime' => 120]);
     $other = User::factory()->create(['email' => 'not-in-export@example.test']);
     $owned = oauthClientFixture($this->owner, true);
-    $owned->forceFill(['revoked' => true])->save();
+    $owned->forceFill(['revoked' => true, 'privacy_url' => 'https://owned.example/privacy'])->save();
     $foreignClient = oauthClientFixture($other);
     $foreignClient->forceFill(['name' => 'Foreign owned application'])->save();
     $morphImpostor = oauthClientFixture();
@@ -111,6 +111,7 @@ it('generates a private scoped JSON file with no credentials raw sessions or oth
         ->and($data['owned_applications'])->toHaveCount(1)
         ->and($data['owned_applications'][0]['id'])->toBe($owned->id)
         ->and($data['owned_applications'][0]['deleted'])->toBeTrue()
+        ->and($data['owned_applications'][0]['privacy_url'])->toBe('https://owned.example/privacy')
         ->and($data['connected_apps'])->toHaveCount(1)->and($data['connected_apps'][0]['revoked_at'])->not->toBeNull()
         ->and($data['active_sessions'])->toHaveCount(1)->and($data['active_sessions'][0]['device'])->toBe('Chrome on Windows')
         ->and($data['audit_history'])->toHaveCount(1)

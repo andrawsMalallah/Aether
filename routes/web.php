@@ -112,7 +112,7 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/email/verification-notification', [EmailVerificationNotificationController::class, 'store'])->middleware('throttle:verification')->name('verification.send');
 });
 
-// The addresses follow the sidebar. The route names keep their account. prefix, which the account checks match on.
+// Addresses follow the sidebar; the account. route names stay because account checks match on them.
 Route::middleware(['auth', 'verified'])->name('account.')->group(function (): void {
     Route::get('/overview', OverviewController::class)->name('overview');
     Route::get('/developer', [DeveloperController::class, 'show'])->name('developer');

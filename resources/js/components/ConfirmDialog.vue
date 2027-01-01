@@ -6,11 +6,7 @@ import BaseButton from './BaseButton.vue';
 import TextField from './TextField.vue';
 import { firstMessage } from '../utils/fieldError';
 
-/*
- * An action that asks first, in a dialog. With "phrase" that text must be typed: use it for actions
- * that are hard to undo or affect other people. The question prevents accidents only; the server
- * still checks the permission and the password.
- */
+// Asks before an action; "phrase" must be typed for risky ones. The server still checks everything.
 const props = defineProps({
     title: { type: String, required: true },
     button: { type: String, required: true },

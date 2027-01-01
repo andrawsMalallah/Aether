@@ -54,10 +54,7 @@ class HandleInertiaRequests extends Middleware
         return $request->inertia() && is_string($path) && preg_match('#^/(?![/\\\\])#', $path) === 1 ? $path : null;
     }
 
-    /**
-     * Refused forms and back() return to the session's previous page. Laravel records only full page
-     * loads there and Aether sends no Referer, so the browser names the page it is showing.
-     */
+    /** Aether sends no Referer, so the browser names the page that back() should return to. */
     private function rememberCurrentPage(Request $request): void
     {
         $path = self::currentPage($request);
@@ -67,10 +64,7 @@ class HandleInertiaRequests extends Middleware
         }
     }
 
-    /**
-     * Controllers and Fortify report results with the "status" session key. Inertia flash data
-     * reaches the page once and, unlike a prop, is never saved in the browser's history.
-     */
+    /** Flash data reaches the page once and, unlike a prop, is not saved in the browser history. */
     private function carryStatus(Request $request): bool
     {
         $status = $request->hasSession() ? $request->session()->get('status') : null;

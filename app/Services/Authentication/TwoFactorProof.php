@@ -5,10 +5,7 @@ namespace App\Services\Authentication;
 use App\Models\User;
 use Illuminate\Contracts\Session\Session;
 
-/**
- * Remembers that a two-factor code was given in this very session. A session that "Keep me signed in"
- * restored has no such proof, although two-factor authentication is on for the account.
- */
+/** A code was given in this very session; one restored by "Keep me signed in" has no such proof. */
 final class TwoFactorProof
 {
     public const SESSION_KEY = 'two_factor.passed_by';

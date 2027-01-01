@@ -4,7 +4,7 @@ namespace App\Support;
 
 use RuntimeException;
 
-/** Reads the example code shown in the guide for Browser apps, so the guide cannot differ from the tested files. */
+/** The example code of the Browser app guide, read from the tested files. */
 final class IntegrationExamples
 {
     /** @return array<string, string> file name => source code */

@@ -31,10 +31,7 @@ async function shrink(file) {
     }
 }
 
-/**
- * Makes the picture chosen in a form small enough to send. The server still checks every file.
- * Returns false, with the reason under the field, when the file is not a picture.
- */
+// Shrinks a chosen picture before sending. False, with a field error, if it is not a picture.
 export async function preparePicture(form, field) {
     form.clearErrors(field);
 

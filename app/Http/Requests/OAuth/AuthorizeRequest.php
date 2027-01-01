@@ -66,7 +66,7 @@ class AuthorizeRequest extends OAuthRequest
         ])));
     }
 
-    /** Null unless the address belongs to an app that works. Anything else would send people wherever a link says. */
+    /** Null unless the address belongs to a working app, or any link could send people anywhere. */
     private function registeredReturnAddress(): ?string
     {
         ['client_id' => $clientId, 'redirect_uri' => $address] = $this->validationData() + ['client_id' => null, 'redirect_uri' => null];

@@ -148,7 +148,7 @@ class GenerateAccountExport implements ShouldBeEncrypted, ShouldQueue
         return $owner;
     }
 
-    /** Matches deletion's user-before-export lock order. Never selects credential hashes or second-factor secrets. */
+    /** Locks user before export, like deletion. Never selects password or two-factor secrets. */
     private function lockOwner(AccountExport $export): ?User
     {
         return User::select(['id', 'name', 'email', 'email_verified_at', 'pending_email', 'pending_email_requested_at',

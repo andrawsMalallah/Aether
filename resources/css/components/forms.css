@@ -18,7 +18,7 @@
     transition: border-color 0.2s, box-shadow 0.2s;
 }
 
-/* The browser draws its own arrow against the edge and ignores the padding, so the field draws one instead. */
+/* The browser's own arrow ignores the padding, so the field draws one. */
 .field__select {
     position: relative;
 }
@@ -44,11 +44,7 @@
     padding: 0.38rem 0.75rem;
 }
 
-/*
- * The picture stands level with the label and the file input together: it starts where the label starts
- * and, at 4.8rem, ends where the input ends. An error under the input does not move it. Where the
- * label would have to wrap beside the picture, the field moves below it.
- */
+/* The picture lines up with the label and file input, and moves below when space runs out. */
 .image-upload {
     display: flex;
     flex-wrap: wrap;
@@ -83,6 +79,7 @@
 .profile-split__photo .avatar {
     width: 9rem;
     height: 9rem;
+    font-size: 2.5rem;
 }
 
 .avatar--initials {
@@ -91,7 +88,7 @@
     background: var(--solid);
     color: var(--on-solid);
     font-family: var(--font-display);
-    font-size: 2.5rem;
+    font-size: 1.5rem;
     font-weight: 700;
 }
 
@@ -129,10 +126,7 @@
         padding-inline-start: 2rem;
     }
 
-    /*
-     * The photo's side is as tall as the two fields, and the divider runs from the top of the first
-     * box to the bottom of the last: it starts one field label down.
-     */
+    /* The photo is as tall as both fields; its divider starts one label down. */
     .profile-split__photo::before {
         content: "";
         position: absolute;

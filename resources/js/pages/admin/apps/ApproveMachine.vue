@@ -17,7 +17,7 @@ import { applicationStatuses } from '../../../utils/applicationWords';
 const props = defineProps({
     application: { type: Object, required: true },
     resources: { type: Object, required: true },
-    // What the service could do before it was suspended or deleted: { scopes, resources: [{ id, name, selectable }] }.
+    // Earlier access: { scopes, resources: [{ id, name, selectable }] }.
     earlier: { type: Object, required: true },
     scopes: { type: Object, required: true },
 });
