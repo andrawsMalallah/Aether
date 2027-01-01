@@ -27,6 +27,6 @@ class VerifyChangedEmail extends QueuedEmail
             ->subject('Confirm your new Aether email address')
             ->line('Sign in with your current email address, then confirm this change.')
             ->action('Confirm email address', $url)
-            ->line('This link expires in 60 minutes. Your current address stays active until you confirm.');
+            ->line('This link expires in 60 minutes. Until then you sign in with your current address, and your account stays closed.');
     }
 }

@@ -27,7 +27,8 @@ class DeleteAccount extends Command
         $user = User::query()->where('email', $email)->whereNull('anonymized_at')->first();
         $refusal = match (true) {
             $user === null => 'No account uses this address.',
-            $user->is_admin => 'This account is an administrator. Remove that role first.',
+            // So one person with access to the server cannot remove an administrator on their own.
+            $user->is_admin && $user->suspended_at === null => 'This account is an administrator. Another administrator has to suspend it first in Administration → Users.',
             OAuthClient::where('owner_type', $user->getMorphClass())->where('owner_id', $user->id)->where('revoked', false)->exists() => 'This person still has apps. Delete them first in Administration → Applications.',
             default => null,
         };
@@ -54,9 +55,11 @@ class DeleteAccount extends Command
             $eraser->erase($locked->id);
             AuditLog::create(['target_user_id' => $locked->id, 'event' => OAuthAuditEvent::AccountDeletionRequested, 'details' => ['by' => 'server command']]);
             // Sent to the address itself: the account no longer has it when the queue sends the email.
-            Notification::route('mail', $email)->notify(new AccountSecurityChanged(AccountChange::AccountDeleted, FriendlyDate::inUtc(now())));
+            if ($locked->hasVerifiedEmail()) {
+                Notification::route('mail', $email)->notify(new AccountSecurityChanged(AccountChange::AccountDeleted, FriendlyDate::inUtc(now())));
+            }
         });
-        $this->info('The account is erased, and an email tells its former address.');
+        $this->info('The account is erased.'.($user->hasVerifiedEmail() ? ' An email tells its former address.' : ''));
 
         return self::SUCCESS;
     }

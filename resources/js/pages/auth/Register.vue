@@ -3,6 +3,7 @@ import { Link, useForm } from '@inertiajs/vue3';
 import AuthLayout from '../../layouts/AuthLayout.vue';
 import BaseButton from '../../components/BaseButton.vue';
 import CheckboxField from '../../components/CheckboxField.vue';
+import PasswordField from '../../components/PasswordField.vue';
 import TextField from '../../components/TextField.vue';
 import { firstMessage } from '../../utils/fieldError';
 import { route } from '../../routes';
@@ -28,8 +29,8 @@ function createAccount() {
         <form @submit.prevent="createAccount">
             <TextField v-model="form.name" name="name" label="Name" autocomplete="name" required autofocus maxlength="255" :error="form.errors.name" />
             <TextField v-model="form.email" name="email" label="Email address" type="email" autocomplete="email" required maxlength="255" :error="form.errors.email" />
-            <TextField v-model="form.password" name="password" label="Password" type="password" autocomplete="new-password" required minlength="8" :error="form.errors.password" />
-            <TextField v-model="form.password_confirmation" name="password_confirmation" label="Confirm password" type="password" autocomplete="new-password" required :error="form.errors.password_confirmation" />
+            <PasswordField v-model="form.password" name="password" label="Password" autocomplete="new-password" required minlength="8" :error="form.errors.password" />
+            <PasswordField v-model="form.password_confirmation" name="password_confirmation" label="Confirm password" autocomplete="new-password" required :error="form.errors.password_confirmation" />
             <div>
                 <CheckboxField v-model="form.terms" name="terms" required :aria-invalid="form.errors.terms ? 'true' : 'false'" :aria-describedby="form.errors.terms ? 'terms-error' : undefined">I agree to the <Link :href="route('terms')">terms of service</Link> and <Link :href="route('privacy')">privacy policy</Link>.</CheckboxField>
                 <p v-if="form.errors.terms" id="terms-error" class="field__error" role="alert">{{ firstMessage(form.errors.terms) }}</p>

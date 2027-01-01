@@ -39,6 +39,34 @@
     pointer-events: none;
 }
 
+/* A button that belongs to the field sits inside it, and the text stops before it. */
+.field__control {
+    position: relative;
+}
+
+.field__control .icon-button {
+    position: absolute;
+    top: 50%;
+    right: 0.35rem;
+    color: var(--ink-soft);
+    transform: translateY(-50%);
+}
+
+.field__control .icon-button .icon {
+    width: 1.25rem;
+    height: 1.25rem;
+    stroke-width: 1.4;
+}
+
+.field .password-input {
+    padding-right: 3.1rem;
+}
+
+/* Edge draws an eye of its own, which would be a second one. */
+.password-input::-ms-reveal {
+    display: none;
+}
+
 /* Less padding, because the button inside is taller than text: the field stays as tall as the others. */
 .field input[type="file"] {
     padding: 0.38rem 0.75rem;

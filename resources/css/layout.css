@@ -701,8 +701,8 @@
     margin-top: 1rem;
 }
 
-/* Allow and Deny are separate forms but one choice. The button's own space is enough between them. */
-.auth-card .consent-deny {
+/* Buttons below each other are often separate forms. The space of the card is enough between them. */
+.auth-card > :is(form, .button, .two-factor-setup) + form > .button:first-child {
     margin-top: 0;
 }
 

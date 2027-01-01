@@ -27,7 +27,7 @@ class SerializeAccountIdentityChanges
             }
             $query->whereKey($identifier);
         } elseif ($request->routeIs('account.profile.update', 'account.password.update', 'account.email.update', 'account.email.verify',
-            'account.two-factor.*', 'account.developer.enable') && $request->user() instanceof User) {
+            'account.two-factor.*', 'account.developer.enable', 'setup.account.store', 'verification.send', 'verification.address.*') && $request->user() instanceof User) {
             $query->whereKey($request->user()->getAuthIdentifier());
         } else {
             return $next($request);

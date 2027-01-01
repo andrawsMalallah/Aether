@@ -139,9 +139,9 @@ it('keeps a session that is used again just before it would be removed', functio
     expect($renewed)->toBeTrue()->and(DB::table('sessions')->count())->toBe(1);
 });
 
-it('removes accounts that never verified their email after 30 days, and frees the address', function (): void {
-    $old = unverifiedAccount(31);
-    $recent = unverifiedAccount(29);
+it('removes accounts that never verified their email after 90 days, and frees the address', function (): void {
+    $old = unverifiedAccount(91);
+    $recent = unverifiedAccount(89);
     $verified = User::factory()->create(['created_at' => now()->subDays(400)]);
     DB::table('sessions')->insert(['id' => 'old-account', 'user_id' => $old->id, 'payload' => 'x', 'last_activity' => now()->timestamp]);
     DB::table('password_reset_tokens')->insert(['email' => $old->email, 'token' => 'x', 'created_at' => now()]);
@@ -154,7 +154,7 @@ it('removes accounts that never verified their email after 30 days, and frees th
 });
 
 it('never removes an unverified account that something else depends on', function (string $reason): void {
-    $account = unverifiedAccount(31);
+    $account = unverifiedAccount(91);
     match ($reason) {
         'administrator' => $account->forceFill(['is_admin' => true])->save(),
         'owns an app' => oauthClientFixture($account),

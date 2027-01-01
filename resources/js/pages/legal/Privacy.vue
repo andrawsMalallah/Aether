@@ -53,7 +53,7 @@ import { route } from '../../routes';
 
         <PagePanel title="How long Aether keeps it">
             <FactList>
-                <FactItem label="Your account">Until you delete it. An account whose email address is never confirmed is removed after 30 days.</FactItem>
+                <FactItem label="Your account">Until you delete it. An account whose email address is never confirmed is removed after 90 days.</FactItem>
                 <FactItem label="Sign-ins on your devices">Two hours without use, or up to 30 days if you chose “Keep me signed in”.</FactItem>
                 <FactItem label="Records of sign-ins to apps">30 days after they expire.</FactItem>
                 <FactItem label="Account history">One year.</FactItem>

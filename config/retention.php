@@ -8,5 +8,5 @@ return [
     'credential_days' => 30,
     'failed_job_days' => 30,
     // Counted from registration. The address can be used again afterwards.
-    'unverified_account_days' => 30,
+    'unverified_account_days' => 90,
 ];

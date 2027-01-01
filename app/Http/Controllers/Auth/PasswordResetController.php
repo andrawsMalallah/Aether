@@ -6,6 +6,7 @@ use App\Actions\Auth\ResetUserPassword;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\ForgotPasswordRequest;
 use App\Http\Requests\Auth\ResetPasswordRequest;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Password;
@@ -17,6 +18,8 @@ class PasswordResetController extends Controller
     {
         Password::broker()->sendResetLink([
             ...$request->validated(),
+            // Laravel drops every key that contains "password", so this one cannot be named after the column.
+            'finished' => User::mayResetPassword(...),
             // A suspended person is not found, so they get the same answer as an unknown address.
             'suspended_at' => fn (Builder $query): Builder => $query->whereNull('suspended_at'),
             // Once the time to cancel a deletion is over, a new password would be of no use.

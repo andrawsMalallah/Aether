@@ -9,7 +9,7 @@ import BaseButton from '../../components/BaseButton.vue';
 import FileField from '../../components/FileField.vue';
 import ImagePreview from '../../components/ImagePreview.vue';
 import PagePanel from '../../components/PagePanel.vue';
-import TextField from '../../components/TextField.vue';
+import PasswordField from '../../components/PasswordField.vue';
 import { preparePicture } from '../../utils/preparePicture';
 import { route } from '../../routes';
 
@@ -62,7 +62,7 @@ async function save() {
             <AlertBox v-if="application.verified" tone="warning" class="breakable">This app is verified. If you change its name, logo, privacy policy link or a return address, it has to be checked again. Until then, people see its web address instead of its name and logo.</AlertBox>
             <AlertBox v-if="application.first_party" tone="warning">This is a first-party app: people sign in without being asked. If you change a return address or add a permission, it loses its first-party mark until an administrator gives it back.</AlertBox>
             <PagePanel v-if="needsPassword" id="confirm-addresses" title="Confirm the new return addresses">
-                <TextField v-model="form.current_password" name="current_password" label="Your Aether password" type="password" autocomplete="current-password" required help="Return addresses decide where people's sign-ins go." :error="form.errors.current_password" />
+                <PasswordField v-model="form.current_password" name="current_password" label="Your Aether password" autocomplete="current-password" required help="Return addresses decide where people's sign-ins go." :error="form.errors.current_password" />
             </PagePanel>
             <BaseButton :processing="form.processing">Save settings</BaseButton>
         </form>

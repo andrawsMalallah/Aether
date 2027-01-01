@@ -17,6 +17,7 @@ use App\Http\Controllers\Admin\UserAccessController;
 use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Auth\ConfirmPasswordController;
 use App\Http\Controllers\Auth\ConfirmTwoFactorController;
+use App\Http\Controllers\Auth\EmailVerificationController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\RegistrationController;
 use App\Http\Controllers\Auth\VerifyEmailController;
@@ -26,15 +27,16 @@ use App\Http\Controllers\Developer\ApplicationDeletionController;
 use App\Http\Controllers\Developer\ApplicationPublicationController;
 use App\Http\Controllers\Developer\DeveloperController;
 use App\Http\Controllers\PublicPageController;
+use App\Http\Controllers\Setup\AccountSetupController;
+use App\Http\Controllers\Setup\TwoFactorSetupController;
 use App\Http\Middleware\RequireAdministrator;
+use App\Http\Middleware\RequireTwoFactorProof;
 use App\Http\Middleware\RequireValidTwoFactorChallenge;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use Inertia\Response;
 use Laravel\Fortify\Http\Controllers\AuthenticatedSessionController;
-use Laravel\Fortify\Http\Controllers\EmailVerificationNotificationController;
-use Laravel\Fortify\Http\Controllers\EmailVerificationPromptController;
 use Laravel\Fortify\Http\Controllers\TwoFactorAuthenticatedSessionController;
 
 // Reject malformed identifiers before PostgreSQL UUID route-model lookups.
@@ -45,6 +47,9 @@ Route::middleware(['auth', 'verified', RequireAdministrator::class])->prefix('ad
 
     Route::prefix('users')->name('users.')->group(function (): void {
         Route::get('/', [AdminUserController::class, 'index'])->name('index');
+        // Asked for the password before the form, so that a filled-in form is not lost.
+        Route::get('/create', [AdminUserController::class, 'create'])->middleware('password.confirm')->name('create');
+        Route::post('/', [AdminUserController::class, 'store'])->middleware(['password.confirm', 'throttle:account-changes'])->name('store');
         Route::get('/{user}', [AdminUserController::class, 'show'])->whereNumber('user')->name('show');
         Route::get('/{user}/avatar', [AdminUserController::class, 'avatar'])->whereNumber('user')->name('avatar');
         Route::middleware(['password.confirm', 'throttle:account-changes'])->whereNumber('user')->group(function (): void {
@@ -52,8 +57,7 @@ Route::middleware(['auth', 'verified', RequireAdministrator::class])->prefix('ad
             Route::post('/{user}/restore', [UserAccessController::class, 'restore'])->name('restore');
             Route::post('/{user}/sign-out', [UserAccessController::class, 'signOut'])->name('sign-out');
             Route::post('/{user}/require-password-reset', [UserAccessController::class, 'requirePasswordReset'])->name('require-password-reset');
-            Route::post('/{user}/add-administrator', [UserAccessController::class, 'addAdministrator'])->name('add-administrator');
-            Route::post('/{user}/remove-administrator', [UserAccessController::class, 'removeAdministrator'])->name('remove-administrator');
+            Route::delete('/{user}', [AdminUserController::class, 'destroy'])->name('destroy');
         });
     });
 
@@ -107,9 +111,22 @@ Route::middleware('guest')->group(function (): void {
 
 Route::middleware('auth')->group(function (): void {
     Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
-    Route::get('/email/verify', EmailVerificationPromptController::class)->name('verification.notice');
-    Route::get('/email/verify/{id}/{hash}', VerifyEmailController::class)->middleware(['signed', 'throttle:verification'])->name('verification.verify');
-    Route::post('/email/verification-notification', [EmailVerificationNotificationController::class, 'store'])->middleware('throttle:verification')->name('verification.send');
+    Route::get('/email/verify', [EmailVerificationController::class, 'show'])->name('verification.notice');
+    Route::get('/email/verify/{id}/{hash}', VerifyEmailController::class)->middleware(['signed', 'throttle:verification-link'])->name('verification.verify');
+    Route::middleware('throttle:verification')->group(function (): void {
+        Route::post('/email/verification-notification', [EmailVerificationController::class, 'send'])->name('verification.send');
+        Route::put('/email/verify/address', [EmailVerificationController::class, 'update'])->name('verification.address.update');
+    });
+    Route::delete('/email/verify/address', [EmailVerificationController::class, 'cancel'])->middleware('throttle:account-changes')->name('verification.address.cancel');
+    // Not behind "verified": the new address may be the first one of this account that works.
+    Route::get('/settings/email/verify/{user}/{hash}', [ProfileController::class, 'verifyEmail'])->middleware(['signed', 'throttle:account-changes'])->name('account.email.verify');
+});
+
+// What an account has to finish first, see RequireFinishedSetup.
+Route::middleware('auth')->prefix('setup')->name('setup.')->group(function (): void {
+    Route::get('/account', [AccountSetupController::class, 'show'])->name('account');
+    Route::post('/account', [AccountSetupController::class, 'store'])->middleware('throttle:account-changes')->name('account.store');
+    Route::get('/two-factor', [TwoFactorSetupController::class, 'show'])->middleware(['verified', 'password.confirm'])->name('two-factor');
 });
 
 // Addresses follow the sidebar; the account. route names stay because account checks match on them.
@@ -137,9 +154,15 @@ Route::middleware(['auth', 'verified'])->name('account.')->group(function (): vo
             Route::post('/sessions/revoke-others', [SessionController::class, 'revokeOthers'])->middleware('throttle:account-changes')->name('sessions.revoke-others');
             Route::post('/2fa', [TwoFactorController::class, 'enable'])->middleware('throttle:account-changes')->name('two-factor.enable');
             Route::post('/2fa/confirm', [TwoFactorController::class, 'confirm'])->middleware('throttle:two-factor-settings')->name('two-factor.confirm');
-            Route::post('/2fa/recovery-codes', [TwoFactorController::class, 'regenerate'])->middleware('throttle:account-changes')->name('two-factor.regenerate');
-            Route::post('/2fa/reveal', [TwoFactorController::class, 'reveal'])->middleware('throttle:one-time-secrets')->block(10, 5)->name('two-factor.reveal');
+            Route::post('/2fa/recovery-codes', [TwoFactorController::class, 'regenerate'])->middleware([RequireTwoFactorProof::class, 'throttle:account-changes'])->name('two-factor.regenerate');
+            Route::post('/2fa/reveal', [TwoFactorController::class, 'reveal'])->middleware([RequireTwoFactorProof::class, 'throttle:one-time-secrets'])->block(10, 5)->name('two-factor.reveal');
             Route::delete('/2fa', [TwoFactorController::class, 'disable'])->middleware('throttle:account-changes')->name('two-factor.disable');
+            // Only for administrators, who cannot turn it off.
+            Route::middleware(RequireTwoFactorProof::class)->group(function (): void {
+                Route::post('/2fa/replace', [TwoFactorController::class, 'startReplacement'])->middleware('throttle:account-changes')->name('two-factor.replace');
+                Route::post('/2fa/replace/confirm', [TwoFactorController::class, 'confirmReplacement'])->middleware('throttle:two-factor-settings')->name('two-factor.replace.confirm');
+                Route::delete('/2fa/replace', [TwoFactorController::class, 'cancelReplacement'])->middleware('throttle:account-changes')->name('two-factor.replace.cancel');
+            });
         });
     });
 
@@ -152,7 +175,6 @@ Route::middleware(['auth', 'verified'])->name('account.')->group(function (): vo
         Route::put('/profile', [ProfileController::class, 'update'])->middleware('throttle:account-changes')->name('profile.update');
         Route::put('/password', [ProfileController::class, 'password'])->middleware('throttle:account-changes')->name('password.update');
         Route::put('/email', [ProfileController::class, 'email'])->middleware('throttle:account-changes')->name('email.update');
-        Route::get('/email/verify/{user}/{hash}', [ProfileController::class, 'verifyEmail'])->middleware(['signed', 'throttle:account-changes'])->name('email.verify');
     });
 });
 

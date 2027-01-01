@@ -14,7 +14,8 @@ beforeEach(function (): void {
 it('bootstraps only an explicit admin and skips it without resetting credentials', function (): void {
     $this->seed(AdminSeeder::class);
     $admin = User::sole();
-    expect($admin->is_admin)->toBeTrue()->and($admin->hasVerifiedEmail())->toBeTrue()
+    expect($admin->is_admin)->toBeTrue()->and($admin->hasVerifiedEmail())->toBeFalse()
+        ->and($admin->must_change_password)->toBeTrue()->and($admin->must_change_email)->toBeTrue()
         ->and($admin->hasEnabledTwoFactorAuthentication())->toBeFalse()
         ->and(Hash::check('Test-only-Admin-583!', $admin->password))->toBeTrue()
         ->and($admin->isFillable('is_admin'))->toBeFalse();
@@ -57,8 +58,12 @@ it('creates the admin from ordinary database seeding, once', function (): void {
     expect(User::sole()->is_admin)->toBeTrue()->and(User::sole()->email)->toBe('admin@example.test');
 });
 
-it('does not create additional admins', function (): void {
-    User::factory()->create(['is_admin' => true]);
-    expect(fn () => $this->seed(AdminSeeder::class))->toThrow(RuntimeException::class);
-    expect(User::count())->toBe(1);
+it('changes nothing once there is any administrator, even without the ADMIN_ settings', function (): void {
+    $this->seed(AdminSeeder::class);
+    // The first administrator has moved to an address of their own, and the settings were removed.
+    User::sole()->forceFill(['email' => 'owner@example.test'])->save();
+    $this->seed(AdminSeeder::class);
+    config(['admin' => ['name' => null, 'email' => null, 'password' => null]]);
+    $this->seed(AdminSeeder::class);
+    expect(User::sole()->email)->toBe('owner@example.test');
 });

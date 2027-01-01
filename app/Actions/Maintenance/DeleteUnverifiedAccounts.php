@@ -22,10 +22,8 @@ class DeleteUnverifiedAccounts
                 if ($accounts->isEmpty()) {
                     return 0;
                 }
-                DB::table('sessions')->whereIn('user_id', $accounts->keys())->delete();
-                DB::table('password_reset_tokens')->whereIn('email', $accounts->values())->delete();
 
-                return User::whereKey($accounts->keys())->delete();
+                return $this->delete($accounts->all());
             });
             $total += $deleted;
         } while ($deleted > 0);
@@ -33,8 +31,27 @@ class DeleteUnverifiedAccounts
         return $total;
     }
 
+    /**
+     * The caller has locked these accounts.
+     *
+     * @param  array<int, string>  $addresses  by the ID of their account
+     */
+    public function delete(array $addresses): int
+    {
+        DB::table('sessions')->whereIn('user_id', array_keys($addresses))->delete();
+        DB::table('password_reset_tokens')->whereIn('email', array_values($addresses))->delete();
+
+        return User::whereKey(array_keys($addresses))->delete();
+    }
+
     /** @return Builder<User> */
     private function abandoned(): Builder
+    {
+        return $this->unused()->where('is_admin', false)->where('created_at', '<', now()->subDays(config('retention.unverified_account_days')));
+    }
+
+    /** @return Builder<User> */
+    public function unused(): Builder
     {
         $user = new User;
 
@@ -43,7 +60,6 @@ class DeleteUnverifiedAccounts
         return User::query()->whereNull('email_verified_at')->whereNull('deletion_requested_at')->whereNull('anonymized_at')
             // Deleting a suspended account would let the same address register again.
             ->whereNull('suspended_at')
-            ->where('is_admin', false)->where('created_at', '<', now()->subDays(config('retention.unverified_account_days')))
             ->whereNotExists(fn (QueryBuilder $clients): QueryBuilder => $clients->from('oauth_clients')
                 ->where('owner_type', $user->getMorphClass())->whereColumn('oauth_clients.owner_id', 'users.id'))
             ->whereNotExists(fn (QueryBuilder $consents): QueryBuilder => $consents->from('consents')->whereColumn('consents.user_id', 'users.id'))

@@ -12,17 +12,17 @@ import { route } from '../routes';
 
 const props = defineProps({
     user: { type: Object, required: true },
-    // The first few apps and how many there are: { items, total }.
-    connectedApps: { type: Object, required: true },
+    // The first few apps and how many there are: { items, total }. Administrators have none.
+    connectedApps: { type: Object, default: null },
 });
 
 const greetingName = computed(() => firstName(props.user.name));
 </script>
 
 <template>
-    <AppLayout title="Overview" :heading="`Good to see you, ${greetingName}.`" description="Everything that can use your account, in one place.">
+    <AppLayout title="Overview" :heading="`Good to see you, ${greetingName}.`" :description="connectedApps ? 'Everything that can use your account, in one place.' : 'This account manages Aether. It has no apps of its own.'">
         <div class="grid grid--halves grid--even">
-            <PagePanel class="grid__full" title="Connected apps">
+            <PagePanel v-if="connectedApps" class="grid__full" title="Connected apps">
                 <template v-if="connectedApps.total === 0">
                     <p class="muted">No connected apps yet. Apps you allow when signing in appear here.</p>
                     <BaseButton variant="secondary" :href="route('account.connected-apps.index')">Open connected apps</BaseButton>
@@ -44,16 +44,16 @@ const greetingName = computed(() => firstName(props.user.name));
                 </div>
                 <BaseButton variant="secondary" :href="route('account.profile')">Edit profile</BaseButton>
             </PagePanel>
+            <PagePanel title="Sessions" description="See where you are signed in, and sign out devices you do not recognise.">
+                <BaseButton variant="secondary" :href="route('account.sessions.index')">View sessions</BaseButton>
+            </PagePanel>
             <PagePanel id="two-factor" title="Two-factor authentication">
                 <template #aside><StatusBadge :status="user.two_factor_enabled ? 'On' : 'Off'" /></template>
                 <p class="muted">{{ user.two_factor_enabled ? 'Asked for at every sign-in.' : 'Add a second step so a password alone cannot open your account.' }}</p>
                 <BaseButton :variant="user.two_factor_enabled ? 'secondary' : 'primary'" :href="route('account.security')">{{ user.two_factor_enabled ? 'Manage' : 'Turn on' }}</BaseButton>
             </PagePanel>
-            <PagePanel title="Sessions" description="See where you are signed in, and sign out devices you do not recognise.">
-                <BaseButton variant="secondary" :href="route('account.sessions.index')">View sessions</BaseButton>
-            </PagePanel>
-            <PagePanel title="Your data" description="Download a private copy, or delete your account.">
-                <BaseButton variant="secondary" :href="route('account.export.index')">Export or delete</BaseButton>
+            <PagePanel title="Your data" :description="connectedApps ? 'Download a private copy, or delete your account.' : 'Download a private copy.'">
+                <BaseButton variant="secondary" :href="route('account.export.index')">{{ connectedApps ? 'Export or delete' : 'Export' }}</BaseButton>
             </PagePanel>
         </div>
     </AppLayout>

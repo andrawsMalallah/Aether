@@ -50,6 +50,15 @@
     }
 }
 
+/* The card of the sign-in family is too narrow for two columns. */
+.auth-card .two-factor-setup {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.auth-card .setup-key__value {
+    justify-content: center;
+}
+
 /* On a phone the QR code has a row of its own; beside the form its column is exactly as wide. */
 .two-factor-setup .qr {
     justify-self: center;
@@ -94,7 +103,8 @@
     list-style: none;
 }
 
-.stack .recovery-codes {
+.stack .recovery-codes,
+.auth-card .recovery-codes {
     padding-left: 0;
 }
 

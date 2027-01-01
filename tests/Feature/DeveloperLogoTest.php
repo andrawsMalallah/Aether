@@ -78,5 +78,5 @@ it('serves suspended and revoked logos only to permitted management users', func
     $this->actingAs($admin)->get($url)->assertOk();
     assertPageHas($this->get(route('admin.apps.show', $client))->assertOk(), $url);
     $admin->forceFill(['two_factor_confirmed_at' => null])->save();
-    $this->get($url)->assertForbidden();
+    $this->get($url)->assertRedirect(route('setup.two-factor'));
 });

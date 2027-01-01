@@ -47,13 +47,13 @@ it('protects verified account pages without changing private caching', function 
 it('protects authorized developer and confirmed two-factor administrator pages', function (): void {
     $user = User::factory()->create();
     $user->forceFill([
-        'is_developer' => true, 'is_admin' => true,
+        'is_admin' => true,
         'two_factor_secret' => encrypt('JBSWY3DPEHPK3PXP'),
         'two_factor_confirmed_at' => now(),
     ])->save();
-    $this->actingAs($user);
+    $developer = User::factory()->create(['is_developer' => true]);
     foreach (['/developer/apps', '/admin/apps', '/admin/users', '/admin/audit'] as $path) {
-        $response = $this->get($path)->assertOk();
+        $response = $this->actingAs($path === '/developer/apps' ? $developer : $user)->get($path)->assertOk();
         assertBrowserProtection($response);
         $response->assertHeader('Cache-Control', 'no-store, private');
     }

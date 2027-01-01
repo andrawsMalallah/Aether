@@ -21,11 +21,7 @@ class ChangePassword
     public function handle(User $user, string $password, string $sessionId, bool $disconnectApps): void
     {
         DB::transaction(function () use ($user, $password, $sessionId, $disconnectApps): void {
-            $user->forceFill([
-                'password' => Hash::make($password),
-                'pending_email' => null,
-                'pending_email_requested_at' => null,
-            ])->save();
+            $user->forceFill(['password' => Hash::make($password)])->save();
             $this->signOut->handle($user, $sessionId);
             DB::table('password_reset_tokens')->where('email', $user->email)->delete();
             // In case someone who knew the old password connected an app with it.

@@ -2,13 +2,14 @@
 
 namespace App\Notifications;
 
+use App\Enums\AdministratorChange;
 use Illuminate\Notifications\Messages\MailMessage;
 
-/** Tells the other administrators, so that a stolen administrator session cannot add one unnoticed. */
+/** Tells every administrator what one of them did to an administrator. */
 class AdministratorsChanged extends QueuedEmail
 {
     public function __construct(
-        public readonly bool $added,
+        public readonly AdministratorChange $change,
         public readonly string $name,
         public readonly string $changedBy,
         public readonly string $changedAt,
@@ -19,11 +20,11 @@ class AdministratorsChanged extends QueuedEmail
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)
-            ->subject($this->added ? 'Aether has a new administrator' : 'An Aether administrator was removed')
-            ->line($this->added ? 'Someone can now open the administration of Aether.' : 'Someone can no longer open the administration of Aether.')
-            ->line($this->chosenNames(['Person' => $this->name, 'Changed by' => $this->changedBy]))
+            ->subject($this->change->subject())
+            ->line($this->change->description())
+            ->line($this->chosenNames(['Administrator' => $this->name, 'Changed by' => $this->changedBy]))
             ->line('Time: '.$this->changedAt)
             ->action('See all administrators', route('admin.users.index', ['role' => 'admin']))
-            ->line('If you did not expect this, ask the administrator who made the change.');
+            ->line('If you did not expect this, ask the administrator who made the change. If it says that you made it and you did not, change your password at once.');
     }
 }

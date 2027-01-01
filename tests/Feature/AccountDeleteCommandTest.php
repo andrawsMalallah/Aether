@@ -65,9 +65,19 @@ it('refuses an administrator', function (): void {
     $administrator = administratorFixture();
 
     $this->artisan('account:delete', ['email' => $administrator->email])
-        ->expectsOutput('This account is an administrator. Remove that role first.')->assertFailed();
+        ->expectsOutput('This account is an administrator. Another administrator has to suspend it first in Administration → Users.')->assertFailed();
 
     expect($administrator->fresh()->anonymized_at)->toBeNull();
+});
+
+it('erases an administrator once another one has suspended them', function (): void {
+    $administrator = administratorFixture();
+    $administrator->forceFill(['suspended_at' => now()])->save();
+
+    $this->artisan('account:delete', ['email' => $administrator->email])
+        ->expectsConfirmation(deletionQuestion($administrator), 'yes')->assertSuccessful();
+
+    expect($administrator->fresh()->anonymized_at)->not->toBeNull()->and($administrator->fresh()->is_admin)->toBeFalse();
 });
 
 it('refuses a person who still has an app', function (): void {

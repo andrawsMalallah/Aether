@@ -25,6 +25,12 @@ final class ErrorPage
         return self::render($request, 'oauth/Error', [], $status, $headers);
     }
 
+    /** @param array<string, mixed> $headers */
+    public static function forAdministratorInApp(Request $request, array $headers = []): Response
+    {
+        return self::render($request, 'oauth/AdministratorAccount', [], 403, $headers);
+    }
+
     /**
      * @param  array<string, mixed>  $props
      * @param  array<string, mixed>  $headers

@@ -190,9 +190,10 @@ class OAuthClient extends Client
         return in_array($scope, $this->allowed_scopes ?? [], true);
     }
 
+    /** An administrator signs in to no app: whoever takes over an app gets no way towards administration. */
     public function acceptsUser(User $user): bool
     {
-        return ! $this->revoked && ! $this->ownerSuspended() && $user->accountAvailable() && $user->hasVerifiedEmail() && match ($this->status) {
+        return ! $this->revoked && ! $this->ownerSuspended() && $user->accountAvailable() && $user->hasVerifiedEmail() && ! $user->is_admin && match ($this->status) {
             OAuthClientStatus::Live => true,
             OAuthClientStatus::Testing => $this->owner_type === $user->getMorphClass()
                 && (string) $this->owner_id === (string) $user->getKey(),

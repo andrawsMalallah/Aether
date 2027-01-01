@@ -69,6 +69,10 @@ class AuthorizationController extends PassportAuthorizationController
             $this->promptForLogin(request());
         }
 
+        if ($silent && $user->nextSetupStep() !== null) {
+            throw $this->interactionRequired($authRequest);
+        }
+
         $allowed = Gate::forUser($user)->inspect('authorize', $this->clients->find($authRequest->getClient()->getIdentifier()));
         if ($allowed->denied() && $silent) {
             // The app asked without showing anything, so nobody would see Aether's own page.
@@ -82,6 +86,13 @@ class AuthorizationController extends PassportAuthorizationController
         }
 
         return parent::parseScopes($authRequest);
+    }
+
+    /** The person has to finish something in Aether first, and a silent request cannot show them that. */
+    private function interactionRequired(AuthorizationRequestInterface $authRequest): OAuthServerException
+    {
+        return new OAuthServerException(new LeagueException('The person has to finish something in their account first.', 9, 'interaction_required', 401, null,
+            ReturnAddress::with((string) $authRequest->getRedirectUri(), ['state' => $authRequest->getState()])));
     }
 
     private function mustSignInAgain(AuthorizationRequestInterface $authRequest, User $user): bool

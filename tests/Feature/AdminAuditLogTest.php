@@ -36,8 +36,8 @@ it('requires verified administrator and confirmed two factor and exposes no audi
     $this->admin->forceFill(['email_verified_at' => null])->save();
     $this->actingAs($this->admin)->get('/admin/audit')->assertRedirect('/email/verify');
     $this->admin->forceFill(['email_verified_at' => now(), 'two_factor_confirmed_at' => null])->save();
-    $this->actingAs($this->admin)->get('/admin/audit')->assertRedirect(route('account.security'));
-    $this->get('/admin/audit', inertiaHeaders())->assertRedirect(route('account.security'));
+    $this->actingAs($this->admin)->get('/admin/audit')->assertRedirect(route('setup.two-factor'));
+    $this->get('/admin/audit', inertiaHeaders())->assertRedirect(route('setup.two-factor'));
     $this->admin->forceFill(['two_factor_confirmed_at' => now()])->save();
     $this->actingAs($this->admin)->get('/admin/audit')->assertOk()->assertHeader('Cache-Control', 'no-store, private');
     $this->post('/admin/audit')->assertStatus(405);

@@ -273,9 +273,11 @@ describe('administration', function (): void {
         $this->post('/two-factor-challenge', ['code' => currentCode($this->admin)])->assertRedirect();
         $this->get('/admin/users')->assertOk();
 
-        $this->withSession(['auth.password_confirmed_at' => now()->timestamp])->delete('/security/2fa');
-        $this->get('/admin/users')->assertRedirect('/security/2fa');
-        $this->withSession([TwoFactorProof::SESSION_KEY => null])->post('/security/2fa');
+        // As after the server command for a lost phone.
+        $this->admin->fresh()->forceFill(['two_factor_secret' => null, 'two_factor_confirmed_at' => null])->save();
+        auth()->user()->refresh();
+        $this->get('/admin/users')->assertRedirect('/setup/two-factor');
+        $this->withSession(['auth.password_confirmed_at' => now()->timestamp, TwoFactorProof::SESSION_KEY => null])->post('/security/2fa');
         $this->post('/security/2fa/confirm', ['code' => currentCode($this->admin)]);
         $this->get('/admin/users')->assertOk();
     });

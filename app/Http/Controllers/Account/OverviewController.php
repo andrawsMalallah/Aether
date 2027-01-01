@@ -21,12 +21,12 @@ class OverviewController extends Controller
         $user = $request->user();
         Gate::authorize('view', $user);
 
-        $applications = $listConnectedApps->handle($user);
-        $applications->through(fn (Consent $consent): array => (new ConnectedAppResource($consent))->resolve($request));
+        $applications = $user->is_admin ? null : $listConnectedApps->handle($user);
+        $applications?->through(fn (Consent $consent): array => (new ConnectedAppResource($consent))->resolve($request));
 
         return Inertia::render('Overview', [
             'user' => (new AccountUserResource($user))->resolve($request),
-            'connectedApps' => [
+            'connectedApps' => $applications === null ? null : [
                 'items' => array_slice($applications->items(), 0, 5),
                 'total' => $applications->total(),
             ],

@@ -13,6 +13,7 @@ use App\Http\Requests\Account\ChangePasswordRequest;
 use App\Http\Requests\Account\RemoveAvatarRequest;
 use App\Http\Requests\Account\UpdateProfileRequest;
 use App\Http\Resources\AccountUserResource;
+use App\Http\Responses\IntendedResponse;
 use App\Models\User;
 use App\Services\PrivateStorage;
 use Illuminate\Http\RedirectResponse;
@@ -20,6 +21,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as HttpResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ProfileController extends Controller
@@ -68,15 +70,19 @@ class ProfileController extends Controller
         $user = $request->user();
         $action->handle($user, $request->validated('email'));
 
-        return to_route('account.profile')->with('status', 'Open the link we sent to your new address to finish the change.');
+        // The account is locked until then, see RequireFinishedSetup.
+        return to_route('verification.notice')->with('status', 'Open the link we sent to your new address to finish the change.');
     }
 
-    public function verifyEmail(Request $request, User $user, string $hash, ConfirmEmailChange $action): RedirectResponse
+    public function verifyEmail(Request $request, User $user, string $hash, ConfirmEmailChange $action): HttpResponse
     {
         Gate::authorize('update', $user);
+        $isNewAccount = ! $user->hasVerifiedEmail();
         $action->handle($user, $hash, $request->session()->getId());
 
-        return to_route('account.profile')->with('status', 'Your new email address has been confirmed. Other sessions have been signed out.');
+        $request->session()->flash('status', 'Your new email address has been confirmed. Other sessions have been signed out.');
+
+        return $isNewAccount ? IntendedResponse::toAppOr(route('account.overview')) : IntendedResponse::to(route('account.profile'));
     }
 
     public function avatar(Request $request): StreamedResponse

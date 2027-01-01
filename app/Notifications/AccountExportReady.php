@@ -16,7 +16,7 @@ class AccountExportReady extends QueuedEmail
 
     public function shouldSend(object $notifiable, string $channel): bool
     {
-        return $notifiable instanceof User && $notifiable->accountAvailable() && $notifiable->hasVerifiedEmail()
+        return parent::shouldSend($notifiable, $channel) && $notifiable instanceof User && $notifiable->accountAvailable()
             && AccountExport::whereKey($this->exportId)->where('user_id', $notifiable->id)
                 ->whereIn('status', [AccountExportStatus::Ready, AccountExportStatus::ReadyToNotify])->where('expires_at', '>', now())->exists();
     }

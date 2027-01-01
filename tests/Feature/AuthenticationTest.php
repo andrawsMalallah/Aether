@@ -37,9 +37,9 @@ it('fills the reset form from its link and ignores malformed addresses', functio
 });
 
 it('shows successful status messages once', function (): void {
-    $response = $this->withSession(['status' => 'verification-link-sent', '_flash' => ['old' => ['status'], 'new' => []]])
+    $response = $this->withSession(['status' => 'Your password has been reset.', '_flash' => ['old' => ['status'], 'new' => []]])
         ->get('/login')->assertOk();
-    expect(inertiaPage($response)['flash']['status'])->toBe('A new verification link has been sent to your email address.')
+    expect(inertiaPage($response)['flash']['status'])->toBe('Your password has been reset.')
         ->and(inertiaPage($this->get('/login'))['flash'] ?? [])->not->toHaveKey('status');
 });
 
@@ -165,7 +165,7 @@ it('requires authentication and verification for account pages', function (): vo
 it('verifies an account only with a signed link for its owner', function (): void {
     $user = User::factory()->unverified()->create();
     $url = URL::temporarySignedRoute('verification.verify', now()->addHour(), ['id' => $user->id, 'hash' => sha1($user->email)]);
-    $this->actingAs($user)->get($url)->assertRedirect('/overview?verified=1');
+    $this->actingAs($user)->get($url)->assertRedirect('/overview');
     expect($user->fresh()->hasVerifiedEmail())->toBeTrue();
     $this->get('/settings/profile')->assertOk();
 });

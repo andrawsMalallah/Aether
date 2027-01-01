@@ -64,7 +64,7 @@ it('requires verified authentication recent password and explicit deletion confi
 });
 
 it('blocks administrator deletion and any non-revoked owned app while respecting morph ownership', function (): void {
-    $this->owner->forceFill(['is_admin' => true])->save();
+    $this->owner->forceFill(['is_admin' => true, 'two_factor_secret' => encrypt('secret'), 'two_factor_confirmed_at' => now()])->save();
     $this->actingAs($this->owner)->withSession(['auth.password_confirmed_at' => now()->timestamp]);
     $this->get('/security/delete-account')->assertRedirect('/security/data');
     $this->get('/security/data')->assertInertia(fn (Assert $page) => $page->component('security/YourData')->where('administrator', true));

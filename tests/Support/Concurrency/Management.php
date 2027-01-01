@@ -15,7 +15,7 @@ use Tests\Support\Concurrency\Bootstrap;
 // The value says whether the order matters. Two equal actions need only one order.
 const MANAGEMENT_RACES = [
     'register-register' => false, 'undelete-undelete' => false, 'undelete-twice' => false,
-    'remove-each-other' => false, 'approve-approve' => false, 'close-registration-twice' => false,
+    'suspend-each-other' => false, 'approve-approve' => false, 'close-registration-twice' => false,
     'register-undelete' => true, 'register-delete_account' => true, 'undelete-delete_account' => true, 'undelete-erase' => true,
     'approve-turn_off_api' => true, 'approve-suspend_owner' => true, 'verify-rename' => true, 'first_party-suspend' => true,
 ];
@@ -107,15 +107,15 @@ function managementRace(string $race): array
                 'forward' => [[200, 200], ['client.undeleted' => 1]], 'reverse' => [[200, 404], ['client.erased' => 1]],
                 'state' => fn (bool $reverse): bool => $liveApplications() === ($reverse ? 0 : 1)
                     && OAuthClient::whereKey($client->id)->exists() !== $reverse];
-        case 'remove-each-other':
+        case 'suspend-each-other':
             $colleague = managementPerson(true);
-            $remove = fn (User $actor, User $person): array => ['lifecycle' => 'remove_administrator', 'actor_id' => $actor->id,
+            $suspend = fn (User $actor, User $person): array => ['lifecycle' => 'suspend_person', 'actor_id' => $actor->id,
                 'subject_id' => $person->id, 'gate' => managementGate('users', $person->id)];
 
-            return ['first' => $remove($administrator, $colleague), 'second' => $remove($colleague, $administrator),
+            return ['first' => $suspend($administrator, $colleague), 'second' => $suspend($colleague, $administrator),
                 'people' => [...$people, $colleague->id], 'apps' => [], 'waits_on' => 'users',
-                'forward' => [[200, 403], ['user.administrator_removed' => 1]],
-                'state' => fn (): bool => $administrator->fresh()->is_admin && ! $colleague->fresh()->is_admin];
+                'forward' => [[200, 403], ['user.suspended' => 1]],
+                'state' => fn (): bool => $administrator->fresh()->accountAvailable() && ! $colleague->fresh()->accountAvailable()];
         case 'close-registration-twice':
             Setting::query()->updateOrCreate(['key' => Setting::REGISTRATION_OPEN], ['value' => true]);
             $colleague = managementPerson(true);

@@ -62,7 +62,7 @@ A new app is in **Testing**, where only its owner can sign in. **Live** opens it
 
 - **People:** registration with email verification, password reset, two-factor authentication with recovery codes, sessions, connected apps, data export, and account deletion with 30 days to change your mind.
 - **Developers:** register and edit apps, upload a logo, rotate secrets (the old one works for 24 more hours), delete and restore, and guides for connecting each kind of app.
-- **Administrators:** manage users and apps, verify apps, mark first-party apps, turn on API access, approve machine apps, close sign-ups, and read the audit log. Administration requires two-factor authentication.
+- **Administrators:** create accounts, manage users and apps, verify apps, mark first-party apps, turn on API access, approve machine apps, close sign-ups, and read the audit log. An administrator account only administers: it needs two-factor authentication, has no apps and cannot sign in to any.
 
 ## Requirements
 
@@ -84,7 +84,7 @@ npm ci
 Copy-Item .env.example .env
 ```
 
-Fill in the database settings in `.env`, and `ADMIN_NAME`, `ADMIN_EMAIL` and `ADMIN_PASSWORD` for the first administrator. The password needs at least 12 characters with upper and lower case letters, numbers and symbols. On Windows, `scripts/setup-postgres.ps1` can create the databases and write the database settings of a new installation.
+Fill in the database settings in `.env`, and `ADMIN_NAME`, `ADMIN_EMAIL` and `ADMIN_PASSWORD` for the first administrator. They are temporary: the address may be made up, and the password is only for the first sign-in. It needs at least 12 characters with upper and lower case letters, numbers and symbols. On Windows, `scripts/setup-postgres.ps1` can create the databases and write the database settings of a new installation.
 
 ```powershell
 php artisan key:generate
@@ -112,7 +112,7 @@ php artisan serve
 php artisan queue:work
 ```
 
-Sign in as the administrator at `http://127.0.0.1:8000` and turn on two-factor authentication under Security.
+Sign in as the administrator at `http://127.0.0.1:8000`. Aether then asks for your real email address and a new password, sends you a link to verify the address, and sets up two-factor authentication. Nothing else opens before that is done. Empty the three `ADMIN_*` values in `.env` afterwards. Make more administrators under Administration → Users.
 
 Never commit `.env`, `.env.testing` or the keys in `storage/`.
 
@@ -131,7 +131,7 @@ Run `php artisan serve` and `npm run dev`, then open `http://127.0.0.1:5173`. Do
 | Command | What it does |
 | --- | --- |
 | `php artisan cleanup:run` | Deletes what is no longer needed, for real and without a preview. The scheduler runs it on Sundays at 03:20 UTC |
-| `php artisan account:delete {email}` | Erases an account at once, for a justified request |
+| `php artisan account:delete {email}` | Erases an account at once, for a justified request. An administrator has to be suspended by another one first |
 | `php artisan account:turn-off-two-factor {email}` | For someone who lost their phone and recovery codes. Check who is asking first |
 | `php artisan deployment:check` | Names what is missing for production |
 

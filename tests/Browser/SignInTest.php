@@ -221,7 +221,7 @@ it('shows a problem on the page with the form, also after pressing Back', functi
         ->click('.auth-card p a')->assertSee('Use your Aether account to continue.')
         ->back()->assertSee('One account for the applications you trust.')
         ->fill('name', 'New person')->fill('email', 'new@example.test')->fill('password', 'typed-password')
-        ->fill('password_confirmation', 'different-password')->check('terms')->press('.auth-card form button')
+        ->fill('password_confirmation', 'different-password')->check('terms')->press('.auth-card form .button')
         ->assertPresent('#password[aria-invalid="true"]')->assertPathIs('/register')->assertValue('email', 'new@example.test')
         ->assertNoSmoke();
 });
@@ -233,4 +233,28 @@ it('says under the terms box that they must be accepted', function (): void {
     // The browser normally stops the form here; the server's answer has to have a place too.
     $page->script('document.querySelector("[name=terms]").required = false');
     $page->press('Create account')->assertPresent('#terms-error')->assertNoSmoke();
+});
+
+it('shows a typed password on request, and hides it again when the form is sent', function (): void {
+    $page = openStill('/login')->fill('email', $this->user->email)->fill('password', 'wrong')
+        ->assertAttribute('#password', 'type', 'password')
+        ->click('[aria-label="Show password"]')
+        ->assertAttribute('#password', 'type', 'text')->assertValue('#password', 'wrong')
+        // A spelling check can send what it reads to the maker of the browser.
+        ->assertAttribute('#password', 'spellcheck', 'false')->assertAttribute('#password', 'autocapitalize', 'none')
+        ->click('[aria-label="Hide password"]')->assertAttribute('#password', 'type', 'password')
+        ->click('[aria-label="Show password"]')->keys('password', 'Enter')
+        ->assertPresent('#email[aria-invalid="true"]')->assertAttribute('#password', 'type', 'password');
+
+    expect(auth()->check())->toBeFalse();
+    $page->assertNoSmoke();
+});
+
+it('gives every password field its own button', function (): void {
+    $this->actingAs($this->user);
+
+    openStill('/settings/profile')
+        ->assertCount('input[type="password"]', 4)->assertCount('.field__control button', 4)
+        ->click('[aria-label="Show new password"]')
+        ->assertAttribute('#password', 'type', 'text')->assertAttribute('#password_confirmation', 'type', 'password');
 });

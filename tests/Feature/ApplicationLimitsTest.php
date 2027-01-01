@@ -1,6 +1,5 @@
 <?php
 
-use App\Enums\OAuthAppType;
 use App\Models\OAuthClient;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -23,12 +22,6 @@ describe('app names', function (): void {
     it('may otherwise be anything', function (string $name): void {
         $this->actingAs($this->owner)->post(route('developer.apps.store'), [...$this->applicationForm, 'name' => $name])->assertSessionHasNoErrors();
     })->with(['Weather', 'Leather shop', 'Ether', 'Заметки', '🎵']);
-
-    it('may contain it for an administrator', function (): void {
-        $admin = administratorFixture();
-        $admin->forceFill(['is_developer' => true])->save();
-        $this->actingAs($admin)->post(route('developer.apps.store'), [...$this->applicationForm, 'name' => 'Aether Status'])->assertSessionHasNoErrors();
-    });
 
     it('are checked on edit only when they change', function (): void {
         $client = oauthClientFixture($this->owner, true);
@@ -66,14 +59,5 @@ describe('the number of apps', function (): void {
         $this->second->forceFill(['revoked' => true])->save();
         $this->actingAs($this->owner)->get(route('developer.apps.index'))->assertInertia(fn (Assert $page) => $page->where('appLimitReached', null));
         $this->post(route('developer.apps.store'), $this->applicationForm)->assertSessionHasNoErrors();
-    });
-
-    it('does not apply to administrators', function (): void {
-        $admin = administratorFixture();
-        $admin->forceFill(['is_developer' => true])->save();
-        oauthClientFixture($admin);
-        oauthClientFixture($admin);
-        $this->actingAs($admin)->post(route('developer.apps.store'), $this->applicationForm)->assertSessionHasNoErrors();
-        expect(OAuthClient::where('owner_id', $admin->id)->where('app_type', OAuthAppType::Web)->count())->toBe(1);
     });
 });

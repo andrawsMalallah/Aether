@@ -21,7 +21,7 @@ class ResetUserPassword
     public function handle(array $attributes): string
     {
         // The account change, consumed broker link and audit record succeed together.
-        return DB::transaction(fn (): string => Password::broker()->reset($attributes, function (User $user, string $password): void {
+        return DB::transaction(fn (): string => Password::broker()->reset([...$attributes, 'finished' => User::mayResetPassword(...)], function (User $user, string $password): void {
             $user = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
             // An account waiting for deletion must be able to get back in to cancel it.
             abort_unless($user->accountAvailable() || $user->deletionCancellable(), 403);

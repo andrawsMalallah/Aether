@@ -181,7 +181,7 @@ it('protects restoration with verified admin two factor recent password and expl
     $admin->forceFill(['email_verified_at' => null])->save();
     $this->actingAs($admin)->post($url, ['confirm' => true])->assertRedirect('/email/verify');
     $admin->forceFill(['email_verified_at' => now(), 'two_factor_confirmed_at' => null])->save();
-    $this->actingAs($admin)->post($url, ['confirm' => true])->assertRedirect(route('account.security'));
+    $this->actingAs($admin)->post($url, ['confirm' => true])->assertRedirect(route('setup.two-factor'));
     $admin->forceFill(['two_factor_confirmed_at' => now()])->save();
     $this->actingAs($admin)->post($url, ['confirm' => true])->assertRedirect(route('password.confirm'));
     $this->withSession(['auth.password_confirmed_at' => now()->subSeconds(1801)->timestamp])->post($url, ['confirm' => true])->assertRedirect(route('password.confirm'));
@@ -258,10 +258,10 @@ it('requires verified admin access and confirmed two factor authentication on ev
     $admin->forceFill(['email_verified_at' => now(), 'two_factor_confirmed_at' => null])->save();
     $this->actingAs($admin);
     foreach ($paths as $path) {
-        $this->get($path)->assertRedirect(route('account.security'));
-        $this->get($path, inertiaHeaders())->assertRedirect(route('account.security'));
+        $this->get($path)->assertRedirect(route('setup.two-factor'));
+        $this->get($path, inertiaHeaders())->assertRedirect(route('setup.two-factor'));
     }
-    $this->post('/admin/apps/'.$client->id.'/suspend', ['confirm' => true])->assertRedirect(route('account.security'));
+    $this->post('/admin/apps/'.$client->id.'/suspend', ['confirm' => true])->assertRedirect(route('setup.two-factor'));
     expect($client->fresh()->status)->toBe(OAuthClientStatus::Live);
 });
 
@@ -337,5 +337,5 @@ it('rechecks suspension policy on the locked current client and loses access aft
         expect(AuditLog::count())->toBe(0);
     }
     $admin->forceFill(['two_factor_secret' => null, 'two_factor_confirmed_at' => null])->save();
-    $this->actingAs($admin)->get('/admin/apps')->assertRedirect(route('account.security'));
+    $this->actingAs($admin)->get('/admin/apps')->assertRedirect(route('setup.two-factor'));
 });

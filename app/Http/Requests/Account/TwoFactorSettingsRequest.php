@@ -2,23 +2,39 @@
 
 namespace App\Http\Requests\Account;
 
+use App\Enums\SetupStep;
 use Illuminate\Foundation\Http\FormRequest;
 
 class TwoFactorSettingsRequest extends FormRequest
 {
-    protected $redirectRoute = 'account.security';
-
     public function authorize(): bool
     {
-        return $this->user()?->can('update', $this->user()) ?? false;
+        $ability = match (true) {
+            $this->routeIs('account.two-factor.disable') => 'disableTwoFactor',
+            $this->routeIs('account.two-factor.replace', 'account.two-factor.replace.*') => 'replaceTwoFactor',
+            default => 'update',
+        };
+
+        return $this->user()?->can($ability, $this->user()) ?? false;
     }
 
     /** @return array<string, list<string>> */
     public function rules(): array
     {
-        return $this->routeIs('account.two-factor.confirm')
+        return $this->routeIs('account.two-factor.confirm', 'account.two-factor.replace.confirm')
             ? ['code' => ['required', 'string', 'regex:/\A[0-9]{6}\z/']]
             : [];
+    }
+
+    /** The page that holds the form: an administrator without two-factor has one of their own. */
+    public function page(): string
+    {
+        return route($this->user()?->nextSetupStep() === SetupStep::TwoFactor ? 'setup.two-factor' : 'account.security');
+    }
+
+    protected function getRedirectUrl(): string
+    {
+        return $this->page();
     }
 
     /** @return array<string, string> */

@@ -23,9 +23,14 @@ return new class extends Migration
             $table->text('two_factor_secret')->nullable();
             $table->text('two_factor_recovery_codes')->nullable();
             $table->timestamp('two_factor_confirmed_at')->nullable();
+            // The secret for a new phone. The old phone keeps working until the new one has shown a right code.
+            $table->text('two_factor_replacement_secret')->nullable();
             // Privileged flags are assigned by application actions, never profile input.
             $table->boolean('is_developer')->default(false);
             $table->boolean('is_admin')->default(false)->index();
+            // Set for accounts that someone else made, until their person takes them over.
+            $table->boolean('must_change_password')->default(false);
+            $table->boolean('must_change_email')->default(false);
             $table->timestamp('deletion_requested_at')->nullable();
             $table->timestamp('deletion_due_at')->nullable()->index();
             $table->timestamp('anonymized_at')->nullable();

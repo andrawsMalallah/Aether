@@ -96,12 +96,21 @@ it('verifies an app and shows people its name from then on', function (): void {
     $client = oauthClientFixture(User::factory()->create(['is_developer' => true]), true);
     $client->forceFill(['name' => 'Cool Notes'])->save();
     $allowPage = oauthAuthorizeUrl(oauthParameters($client, 'openid email'));
+    $person = User::factory()->create();
+    // An administrator cannot sign in to apps.
+    $signInAs = function (User $user): void {
+        auth()->forgetGuards();
+        $this->actingAs($user)->withSession(['auth.password_confirmed_at' => now()->timestamp]);
+    };
 
+    $signInAs($person);
     openStill($allowPage)->assertSee('Continue to client.example')->assertDontSee('Cool Notes')->assertNoSmoke();
+    $signInAs($this->administrator);
     openStill('/admin/apps')->select('verification', 'unverified')->press('Apply filters')->assertSee('Cool Notes');
     openStill(route('admin.apps.show', $client))->press('Verify')->assertSee('belong to the people behind client.example')
         ->type('confirm', 'Cool Notes')->click('.dialog [type=submit]')->assertSee('App verified.')->assertSee('Remove verification');
     expect($client->fresh()->verified())->toBeTrue();
+    $signInAs($person);
     openStill($allowPage)->assertSee('Continue to Cool Notes')->assertSee('client.example')->assertNoSmoke();
 });
 
@@ -121,8 +130,8 @@ it('turns an app into an API and back, and says who loses access', function (): 
 });
 
 it('makes a Live app first-party and warns its owner what ends that', function (): void {
-    $client = oauthClientFixture($this->administrator, true);
-    $this->administrator->forceFill(['is_developer' => true])->save();
+    $developer = User::factory()->create(['is_developer' => true]);
+    $client = oauthClientFixture($developer, true);
     $client->forceFill(['status' => OAuthClientStatus::Testing])->save();
 
     $page = openStill(route('admin.apps.show', $client))->assertSee('Only a Live app')->assertDontSee('Make first-party');
@@ -131,8 +140,10 @@ it('makes a Live app first-party and warns its owner what ends that', function (
     $page->navigate(route('admin.apps.show', $client))->press('Make first-party')->type('confirm', 'Test application')
         ->click('.dialog [type=submit]')->assertSee('This is now a first-party app.')->assertSee('Remove first-party mark');
     expect($client->fresh()->first_party)->toBeTrue();
-    $page->resize(320, 800)->assertScript('document.documentElement.scrollWidth <= document.documentElement.clientWidth')
-        ->navigate(route('developer.apps.edit', $client))->assertSee('loses its first-party mark')->assertNoSmoke();
+    $page->resize(320, 800)->assertScript('document.documentElement.scrollWidth <= document.documentElement.clientWidth');
+    auth()->forgetGuards();
+    $this->actingAs($developer);
+    openStill(route('developer.apps.edit', $client))->assertSee('loses its first-party mark')->assertNoSmoke();
 });
 
 it('says where to set up an API when there is none to approve', function (): void {
@@ -247,13 +258,15 @@ it('closes and opens sign-ups', function (): void {
         ->assertDontSee('Nobody can create an account')->assertNoSmoke();
 });
 
-it('makes a person an administrator, and shows it in the audit log', function (): void {
+it('suspends another administrator, and shows it in the audit log', function (): void {
     Notification::fake();
-    $person = User::factory()->create(['name' => 'Sara Haddad', 'two_factor_secret' => Crypt::encryptString('browser-only'), 'two_factor_confirmed_at' => now()]);
+    $colleague = administratorFixture();
+    $colleague->forceFill(['name' => 'Sara Haddad'])->save();
 
-    openStill('/admin/users/'.$person->id)->press('Make administrator')->fill('confirm', 'Sara Haddad')->click('.dialog [type=submit]')
-        ->assertSee('This person is now an administrator.')->assertSee('Remove administrator')->assertDontSee('Suspend account');
-    openStill('/admin/audit')->assertSee('user.administrator_added')->assertSee('Sara Haddad')->assertSee('127.0.0.1')->assertNoSmoke();
+    openStill('/admin/users/'.$colleague->id)->assertDontSee('Force password reset')->press('Suspend account')
+        ->assertSee('Aether emails them and all administrators about it.')->fill('confirm', 'Sara Haddad')->click('.dialog [type=submit]')
+        ->assertSee('Administrator suspended.')->assertSee('Restore account');
+    openStill('/admin/audit')->assertSee('user.suspended')->assertSee('Sara Haddad')->assertSee('127.0.0.1')->assertNoSmoke();
 });
 
 it('names the application of an audit entry without its client ID', function (): void {

@@ -26,15 +26,15 @@ class UserPolicy
         return $authenticatedUser->canAccessAdministration();
     }
 
-    /** An administrator loses the role first, so nobody can lock the others out with one press. */
+    /** Also another administrator. Never yourself: that way one who can sign in always remains. */
     public function suspend(User $authenticatedUser, User $user): bool
     {
-        return $this->administersPerson($authenticatedUser, $user) && $user->suspended_at === null && $user->anonymized_at === null;
+        return $this->administersOther($authenticatedUser, $user) && $user->suspended_at === null && $user->anonymized_at === null;
     }
 
     public function restore(User $authenticatedUser, User $user): bool
     {
-        return $this->administersPerson($authenticatedUser, $user) && $user->suspended_at !== null && $user->anonymized_at === null;
+        return $this->administersOther($authenticatedUser, $user) && $user->suspended_at !== null && $user->anonymized_at === null;
     }
 
     public function signOut(User $authenticatedUser, User $user): bool
@@ -42,31 +42,33 @@ class UserPolicy
         return $this->administersPerson($authenticatedUser, $user) && $user->accountAvailable();
     }
 
+    /** The link goes to the address of the account, so that has to be proven first. */
     public function requirePasswordReset(User $authenticatedUser, User $user): bool
     {
-        return $this->administersPerson($authenticatedUser, $user) && $user->accountAvailable();
-    }
-
-    public function addAdministrator(User $authenticatedUser, User $user): bool
-    {
         return $this->administersPerson($authenticatedUser, $user) && $user->accountAvailable()
-            && $user->hasVerifiedEmail() && $user->hasEnabledTwoFactorAuthentication();
+            && $user->hasVerifiedEmail() && ! $user->must_change_password;
     }
 
-    /** Never yourself: that way one administrator always remains. */
-    public function removeAdministrator(User $authenticatedUser, User $user): bool
+    /** Only what nobody ever proved to be theirs. Every other account is for its owner to delete. */
+    public function deleteUnverified(User $authenticatedUser, User $user): bool
     {
-        return $this->administer($authenticatedUser, $user) && $user->is_admin && ! $authenticatedUser->is($user);
+        return $this->administersOther($authenticatedUser, $user) && ! $user->hasVerifiedEmail() && $user->accountAvailable();
+    }
+
+    private function administersOther(User $authenticatedUser, User $user): bool
+    {
+        return $this->administer($authenticatedUser, $user) && ! $authenticatedUser->is($user);
     }
 
     private function administersPerson(User $authenticatedUser, User $user): bool
     {
-        return $this->administer($authenticatedUser, $user) && ! $user->is_admin && ! $authenticatedUser->is($user);
+        return $this->administersOther($authenticatedUser, $user) && ! $user->is_admin;
     }
 
+    /** An administrator only administers: no apps of their own, and no apps to sign in to. */
     public function enableDeveloper(User $authenticatedUser, User $user): bool
     {
-        return $authenticatedUser->is($user) && $user->accountAvailable() && $user->hasVerifiedEmail();
+        return $authenticatedUser->is($user) && $user->accountAvailable() && $user->hasVerifiedEmail() && ! $user->is_admin;
     }
 
     public function view(User $authenticatedUser, User $user): bool
@@ -86,7 +88,18 @@ class UserPolicy
 
     public function viewConnectedApps(User $authenticatedUser, User $user): bool
     {
-        return $authenticatedUser->is($user) && $user->accountAvailable() && $user->hasVerifiedEmail();
+        return $authenticatedUser->is($user) && $user->accountAvailable() && $user->hasVerifiedEmail() && ! $user->is_admin;
+    }
+
+    /** Administration always needs it, so an administrator can only move it to another phone. */
+    public function disableTwoFactor(User $authenticatedUser, User $user): bool
+    {
+        return $this->update($authenticatedUser, $user) && ! ($user->is_admin && $user->hasEnabledTwoFactorAuthentication());
+    }
+
+    public function replaceTwoFactor(User $authenticatedUser, User $user): bool
+    {
+        return $this->update($authenticatedUser, $user) && $user->canAccessAdministration();
     }
 
     public function update(User $authenticatedUser, User $user): bool

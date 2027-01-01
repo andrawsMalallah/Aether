@@ -2,8 +2,12 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Actions\Admin\CreateAccount;
+use App\Actions\Admin\DeleteUnverifiedAccount;
 use App\Actions\Admin\ListUsers;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\ConfirmUserActionRequest;
+use App\Http\Requests\Admin\CreateAccountRequest;
 use App\Http\Requests\Admin\ListUsersRequest;
 use App\Http\Resources\AdminUserResource;
 use App\Http\Resources\DeveloperApplicationResource;
@@ -11,6 +15,7 @@ use App\Models\OAuthClient;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\PrivateStorage;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -49,11 +54,31 @@ class UserController extends Controller
                 'restore' => Gate::allows('restore', $user),
                 'signOut' => Gate::allows('signOut', $user),
                 'requirePasswordReset' => Gate::allows('requirePasswordReset', $user),
-                'addAdministrator' => Gate::allows('addAdministrator', $user),
-                'removeAdministrator' => Gate::allows('removeAdministrator', $user),
+                'delete' => Gate::allows('deleteUnverified', $user),
             ],
             'applications' => $applications,
         ]);
+    }
+
+    public function create(): Response
+    {
+        Gate::authorize('administerAny', User::class);
+
+        return Inertia::render('admin/users/Create');
+    }
+
+    public function store(CreateAccountRequest $request, CreateAccount $action): RedirectResponse
+    {
+        $user = $action->handle($request->validated('name'), $request->validated('email'), $request->validated('password'), $request->validated('type') === 'admin');
+
+        return to_route('admin.users.show', $user)->with('status', 'Account created. Aether did not email this person: give them the temporary password yourself.');
+    }
+
+    public function destroy(ConfirmUserActionRequest $request, User $user, DeleteUnverifiedAccount $action): RedirectResponse
+    {
+        $action->handle($user);
+
+        return to_route('admin.users.index')->with('status', 'Account deleted. Its email address is free again.');
     }
 
     public function avatar(User $user): StreamedResponse

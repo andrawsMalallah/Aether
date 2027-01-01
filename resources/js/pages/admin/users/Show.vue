@@ -22,6 +22,7 @@ const props = defineProps({
 });
 
 const userRoute = (name) => route(name, { user: props.user.id });
+const isAdministrator = computed(() => props.user.roles.includes('Administrator'));
 const hasActions = computed(() => Object.values(props.can).includes(true));
 </script>
 
@@ -56,26 +57,22 @@ const hasActions = computed(() => Object.values(props.can).includes(true));
         </PagePanel>
 
         <PagePanel v-if="hasActions" title="Administrative actions" tone="danger">
-            <p v-if="can.requirePasswordReset && !can.addAdministrator" class="muted">To become an administrator, this person needs a verified email address and two-factor authentication.</p>
             <div class="actions">
                 <ConfirmDialog v-if="can.signOut" :action="userRoute('admin.users.sign-out')" :title="`Sign ${user.name} out?`" button="Sign out everywhere" variant="secondary">
                     <p>This ends every session of this person. They can sign in again, and their connected apps keep their access.</p>
-                </ConfirmDialog>
-                <ConfirmDialog v-if="can.addAdministrator" :action="userRoute('admin.users.add-administrator')" :title="`Make ${user.name} an administrator?`" :phrase="user.name" button="Make administrator" variant="secondary">
-                    <p>They will be able to see every account and app, and suspend them, just like you. Aether emails them and all other administrators.</p>
                 </ConfirmDialog>
                 <ConfirmDialog v-if="can.requirePasswordReset" :action="userRoute('admin.users.require-password-reset')" :title="`Make ${user.name} choose a new password?`" :phrase="user.name" button="Force password reset">
                     <p>The old password stops working now. This person is signed out everywhere, their apps are disconnected, and Aether emails them a link to choose a new password.</p>
                     <p>Use this when someone else may know the password. If someone else can read their email too, suspend the account instead.</p>
                 </ConfirmDialog>
                 <ConfirmDialog v-if="can.suspend" :action="userRoute('admin.users.suspend')" :title="`Suspend ${user.name}?`" :phrase="user.name" button="Suspend account">
-                    <SuspendUserText />
+                    <SuspendUserText :administrator="isAdministrator" />
                 </ConfirmDialog>
                 <ConfirmDialog v-if="can.restore" :action="userRoute('admin.users.restore')" :title="`Restore ${user.name}?`" button="Restore account" variant="primary">
-                    <SuspendUserText restore />
+                    <SuspendUserText restore :administrator="isAdministrator" />
                 </ConfirmDialog>
-                <ConfirmDialog v-if="can.removeAdministrator" :action="userRoute('admin.users.remove-administrator')" :title="`Remove ${user.name} as administrator?`" :phrase="user.name" button="Remove administrator">
-                    <p>They can no longer open the administration. Their own account keeps working. Aether emails them and all other administrators.</p>
+                <ConfirmDialog v-if="can.delete" :action="userRoute('admin.users.destroy')" method="delete" :title="`Delete ${user.name}?`" :phrase="user.name" button="Delete account">
+                    <p>Nobody has verified the email address of this account yet. Deleting it cannot be undone. The address can then be used for a new account.</p>
                 </ConfirmDialog>
             </div>
         </PagePanel>

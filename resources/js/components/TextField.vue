@@ -27,8 +27,11 @@ onMounted(() => props.autofocus && input.value.focus());
 <template>
     <div class="field">
         <label :for="fieldId">{{ label }}</label>
-        <input :id="fieldId" ref="input" v-model="value" :name="name" :type="type" v-bind="$attrs"
-            :aria-describedby="message || help ? `${fieldId}-help` : undefined" :aria-invalid="message ? 'true' : 'false'">
+        <div class="field__control">
+            <input :id="fieldId" ref="input" v-model="value" :name="name" :type="type" v-bind="$attrs"
+                :aria-describedby="message || help ? `${fieldId}-help` : undefined" :aria-invalid="message ? 'true' : 'false'">
+            <slot name="button" />
+        </div>
         <p v-if="message" :id="`${fieldId}-help`" class="field__error" role="alert">{{ message }}</p>
         <p v-else-if="help" :id="`${fieldId}-help`" class="field__help">{{ help }}</p>
     </div>

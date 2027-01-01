@@ -3,7 +3,6 @@
 use App\Actions\Account\DisconnectApp;
 use App\Actions\Account\RequestAccountDeletion;
 use App\Actions\Admin\ApproveMachineApplication;
-use App\Actions\Admin\ChangeAdministrator;
 use App\Actions\Admin\ChangeFirstParty;
 use App\Actions\Admin\ChangeMachineApi;
 use App\Actions\Admin\ChangeRegistration;
@@ -148,7 +147,6 @@ try {
                 'delete' => app(RequestAccountDeletion::class)->handle(auth()->user()),
                 'suspend_person' => app(SuspendUser::class)->handle($subject()),
                 'require_password_reset' => app(RequirePasswordReset::class)->handle($subject()),
-                'remove_administrator' => app(ChangeAdministrator::class)->handle($subject(), false),
                 'close_registration' => app(ChangeRegistration::class)->handle(false),
                 'register' => app(RegisterApplication::class)->handle(auth()->user(), $input['data']),
                 'update' => app(UpdateApplication::class)->handle($client(), $input['data'], false),

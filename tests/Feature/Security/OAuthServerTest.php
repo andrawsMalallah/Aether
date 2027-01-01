@@ -215,7 +215,7 @@ it('restricts testing to its verified owner and rejects suspended clients and th
 it('requires verified users and rechecks testing restrictions on token issuance', function (): void {
     $user = User::factory()->unverified()->create();
     $client = oauthClientFixture();
-    $this->actingAs($user)->get(oauthAuthorizeUrl(oauthParameters($client)))->assertStatus(403);
+    $this->actingAs($user)->get(oauthAuthorizeUrl(oauthParameters($client)))->assertRedirect('/email/verify');
     $user->markEmailAsVerified();
     $code = oauthCode($this, $user, $client);
     $client->forceFill(['status' => OAuthClientStatus::Testing])->save();
@@ -251,8 +251,8 @@ it('issues scope-limited machine tokens only for confidential live machine clien
     $this->postJson('/oauth/token', $credentials)->assertStatus(400);
 });
 
-it('limits Pulse machine credentials to application statistics without a user identity', function (): void {
-    $client = app(ClientRepository::class)->createClientCredentialsGrantClient('Pulse');
+it('limits machine credentials to application statistics without a user identity', function (): void {
+    $client = app(ClientRepository::class)->createClientCredentialsGrantClient('Test service');
     $client->forceFill([
         'status' => OAuthClientStatus::Live,
         'app_type' => OAuthAppType::Machine,

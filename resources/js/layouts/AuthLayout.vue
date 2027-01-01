@@ -7,7 +7,7 @@ import { route } from '../routes';
 
 // The centred card under an open sky: the sign-in family, app consent and the error pages.
 // There is no top bar, so the logo in the card is the way back to the home page.
-defineProps({ title: { type: String, required: true }, description: { type: String, required: true } });
+defineProps({ title: { type: String, required: true }, description: { type: String, default: null } });
 </script>
 
 <template>
@@ -21,7 +21,7 @@ defineProps({ title: { type: String, required: true }, description: { type: Stri
                 </Link>
                 <div>
                     <h1 id="auth-title">{{ title }}</h1>
-                    <p class="auth-card__description">{{ description }}</p>
+                    <p v-if="description" class="auth-card__description">{{ description }}</p>
                 </div>
                 <slot />
             </section>

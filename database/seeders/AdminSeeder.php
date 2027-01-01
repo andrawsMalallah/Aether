@@ -10,8 +10,13 @@ use RuntimeException;
 
 class AdminSeeder extends Seeder
 {
+    /** Makes the first administrator. Aether stays closed until someone signs in and takes the account over. */
     public function run(): void
     {
+        // The ADMIN_* settings are temporary, so a later run must work without them.
+        if (User::query()->where('is_admin', true)->exists()) {
+            return;
+        }
         $data = config('admin');
         if (is_string($data['email'] ?? null)) {
             // Sign-in lowercases what is typed, so an address stored with capitals could never sign in.
@@ -26,21 +31,13 @@ class AdminSeeder extends Seeder
         if ($validator->fails()) {
             throw new RuntimeException('Provide valid admin bootstrap configuration and a strong password of at least 12 characters.');
         }
-        $existing = User::query()->where('email', $data['email'])->first();
-        if ($existing) {
-            if (! $existing->is_admin) {
-                throw new RuntimeException('An account already uses the bootstrap email. It has not been promoted or changed.');
-            }
-
-            return;
-        }
-        if (User::query()->where('is_admin', true)->exists()) {
-            throw new RuntimeException('The first admin already exists. Additional admin promotion is a separate operation.');
+        if (User::query()->where('email', $data['email'])->exists()) {
+            throw new RuntimeException('An account already uses the bootstrap email. It has not been promoted or changed.');
         }
         $user = new User;
         $user->forceFill([
             'name' => $data['name'], 'email' => $data['email'], 'password' => $data['password'],
-            'is_admin' => true, 'email_verified_at' => now(),
+            'is_admin' => true, 'must_change_password' => true, 'must_change_email' => true,
         ])->save();
     }
 }

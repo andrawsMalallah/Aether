@@ -25,7 +25,7 @@ class RegisterApplication
 
         return DB::transaction(function () use ($user, $data): OAuthClient {
             $user = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
-            abort_unless($user->accountAvailable() && $user->hasVerifiedEmail() && $user->is_developer, 403);
+            abort_unless($user->accountAvailable() && $user->hasVerifiedEmail() && $user->is_developer && ! $user->is_admin, 403);
             // Counted under the lock, so two forms sent at once cannot both take the last place.
             if (($limit = ApplicationLimit::reachedBy($user)) !== null) {
                 throw ValidationException::withMessages(['name' => "You can have up to {$limit} apps. Delete one you no longer use first."]);

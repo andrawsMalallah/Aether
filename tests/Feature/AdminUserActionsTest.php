@@ -1,6 +1,5 @@
 <?php
 
-use App\Actions\Admin\ChangeAdministrator;
 use App\Actions\Maintenance\EraseDeletedAccounts;
 use App\Enums\AccountChange;
 use App\Enums\OAuthAuditEvent;
@@ -9,10 +8,8 @@ use App\Models\AuditLog;
 use App\Models\Consent;
 use App\Models\User;
 use App\Notifications\AccountSecurityChanged;
-use App\Notifications\AdministratorsChanged;
 use App\Notifications\ResetAccountPassword;
 use App\Services\Authentication\TwoFactorChallenge;
-use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -59,24 +56,25 @@ describe('who may act', function (): void {
 
         expect(AuditLog::whereNotNull('target_user_id')->count())->toBe(0);
         Notification::assertNothingSent();
-    })->with(['suspend', 'restore', 'sign-out', 'require-password-reset', 'add-administrator', 'remove-administrator']);
+    })->with(['suspend', 'restore', 'sign-out', 'require-password-reset']);
 
     it('refuses actions on yourself and on another administrator', function (string $action): void {
-        $other = administratorFixture();
-        foreach ([$this->admin, $other] as $target) {
-            asAdministrator($this)->post("/admin/users/{$target->id}/{$action}", ['confirm' => true])->assertForbidden();
+        asAdministrator($this)->post("/admin/users/{$this->admin->id}/{$action}", ['confirm' => true])->assertForbidden();
+        // Another administrator can be suspended, and nothing less.
+        if ($action !== 'suspend') {
+            $this->post('/admin/users/'.administratorFixture()->id."/{$action}", ['confirm' => true])->assertForbidden();
         }
-    })->with(['suspend', 'sign-out', 'require-password-reset', 'add-administrator']);
+    })->with(['suspend', 'sign-out', 'require-password-reset']);
 
     it('tells the pages which actions are possible', function (): void {
         asAdministrator($this)->get('/admin/users')->assertInertia(fn (Assert $page) => $page
             ->where('users.data.0.canSuspend', false)->where('users.data.1.canSuspend', true)->where('users.data.1.canRestore', false));
         $this->get('/admin/users/'.$this->person->id)->assertInertia(fn (Assert $page) => $page->where('can', [
-            'suspend' => true, 'restore' => false, 'signOut' => true, 'requirePasswordReset' => true, 'addAdministrator' => false, 'removeAdministrator' => false,
+            'suspend' => true, 'restore' => false, 'signOut' => true, 'requirePasswordReset' => true, 'delete' => false,
         ]));
         $this->person->forceFill(['suspended_at' => now()])->save();
         $this->get('/admin/users/'.$this->person->id)->assertInertia(fn (Assert $page) => $page->where('user.suspended', true)->where('can', [
-            'suspend' => false, 'restore' => true, 'signOut' => false, 'requirePasswordReset' => false, 'addAdministrator' => false, 'removeAdministrator' => false,
+            'suspend' => false, 'restore' => true, 'signOut' => false, 'requirePasswordReset' => false, 'delete' => false,
         ]));
         $this->get('/admin/users?verification=suspended')->assertInertia(fn (Assert $page) => $page->where('users.total', 1)->where('users.data.0.id', $this->person->id));
     });
@@ -196,46 +194,6 @@ it('makes the old password useless and emails a working reset link', function ()
     expect((string) $notice->toMail($this->person)->render())->toContain('An administrator')->toContain('old password no longer works');
     $this->post('/logout');
     $this->post('/reset-password', ['email' => $this->person->email, 'token' => $notice->token, 'password' => 'Reset-Password-42!', 'password_confirmation' => 'Reset-Password-42!'])->assertRedirect('/login')->assertSessionHasNoErrors();
-});
-
-describe('administrators', function (): void {
-    beforeEach(function (): void {
-        $this->person->forceFill(['two_factor_secret' => encrypt('JBSWY3DPEHPK3PXP'), 'two_factor_confirmed_at' => now()])->save();
-    });
-
-    it('adds one, tells everyone concerned, and lets the first be removed by the second', function (): void {
-        $third = administratorFixture();
-        asAdministrator($this)->post("/admin/users/{$this->person->id}/add-administrator", ['confirm' => true])->assertRedirect("/admin/users/{$this->person->id}");
-        expect($this->person->fresh()->is_admin)->toBeTrue()->and(AuditLog::where('event', OAuthAuditEvent::AdministratorAdded)->sole()->target_user_id)->toBe($this->person->id);
-        Notification::assertSentTo($this->person, AccountSecurityChanged::class, fn (AccountSecurityChanged $notice): bool => $notice->change === AccountChange::AdministratorAdded);
-        Notification::assertSentTo($third, AdministratorsChanged::class, fn (AdministratorsChanged $notice): bool => $notice->added && $notice->name === $this->person->name && $notice->changedBy === $this->admin->name);
-        Notification::assertNotSentTo([$this->admin, $this->person], AdministratorsChanged::class);
-
-        $this->actingAs($this->person->fresh())->withSession(['auth.password_confirmed_at' => now()->timestamp])
-            ->post("/admin/users/{$this->admin->id}/remove-administrator", ['confirm' => true])->assertRedirect();
-        expect($this->admin->fresh()->is_admin)->toBeFalse()->and(AuditLog::where('event', OAuthAuditEvent::AdministratorRemoved)->sole()->user_id)->toBe($this->person->id);
-        $this->actingAs($this->admin->fresh())->get('/admin/users')->assertForbidden();
-    });
-
-    it('needs a verified email address and two-factor authentication', function (array $state): void {
-        $this->person->forceFill($state)->save();
-        asAdministrator($this)->post("/admin/users/{$this->person->id}/add-administrator", ['confirm' => true])->assertForbidden();
-        expect($this->person->fresh()->is_admin)->toBeFalse();
-    })->with([[['email_verified_at' => null]], [['two_factor_confirmed_at' => null]], [['suspended_at' => '2026-12-31 10:00:00']]]);
-
-    it('never removes yourself, nor acts for someone who has just been removed', function (): void {
-        asAdministrator($this)->post("/admin/users/{$this->admin->id}/remove-administrator", ['confirm' => true])->assertForbidden();
-        $other = administratorFixture();
-        // The other administrator was faster: this request still carries the user as it was loaded.
-        DB::table('users')->where('id', $this->admin->id)->update(['is_admin' => false]);
-        expect(fn () => app(ChangeAdministrator::class)->handle($other, false))->toThrow(AuthorizationException::class);
-        expect($other->fresh()->is_admin)->toBeTrue();
-    });
-
-    it('writes the names in the email as plain text', function (): void {
-        $text = (string) (new AdministratorsChanged(true, "[free](https://evil.example)\n\n# Hi", '<b>Admin</b>', '1 January 2027 at 10:00 UTC'))->toMail($this->admin)->render();
-        expect($text)->not->toContain('href="https://evil.example"')->not->toContain('<b>Admin</b>')->not->toContain('<h1># Hi');
-    });
 });
 
 describe('a lost phone', function (): void {

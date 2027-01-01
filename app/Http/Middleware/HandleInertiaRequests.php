@@ -72,8 +72,7 @@ class HandleInertiaRequests extends Middleware
             return false;
         }
 
-        Inertia::flash('status', $status === 'verification-link-sent'
-            ? 'A new verification link has been sent to your email address.' : $status);
+        Inertia::flash('status', $status);
 
         return true;
     }

@@ -54,7 +54,7 @@ function send(choice) {
         <form @submit.prevent="send('approve')">
             <BaseButton class="button--full" :processing="answer === 'approve'">Allow</BaseButton>
         </form>
-        <form class="consent-deny" @submit.prevent="send('deny')">
+        <form @submit.prevent="send('deny')">
             <BaseButton variant="secondary" class="button--full" :processing="answer === 'deny'">Deny</BaseButton>
         </form>
         <p>Something wrong? <Link :href="route('report')">Report this app</Link></p>

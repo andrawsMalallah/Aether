@@ -6,6 +6,7 @@ use App\Http\Controllers\SecurityContactController;
 use App\Http\Middleware\AssignRequestId;
 use App\Http\Middleware\HandleBrowserAppCors;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\RequireFinishedSetup;
 use App\Http\Middleware\RestrictDeletingAccount;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SerializeAccountIdentityChanges;
@@ -46,6 +47,7 @@ $application = Application::configure(basePath: dirname(__DIR__))
             HandleInertiaRequests::class,
             SerializeAccountIdentityChanges::class,
             RestrictDeletingAccount::class,
+            RequireFinishedSetup::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

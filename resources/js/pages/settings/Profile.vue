@@ -2,13 +2,13 @@
 import { ref } from 'vue';
 import { useForm } from '@inertiajs/vue3';
 import AppLayout from '../../layouts/AppLayout.vue';
-import AlertBox from '../../components/AlertBox.vue';
 import BaseButton from '../../components/BaseButton.vue';
 import CheckboxField from '../../components/CheckboxField.vue';
 import ConfirmDialog from '../../components/ConfirmDialog.vue';
 import FileField from '../../components/FileField.vue';
 import ImagePreview from '../../components/ImagePreview.vue';
 import PagePanel from '../../components/PagePanel.vue';
+import PasswordField from '../../components/PasswordField.vue';
 import TextField from '../../components/TextField.vue';
 import UserAvatar from '../../components/UserAvatar.vue';
 import { preparePicture } from '../../utils/preparePicture';
@@ -77,19 +77,19 @@ function changePassword() {
 
         <div class="grid grid--halves">
             <PagePanel title="Email address" :description="`Your current address is ${user.email}.`">
-                <AlertBox v-if="user.pending_email" role="status">Open the link we sent to {{ user.pending_email }}. Until then, your current address stays active.</AlertBox>
+                <p class="muted">After you save, your account is locked until you open the link we send to the new address. You can cancel the change there.</p>
                 <form class="stack" @submit.prevent="changeEmail">
                     <TextField v-model="emailForm.email" name="email" label="New email address" type="email" autocomplete="email" required :error="emailForm.errors.email" />
-                    <TextField id="email-current-password" v-model="emailForm.current_password" name="current_password" label="Current password" type="password" autocomplete="current-password" required :error="emailForm.errors.current_password" />
+                    <PasswordField id="email-current-password" v-model="emailForm.current_password" name="current_password" label="Current password" autocomplete="current-password" required :error="emailForm.errors.current_password" />
                     <BaseButton :processing="emailForm.processing">Send confirmation link</BaseButton>
                 </form>
             </PagePanel>
 
             <PagePanel title="Password" description="Changing your password signs out your other sessions.">
                 <form class="stack" @submit.prevent="changePassword">
-                    <TextField id="password-current-password" v-model="passwordForm.current_password" name="current_password" label="Current password" type="password" autocomplete="current-password" required :error="passwordForm.errors.current_password" />
-                    <TextField v-model="passwordForm.password" name="password" label="New password" type="password" autocomplete="new-password" required minlength="8" :error="passwordForm.errors.password" />
-                    <TextField v-model="passwordForm.password_confirmation" name="password_confirmation" label="Confirm new password" type="password" autocomplete="new-password" required :error="passwordForm.errors.password_confirmation" />
+                    <PasswordField id="password-current-password" v-model="passwordForm.current_password" name="current_password" label="Current password" autocomplete="current-password" required :error="passwordForm.errors.current_password" />
+                    <PasswordField v-model="passwordForm.password" name="password" label="New password" autocomplete="new-password" required minlength="8" :error="passwordForm.errors.password" />
+                    <PasswordField v-model="passwordForm.password_confirmation" name="password_confirmation" label="Confirm new password" autocomplete="new-password" required :error="passwordForm.errors.password_confirmation" />
                     <CheckboxField v-model="passwordForm.disconnect_apps" name="disconnect_apps">Also disconnect my apps</CheckboxField>
                     <BaseButton :processing="passwordForm.processing">Change password</BaseButton>
                 </form>

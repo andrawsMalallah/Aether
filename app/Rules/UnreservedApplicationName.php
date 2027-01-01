@@ -2,10 +2,8 @@
 
 namespace App\Rules;
 
-use App\Models\OAuthClient;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Normalizer;
 
@@ -17,7 +15,7 @@ class UnreservedApplicationName implements ValidationRule
 
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
-        if (! is_string($value) || $value === $this->currentName || Gate::allows('administerAny', OAuthClient::class)) {
+        if (! is_string($value) || $value === $this->currentName) {
             return;
         }
 

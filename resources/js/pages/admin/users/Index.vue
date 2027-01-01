@@ -3,6 +3,7 @@ import { Link } from '@inertiajs/vue3';
 import AppLayout from '../../../layouts/AppLayout.vue';
 import AlertBox from '../../../components/AlertBox.vue';
 import AppIcon from '../../../components/AppIcon.vue';
+import BaseButton from '../../../components/BaseButton.vue';
 import ConfirmDialog from '../../../components/ConfirmDialog.vue';
 import DataTable from '../../../components/DataTable.vue';
 import EmptyState from '../../../components/EmptyState.vue';
@@ -29,15 +30,18 @@ const verificationStates = { verified: 'Verified', unverified: 'Unverified', sus
 <template>
     <AppLayout title="Users" description="Review accounts and their registered applications.">
         <template #action>
-            <ConfirmDialog v-if="registrationOpen" :action="route('admin.registration.close')" title="Close sign-ups?" button="Close sign-ups" variant="secondary">
-                <p>Nobody can create a new account until you open sign-ups again. Everyone who already has an account can still sign in.</p>
-            </ConfirmDialog>
-            <ConfirmDialog v-else :action="route('admin.registration.open')" title="Open sign-ups?" button="Open sign-ups" variant="primary">
-                <p>Everyone can create an account again.</p>
-            </ConfirmDialog>
+            <div class="actions">
+                <BaseButton :href="route('admin.users.create')">Create account</BaseButton>
+                <ConfirmDialog v-if="registrationOpen" :action="route('admin.registration.close')" title="Close sign-ups?" button="Close sign-ups" variant="secondary">
+                    <p>Nobody can create a new account until you open sign-ups again. Everyone who already has an account can still sign in.</p>
+                </ConfirmDialog>
+                <ConfirmDialog v-else :action="route('admin.registration.open')" title="Open sign-ups?" button="Open sign-ups" variant="secondary">
+                    <p>Everyone can create an account again.</p>
+                </ConfirmDialog>
+            </div>
         </template>
 
-        <AlertBox v-if="!registrationOpen" tone="warning">Sign-ups are closed. Nobody can create an account until you open them again.</AlertBox>
+        <AlertBox v-if="!registrationOpen" tone="warning">Sign-ups are closed. Nobody can create an account on their own until you open them again.</AlertBox>
         <FilterPanel v-slot="{ form, errors }" :action="route('admin.users.index')" :filters="filters" :fields="['search', 'role', 'verification']">
             <TextField v-model="form.search" name="search" label="Search users" help="Part of a name or email address." maxlength="255" :error="errors.search" />
             <div class="field-row">
@@ -65,10 +69,10 @@ const verificationStates = { verified: 'Verified', unverified: 'Unverified', sus
                             <AppIcon name="view" /><span class="tooltip" aria-hidden="true">View</span>
                         </Link>
                         <ConfirmDialog v-if="user.canRestore" icon="power" variant="primary" button="Restore account" :label="`Restore ${user.name}`" :action="route('admin.users.restore', { user: user.id })" :title="`Restore ${user.name}?`">
-                            <SuspendUserText restore />
+                            <SuspendUserText restore :administrator="user.roles.includes('Administrator')" />
                         </ConfirmDialog>
                         <ConfirmDialog v-else-if="user.canSuspend" icon="power" button="Suspend account" :label="`Suspend ${user.name}`" :action="route('admin.users.suspend', { user: user.id })" :title="`Suspend ${user.name}?`" :phrase="user.name">
-                            <SuspendUserText />
+                            <SuspendUserText :administrator="user.roles.includes('Administrator')" />
                         </ConfirmDialog>
                         <button v-else type="button" class="icon-button tooltip-anchor" disabled :aria-label="`Suspend ${user.name}: not available`">
                             <AppIcon name="power" /><span class="tooltip" aria-hidden="true">Not available</span>

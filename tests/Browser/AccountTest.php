@@ -149,7 +149,7 @@ it('states the same waiting time wherever account deletion is described', functi
 });
 
 it('tells an administrator in a dialog that their account cannot be deleted', function (): void {
-    $this->user->forceFill(['is_admin' => true])->save();
+    $this->user->forceFill(['is_admin' => true, 'two_factor_secret' => encrypt('browser-only'), 'two_factor_confirmed_at' => now()])->save();
 
     openStill('/security/data')->assertDontSee('Administrators cannot delete their own account.')
         ->click('.panel--danger .button')->assertSeeIn('.dialog', 'Administrators cannot delete their own account.')
@@ -169,4 +169,8 @@ it('cancels a pending deletion after signing in', function (): void {
         ->assertPathIs('/login')->assertSee('Use your Aether account to continue.')->assertNoSmoke();
 
     expect($this->user->fresh()->deletion_requested_at)->toBeNull();
+});
+
+it('shows the cards of Overview in their order', function (): void {
+    openStill('/overview')->assertScript("[...document.querySelectorAll('.grid--halves h2')].map((title) => title.textContent.trim()).join()", 'Connected apps,Profile,Sessions,Two-factor authentication,Your data');
 });

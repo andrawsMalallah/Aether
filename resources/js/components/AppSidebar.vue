@@ -14,6 +14,8 @@ const emit = defineEmits(['update:open']);
 const page = usePage();
 const { form: signOutForm, signOut } = useSignOut();
 const user = computed(() => page.props.auth.user);
+// An administrator has no apps of their own and signs in to none.
+const administers = computed(() => user.value.canAccessAdministration);
 
 // Each link lists the pages it stands for; a trailing slash means a whole folder.
 const overviewPages = ['Overview'];
@@ -25,12 +27,11 @@ const areas = computed(() => [
         links: [
             ['account.security', '2FA', ['security/TwoFactor']],
             ['account.sessions.index', 'Sessions', ['security/Sessions']],
-            ['account.connected-apps.index', 'Connected apps', ['security/ConnectedApps']],
+            ...(administers.value ? [] : [['account.connected-apps.index', 'Connected apps', ['security/ConnectedApps']]]),
             ['account.export.index', 'Your data', ['security/YourData', 'security/Deletion']],
         ],
     },
-    { name: 'developer', label: 'Developer', icon: 'code', links: [['account.developer', 'My apps', ['developer/']]] },
-    ...(user.value.canAccessAdministration ? [{
+    ...(administers.value ? [{
         name: 'admin',
         label: 'Administration',
         icon: 'people',
@@ -39,7 +40,7 @@ const areas = computed(() => [
             ['admin.users.index', 'Users', ['admin/users/']],
             ['admin.audit.index', 'Audit log', ['admin/audit/Index']],
         ],
-    }] : []),
+    }] : [{ name: 'developer', label: 'Developer', icon: 'code', links: [['account.developer', 'My apps', ['developer/']]] }]),
     {
         name: 'settings',
         label: 'Settings',
