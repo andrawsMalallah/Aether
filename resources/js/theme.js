@@ -2,6 +2,8 @@
 (function () {
     const storageKey = 'aether-theme';
     const root = document.documentElement;
+    // The same as --page in tokens.css, which has not loaded yet when this runs.
+    const barColours = { light: '#ffffff', dark: '#0a0f1c' };
     const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
 
     function savedTheme() {
@@ -28,6 +30,7 @@
 
     function apply(theme) {
         root.dataset.theme = theme;
+        document.querySelector('meta[name="theme-color"]').content = barColours[theme];
         labelToggles();
     }
 

@@ -11,6 +11,11 @@
         <meta name="description" content="{{ $summary }}">
     @endisset
     <link rel="icon" type="image/svg+xml" href="{{ Vite::asset('resources/images/favicon.svg') }}">
+    {{-- These two let people install Aether as an app. Fixed addresses, as phones keep them. --}}
+    <link rel="manifest" href="/manifest.json">
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+    {{-- The bar at the top of a phone. theme.js gives it the colour of the page. --}}
+    <meta name="theme-color" content="#ffffff">
     {{-- Only here: the large heading waits for its font. On the sign-in pages this delays the first text. --}}
     @if ($page['component'] === 'Home')
         @foreach (['onest', 'bricolage-grotesque'] as $font)

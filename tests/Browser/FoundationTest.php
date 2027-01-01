@@ -50,6 +50,14 @@ it('switches the theme and remembers it', function (): void {
         ->refresh()->assertScript('document.documentElement.dataset.theme', 'dark');
 });
 
+it('colours the bar of the phone like the page', function (): void {
+    $colour = "document.querySelector('meta[name=theme-color]')?.content";
+
+    $page = openStill('/login')->inLightMode()->assertScript($colour, '#ffffff');
+    $page->script("window.aetherTheme.choose('dark')");
+    $page->assertScript($colour, '#0a0f1c')->refresh()->assertScript($colour, '#0a0f1c');
+});
+
 it('chooses light, dark or the device theme on the preferences page', function (): void {
     $this->actingAs($this->owner);
 

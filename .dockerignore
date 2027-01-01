@@ -31,6 +31,9 @@ public/**
 !public/.htaccess
 !public/favicon.ico
 !public/robots.txt
+!public/manifest.json
+!public/icons/
+!public/icons/*.png
 !resources/
 !resources/**
 !routes/
