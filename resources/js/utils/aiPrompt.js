@@ -1,8 +1,12 @@
-// The task handed to an AI coding agent. It holds only values safe to share, never the client secret.
+// The task handed to an AI coding agent. It names the client ID and secret but never holds them.
 import { asLine, browserRules, machineRules, mobileRules, webRules } from './integrationRules';
 
 const bullets = (lines) => lines.map((line) => `- ${line}`).join('\n');
 
+const clientIdLine = 'Client ID: read it from the environment variable AETHER_CLIENT_ID. I will set it myself. Never ask me for it, and never write it in code.';
+// A build for a browser or a phone only passes on settings that it is told about.
+const browserClientIdLine = `${clientIdLine} If the build tool needs a prefix to pass it to the browser, such as VITE_, add that and tell me the full name.`;
+const mobileClientIdLine = `${clientIdLine} Pass it to the app when it is built.`;
 const secretLine = 'Client secret: read it from the environment variable AETHER_CLIENT_SECRET. I will set it myself. Never ask me for it, and never put it in code, logs or version control.';
 const publicLine = 'This is a public client: it has no client secret. Never add one.';
 const conventionLine = 'Read how this project already handles sign-in, sessions and settings, and follow its conventions.';
@@ -16,7 +20,7 @@ function machinePrompt(application, integration) {
             `Issuer: ${integration.issuer}`,
             `Token endpoint: ${integration.token_endpoint}`,
             `Revocation endpoint: ${integration.revocation_endpoint}`,
-            `Client ID: ${application.id}`,
+            clientIdLine,
             secretLine,
             `Approved scopes: ${Object.keys(application.scopes).join(' ') || 'none yet, an Aether administrator has to approve them first'}`,
         ],
@@ -87,8 +91,7 @@ function signInPrompt(application, integration) {
         details: [
             `Issuer: ${integration.issuer}`,
             `Discovery URL: ${integration.issuer}/.well-known/openid-configuration`,
-            `Client ID: ${application.id}`,
-            confidential ? secretLine : publicLine,
+            ...(confidential ? [clientIdLine, secretLine] : [mobile ? mobileClientIdLine : browserClientIdLine, publicLine]),
             `Redirect ${addresses.length > 1 ? 'URIs' : 'URI'} (use exactly, character for character): ${addresses.join(', ')}`,
             `Scopes: ${Object.keys(application.scopes).join(' ')}`,
         ],

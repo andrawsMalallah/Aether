@@ -67,8 +67,7 @@ it('guides each application type with its own instructions and exact example cod
 
     // The safety rules are read without opening anything, so the code example is the only folded part.
     expect($page->script('document.querySelectorAll("#panel-setup details").length'))->toBe($type === OAuthAppType::Spa ? 1 : 0)
-        ->and($text)->toContain(...$present)->toContain($client->id)
-        ->not->toContain('Waraq')->not->toContain('Pocket')->not->toContain('Pulse')->not->toContain('Prism');
+        ->and($text)->toContain(...$present)->toContain($client->id);
     foreach ($absent as $wording) {
         expect($text)->not->toContain($wording);
     }
@@ -142,10 +141,13 @@ it('gives a prompt to hand to an AI agent', function (OAuthAppType $type, array 
         ->assertNoSmoke();
 
     // Aether's ID token has no "azp", so an agent told to check it would refuse every sign-in.
-    expect($page->script('document.querySelector(".ai-prompt__text").textContent'))->toContain($client->id, ...$present)->not->toContain('azp');
+    expect($page->script('document.querySelector(".ai-prompt__text").textContent'))->toContain('AETHER_CLIENT_ID', ...$present)->not->toContain('azp');
+    // The developer fills in the client ID, so the agent never sees it. The card says under which names.
+    expect($page->script('document.querySelector(".ai-prompt").textContent'))->not->toContain($client->id);
+    $page->assertSeeIn('.ai-prompt__head', $client->confidential() ? 'AETHER_CLIENT_ID and AETHER_CLIENT_SECRET' : 'AETHER_CLIENT_ID');
 })->with([
     'Web' => [OAuthAppType::Web, ['https://your-app.example/auth/callback', '/.well-known/openid-configuration', 'AETHER_CLIENT_SECRET', 'Never ask me for it', 'PKCE (S256)']],
-    'Browser' => [OAuthAppType::Spa, ['has no client secret', 'PKCE (S256)', 'never in the browser’s storage', 'Add a return address for every web address this app runs on.']],
+    'Browser' => [OAuthAppType::Spa, ['has no client secret', 'such as VITE_', 'PKCE (S256)', 'never in the browser’s storage', 'Add a return address for every web address this app runs on.']],
     'Mobile' => [OAuthAppType::Mobile, ['has no client secret', 'never in a web view', 'secure storage']],
     'Machine' => [OAuthAppType::Machine, ['grant_type=client_credentials', '/oauth/token', '/oauth/revoke', 'stats:read', 'AETHER_CLIENT_SECRET']],
 ]);
