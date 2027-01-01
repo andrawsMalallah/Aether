@@ -115,6 +115,11 @@
     text-align: center;
 }
 
+/* As wide as the Continue button below it. */
+.auth-card .recovery-codes__copy {
+    width: 100%;
+}
+
 /* ---------- Permission list on consent ---------- */
 .scopes {
     list-style: none;
