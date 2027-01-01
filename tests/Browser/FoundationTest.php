@@ -58,6 +58,18 @@ it('colours the bar of the phone like the page', function (): void {
     $page->assertScript($colour, '#0a0f1c')->refresh()->assertScript($colour, '#0a0f1c');
 });
 
+it('makes the bar of the phone black in the installed app in light mode only', function (): void {
+    $colour = "document.querySelector('meta[name=theme-color]')?.content";
+
+    $page = openStill('/login')->inLightMode()->assertScript($colour, '#ffffff');
+    // The test browser cannot install an app, so this answers as an installed one on a phone does.
+    $page->script("(() => { const ask = window.matchMedia.bind(window); window.matchMedia = (query) => (query.includes('display-mode: standalone') ? { matches: true } : ask(query)); })()");
+    foreach (['light' => '#000000', 'dark' => '#0a0f1c'] as $theme => $expected) {
+        $page->script("window.aetherTheme.choose('{$theme}')");
+        $page->assertScript('document.documentElement.dataset.theme', $theme)->assertScript($colour, $expected);
+    }
+});
+
 it('chooses light, dark or the device theme on the preferences page', function (): void {
     $this->actingAs($this->owner);
 

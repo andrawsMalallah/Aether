@@ -17,6 +17,11 @@ it('opens full screen, at a page that exists', function (): void {
         ->and(appManifest()['start_url'])->toBe(route('account.overview', absolute: false));
 });
 
+it('asks the phone for a black bar at the top, where the white icons can be read', function (): void {
+    expect(appManifest()['theme_color'])->toBe('#000000');
+    $this->get('/login')->assertSee('<meta name="apple-mobile-web-app-status-bar-style" content="black">', false);
+});
+
 it('has icons of the sizes that phones ask for', function (): void {
     $icons = collect(appManifest()['icons']);
 
